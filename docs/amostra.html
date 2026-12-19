@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="pt-BR"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"historyCacheSize":0,"historyRestoreAsHxRequest":false}'>
+<title>Estúdio · Agenda</title>
+<style>:root{color-scheme:light;--bg:#f5f5f6;--paper:#fff;--ink:#232329;--sub:#62626d;--line:#e7e6ea;--control:#86818b;--accent:#ab173d;--soft:#fbe8ed;--leaf:#dc466b}
+[data-theme=dark]{color-scheme:dark;--bg:#121214;--paper:#1b1b20;--ink:#faf8fa;--sub:#bcbac4;--line:#35343c;--control:#928f99;--accent:#ff9eb5;--soft:#472230;--leaf:#e63765}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.5 system-ui,sans-serif}
+#shell{display:grid;grid-template-columns:14rem minmax(0,1fr);min-height:100dvh;padding:12px;gap:12px}
+#shell.auth,#shell:has(nav[hidden]){grid-template-columns:minmax(0,1fr)}
+nav:not([hidden]){display:flex;flex-direction:column;gap:6px;padding:16px 4px}
+.brand{display:flex;align-items:center;gap:10px;font-size:1.25rem;letter-spacing:-.04em}
+nav .brand{margin:0 12px 32px}
+.mark{font-size:1.8rem;color:var(--accent)}
+button,input,select,nav a{border:1px solid var(--control);background:var(--paper);border-radius:10px;color:inherit;min-height:44px;font:inherit;padding:8px 12px;max-width:100%}
+button,select,a{cursor:pointer;font-size:.9rem;font-weight:550}
+a{color:var(--accent)}
+button:hover,nav a:hover,[aria-current]{background:var(--soft);color:var(--accent)}
+nav a{background:transparent;display:flex;align-items:center;gap:10px;border:none;text-decoration:none}
+nav form{margin-block-start:auto}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round}
+main{background:var(--paper);border:1px solid var(--line);border-radius:16px;box-shadow:0 2px 6px #15101805;overflow-wrap:anywhere}
+header,.row{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+header{padding:10px 3%;border-bottom:1px solid var(--line);font-size:.875rem}
+header button,nav button{border-color:var(--line);background:transparent}
+#theme{margin-inline-start:auto}
+.content{width:min(92%,72rem);margin:clamp(20px,4vw,48px) auto}
+p,small,th,.crumb,article span,label{color:var(--sub);font-size:.9rem}
+h1,h2{letter-spacing:-.04em;margin:0}
+h1{font-size:clamp(1.65rem,3vw,2.15rem);margin-block-end:24px}
+h2{font-size:1.15rem}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:24px}
+article,section{border:1px solid var(--line);border-radius:14px;padding:clamp(14px,2vw,26px)}
+article{position:relative;isolation:isolate;overflow:hidden}
+article b{display:block;font-size:1.8rem;letter-spacing:-.045em;margin-block:6px}
+i,i:before,i:after{position:absolute;width:62px;height:108px;border-radius:90% 6% 90% 6%;background:var(--leaf);transform-origin:bottom}
+i{inset-inline-end:13%;bottom:8%;transform:rotate(18deg);opacity:.22;filter:blur(3px);z-index:-1}
+i:before,i:after{content:"";transform:rotate(-54deg);opacity:.6}
+i:after{transform:rotate(43deg)}
+article+article i{transform:rotate(-5deg) scale(.78);bottom:18%}
+.row{justify-content:space-between;margin-bottom:16px}
+table{width:100%;border-collapse:collapse;text-align:start;font-variant-numeric:tabular-nums}
+th,td{text-align:start;padding:15px 10px;border-bottom:1px solid var(--line)}
+th{font-weight:500;background:var(--bg)}
+td:nth-child(2){font-weight:600}
+td:last-child,th:last-child{text-align:end}
+.badge{display:inline-block;background:var(--bg);padding:5px 10px;border-radius:8px;font-size:.85rem}
+[data-state=Confirmado],[data-state=Finalizado]{background:#e0f6ed;color:#12533c}
+[data-state=Aguardando]{background:#fff0d3;color:#6b4514}
+.empty{text-align:center;padding:6%}
+.auth main{margin:auto;width:min(100%,28rem)}
+.auth form,.auth label{display:grid;gap:14px}
+.auth .content{padding:0 5%}
+.primary{background:#ab173d;color:white;border:0}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+@media(max-width:54rem){
+#shell{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr;padding:6px;gap:6px}
+nav:not([hidden]){flex-direction:row;flex-wrap:wrap;padding:0}
+nav .brand,.crumb{display:none}
+nav form{margin:0}
+.grid{gap:8px}
+}
+@media(max-width:40rem){
+.grid{grid-template-columns:1fr}
+article b{font-size:1.45rem;margin:0}
+i{height:75px;width:42px}
+table,tbody{display:block}
+thead{position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+tr{display:grid;grid-template-columns:auto 1fr;column-gap:14px;border-top:1px solid var(--line);padding-block:12px}
+td{border:none;padding:3px 0}
+td:nth-child(n+3){grid-column:2;text-align:start;font-size:.9rem}
+}
+[hidden]{display:none!important}
+</style><script>const theme=()=>{const root=document.documentElement;
+root.dataset.theme=localStorage.getItem('studio-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+const b=document.getElementById('theme');if(b)b.textContent=root.dataset.theme==='dark'?'☀ Claro':'☾ Escuro'};
+theme();addEventListener("DOMContentLoaded",theme);
+document.addEventListener('htmx:afterSwap',theme);
+document.addEventListener('click',e=>{
+const side=document.getElementById('side');
+if(e.target.id==='theme'&&!e.target.onclick){localStorage.setItem('studio-theme',document.documentElement.dataset.theme==='dark'?'light':'dark');theme()}
+if(e.target.id==='toggle'){side.hidden=!side.hidden;e.target.setAttribute('aria-expanded',String(!side.hidden))}
+if(e.target.id==='clear'){const filter=document.getElementById('filter');filter.value='';filter.dispatchEvent(new Event('change',{bubbles:true}));filter.focus()}
+});
+document.addEventListener('change',e=>{
+if(e.target.id!=='filter')return;
+let count=0;
+for(const row of document.querySelectorAll('tbody tr')){row.hidden=!!e.target.value&&row.cells[3].textContent!==e.target.value;if(!row.hidden)count++}
+document.getElementById('empty').hidden=count>0
+});
+</script></head>
+<body hx-history="false">
+<div id="shell" class="">
+
+<nav id="side" aria-label="Principal" hx-boost="true" hx-select="#shell" hx-target="#shell" hx-swap="outerHTML">
+<strong class="brand"><span class="mark">✳</span> Estúdio</strong>
+<a href="#agenda" aria-current="page"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4m8-4v4"/></svg>Agenda</a>
+<a href="#horarios" ><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Horários</a>
+
+</nav>
+<main id="agenda"><header>
+<button id="toggle" aria-expanded="true" aria-controls="side" aria-label="Alternar menu">☰</button><bdi>Estúdio Aurora</bdi><span class="crumb">/　Agenda</span>
+<button id="theme">Tema</button></header>
+<div class="content">
+
+
+<small>Demonstração · Dados fictícios</small>
+<h1>Agenda de hoje</h1>
+<div class="grid">
+<article><span>Atendimentos previstos</span><b>5</b><small>1 concluído</small><i></i></article>
+<article><span>Recebido hoje</span><b>R$ 180,00</b><small>1 pagamento</small><i></i></article>
+</div>
+<section id="horarios"><div class="row"><h2>Horários</h2><label>Mostrar <select id="filter"><option value="">Todos</option><option>Confirmado</option><option>Aguardando</option><option>Finalizado</option><option>Agendado</option><option>Em atendimento</option><option>Cancelado</option><option>Não compareceu</option><option>Reagendado</option></select></label></div>
+
+<table aria-label="Horários da clínica"><thead><tr><th>Hora</th><th>Cliente</th><th>Serviço</th><th>Situação</th></tr></thead><tbody>
+<tr><td>09:00</td><td>Ana Lima</td><td>Limpeza de pele</td><td><span class="badge" data-state="Finalizado">Finalizado</span></td></tr><tr><td>10:00</td><td>Júlia Reis</td><td>Massagem relaxante</td><td><span class="badge" data-state="Em atendimento">Em atendimento</span></td></tr><tr><td>11:30</td><td>Maria Luz</td><td>Design de sobrancelhas</td><td><span class="badge" data-state="Aguardando">Aguardando</span></td></tr><tr><td>14:00</td><td>Lia Mendes</td><td>Drenagem linfática</td><td><span class="badge" data-state="Confirmado">Confirmado</span></td></tr><tr><td>15:30</td><td>Rosa Souza</td><td>Hidratação facial</td><td><span class="badge" data-state="Agendado">Agendado</span></td></tr>
+</tbody></table>
+<p id="empty" role="status" hidden>Nenhum horário com esse filtro. <button id="clear">Ver todos</button></p>
+
+</section>
+
+</div></main></div></body></html>

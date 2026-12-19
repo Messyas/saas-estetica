@@ -1,0 +1,71 @@
+# Catálogo de componentes • CRM
+
+Códigos externos fixados por commit. A coluna React orienta a aparência e a coluna Go mostra uma implementação em templ. Ambas exigem adaptação para html/template. P1 indica o primeiro conjunto sugerido. P2 entra quando a tela precisar.
+
+[Licença shadcn/ui](https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/LICENSE.md) · [Licença shadcn-templ](https://github.com/axadrn/shadcn-templ/blob/ce2644ae7642343545b66f02e4aff7bbc7283d03/LICENSE) · [Guia de adaptação](GUIA.md)
+
+## P1 • Conteúdo e retorno ao usuário
+
+| Componente | Contrato local | React | Go |
+|---|---|---|---|
+| Painel | article com título, valor e contexto. Evitar aninhar cartões. | [card.tsx](https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/apps/v4/registry/bases/radix/ui/card.tsx) | [card.templ](https://github.com/axadrn/shadcn-templ/blob/ce2644ae7642343545b66f02e4aff7bbc7283d03/components/card/card.templ) |
+| Selo | span com estado textual. Neutro, sucesso ou atenção. | [badge.tsx](https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/apps/v4/registry/bases/radix/ui/badge.tsx) | [badge.templ](https://github.com/axadrn/shadcn-templ/blob/ce2644ae7642343545b66f02e4aff7bbc7283d03/components/badge/badge.templ) |
+| Alerta | Aviso persistente. Reservar role=alert para erro urgente dinâmico. | [alert.tsx](https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/apps/v4/registry/bases/radix/ui/alert.tsx) | [alert.templ](https://github.com/axadrn/shadcn-templ/blob/ce2644ae7642343545b66f02e4aff7bbc7283d03/components/alert/alert.templ) |
+| Tabela | caption, th com scope e paginação no servidor. Rolagem local no celular. | [table.tsx](https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/apps/v4/registry/bases/radix/ui/table.tsx) | [table.templ](https://github.com/axadrn/shadcn-templ/blob/ce2644ae7642343545b66f02e4aff7bbc7283d03/components/table/table.templ) |
+| Estado vazio | Distinguir lista inicial de filtro sem resultado. Oferecer ação. | [empty.tsx](https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/apps/v4/registry/bases/radix/ui/empty.tsx) | [empty.templ](https://github.com/axadrn/shadcn-templ/blob/ce2644ae7642343545b66f02e4aff7bbc7283d03/components/empty/empty.templ) |
+| Carregamento | hx-indicator e texto em região de status. Evitar saltos. | [spinner.tsx](https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/apps/v4/registry/bases/radix/ui/spinner.tsx) | [spinner.templ](https://github.com/axadrn/shadcn-templ/blob/ce2644ae7642343545b66f02e4aff7bbc7283d03/components/spinner/spinner.templ) |
+| Divisor | hr quando separar assuntos. Borda CSS para decoração. | [separator.tsx](https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/apps/v4/registry/bases/radix/ui/separator.tsx) | [separator.templ](https://github.com/axadrn/shadcn-templ/blob/ce2644ae7642343545b66f02e4aff7bbc7283d03/components/separator/separator.templ) |
+| Avatar | Iniciais quando não houver foto. Evitar repetir nome no leitor de tela. | [avatar.tsx](https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/apps/v4/registry/bases/radix/ui/avatar.tsx) | [avatar.templ](https://github.com/axadrn/shadcn-templ/blob/ce2644ae7642343545b66f02e4aff7bbc7283d03/components/avatar/avatar.templ) |
+
+## P1 • Ações e navegação
+
+| Componente | Contrato local | React | Go |
+|---|---|---|---|
+| Botão | button com type explícito. Primário, secundário, discreto ou destrutivo. | [button.tsx](https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/apps/v4/registry/bases/radix/ui/button.tsx) | [button.templ](https://github.com/axadrn/shadcn-templ/blob/ce2644ae7642343545b66f02e4aff7bbc7283d03/components/button/button.templ) |
+| Barra lateral | nav com aria-current. Recolher no celular sem perder acesso. | [sidebar.tsx](https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/apps/v4/registry/bases/radix/ui/sidebar.tsx) | [sidebar.templ](https://github.com/axadrn/shadcn-templ/blob/ce2644ae7642343545b66f02e4aff7bbc7283d03/components/sidebar/sidebar.templ) |
+| Caminho | nav nomeado com lista ordenada e página atual. | [breadcrumb.tsx](https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/apps/v4/registry/bases/radix/ui/breadcrumb.tsx) | [breadcrumb.templ](https://github.com/axadrn/shadcn-templ/blob/ce2644ae7642343545b66f02e4aff7bbc7283d03/components/breadcrumb/breadcrumb.templ) |
+| Paginação | Links anterior e próximo preservam filtros permitidos. | [pagination.tsx](https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/apps/v4/registry/bases/radix/ui/pagination.tsx) | [pagination.templ](https://github.com/axadrn/shadcn-templ/blob/ce2644ae7642343545b66f02e4aff7bbc7283d03/components/pagination/pagination.templ) |
+| Modal | dialog com título, foco inicial, Escape e retorno de foco. | [dialog.tsx](https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/apps/v4/registry/bases/radix/ui/dialog.tsx) | [dialog.templ](https://github.com/axadrn/shadcn-templ/blob/ce2644ae7642343545b66f02e4aff7bbc7283d03/components/dialog/dialog.templ) |
+| Confirmação | Exibir impacto e nome da ação. Foco inicial em cancelar. | [alert-dialog.tsx](https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/apps/v4/registry/bases/radix/ui/alert-dialog.tsx) | [alertdialog.templ](https://github.com/axadrn/shadcn-templ/blob/ce2644ae7642343545b66f02e4aff7bbc7283d03/components/alertdialog/alertdialog.templ) |
+| Painel lateral | dialog alinhado à borda para ficha rápida. Acesso por página também. | [sheet.tsx](https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/apps/v4/registry/bases/radix/ui/sheet.tsx) | [sheet.templ](https://github.com/axadrn/shadcn-templ/blob/ce2644ae7642343545b66f02e4aff7bbc7283d03/components/sheet/sheet.templ) |
+| Abas | Links com aria-current para subpáginas. Se forem abas reais, implementar setas e foco. | [tabs.tsx](https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/apps/v4/registry/bases/radix/ui/tabs.tsx) | [tabs.templ](https://github.com/axadrn/shadcn-templ/blob/ce2644ae7642343545b66f02e4aff7bbc7283d03/components/tabs/tabs.templ) |
+
+## P1 • Formulários
+
+| Componente | Contrato local | React | Go |
+|---|---|---|---|
+| Campo | Agrupar rótulo, dica e erro. Usar aria-describedby. | [field.tsx](https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/apps/v4/registry/bases/radix/ui/field.tsx) | [field.templ](https://github.com/axadrn/shadcn-templ/blob/ce2644ae7642343545b66f02e4aff7bbc7283d03/components/field/field.templ) |
+| Rótulo | for ligado ao id único do controle. | [label.tsx](https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/apps/v4/registry/bases/radix/ui/label.tsx) | [label.templ](https://github.com/axadrn/shadcn-templ/blob/ce2644ae7642343545b66f02e4aff7bbc7283d03/components/label/label.templ) |
+| Entrada | Tipo adequado, autocomplete e erro com aria-invalid. | [input.tsx](https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/apps/v4/registry/bases/radix/ui/input.tsx) | [input.templ](https://github.com/axadrn/shadcn-templ/blob/ce2644ae7642343545b66f02e4aff7bbc7283d03/components/input/input.templ) |
+| Texto longo | Modelo de mensagem com limite e prévia. | [textarea.tsx](https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/apps/v4/registry/bases/radix/ui/textarea.tsx) | [textarea.templ](https://github.com/axadrn/shadcn-templ/blob/ce2644ae7642343545b66f02e4aff7bbc7283d03/components/textarea/textarea.templ) |
+| Seleção | select nativo para filtros de poucas opções. | [native-select.tsx](https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/apps/v4/registry/bases/radix/ui/native-select.tsx) | [nativeselect.templ](https://github.com/axadrn/shadcn-templ/blob/ce2644ae7642343545b66f02e4aff7bbc7283d03/components/nativeselect/nativeselect.templ) |
+| Caixa de seleção | Permitir múltiplas escolhas e explicitar desmarcação. | [checkbox.tsx](https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/apps/v4/registry/bases/radix/ui/checkbox.tsx) | [checkbox.templ](https://github.com/axadrn/shadcn-templ/blob/ce2644ae7642343545b66f02e4aff7bbc7283d03/components/checkbox/checkbox.templ) |
+| Escolha única | fieldset e legend com radios do mesmo name. | [radio-group.tsx](https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/apps/v4/registry/bases/radix/ui/radio-group.tsx) | [radiogroup.templ](https://github.com/axadrn/shadcn-templ/blob/ce2644ae7642343545b66f02e4aff7bbc7283d03/components/radiogroup/radiogroup.templ) |
+
+## P2 • Extensões sob demanda
+
+| Componente | Contrato local | React | Go |
+|---|---|---|---|
+| Seções | details e summary para histórico extenso. | [accordion.tsx](https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/apps/v4/registry/bases/radix/ui/accordion.tsx) | [accordion.templ](https://github.com/axadrn/shadcn-templ/blob/ce2644ae7642343545b66f02e4aff7bbc7283d03/components/accordion/accordion.templ) |
+| Ações extras | Preferir lista de links em details. Não usar role=menu sem teclado completo. | [dropdown-menu.tsx](https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/apps/v4/registry/bases/radix/ui/dropdown-menu.tsx) | [dropdownmenu.templ](https://github.com/axadrn/shadcn-templ/blob/ce2644ae7642343545b66f02e4aff7bbc7283d03/components/dropdownmenu/dropdownmenu.templ) |
+| Calendário | Começar por input date. Agenda completa é composição do domínio. | [calendar.tsx](https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/apps/v4/registry/bases/radix/ui/calendar.tsx) | [calendar.templ](https://github.com/axadrn/shadcn-templ/blob/ce2644ae7642343545b66f02e4aff7bbc7283d03/components/calendar/calendar.templ) |
+| Busca assistida | Busca de clientes com setas, Enter, Escape e anúncio de resultados. | [combobox.tsx](https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/apps/v4/registry/bases/radix/ui/combobox.tsx) | [combobox.templ](https://github.com/axadrn/shadcn-templ/blob/ce2644ae7642343545b66f02e4aff7bbc7283d03/components/combobox/combobox.templ) |
+| Progresso | progress com rótulo e valor real da tarefa. | [progress.tsx](https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/apps/v4/registry/bases/radix/ui/progress.tsx) | [progress.templ](https://github.com/axadrn/shadcn-templ/blob/ce2644ae7642343545b66f02e4aff7bbc7283d03/components/progress/progress.templ) |
+| Esqueleto | Reservar espaço, ocultar decoração de leitores e reduzir movimento. | [skeleton.tsx](https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/apps/v4/registry/bases/radix/ui/skeleton.tsx) | [skeleton.templ](https://github.com/axadrn/shadcn-templ/blob/ce2644ae7642343545b66f02e4aff7bbc7283d03/components/skeleton/skeleton.templ) |
+| Interruptor | Checkbox rotulado para ativar campanha. Confirmar a persistência. | [switch.tsx](https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/apps/v4/registry/bases/radix/ui/switch.tsx) | [switch.templ](https://github.com/axadrn/shadcn-templ/blob/ce2644ae7642343545b66f02e4aff7bbc7283d03/components/switch/switch.templ) |
+| Dica | Acessível por teclado e dispensável com Escape. Nenhuma informação essencial exclusiva. | [tooltip.tsx](https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/apps/v4/registry/bases/radix/ui/tooltip.tsx) | [tooltip.templ](https://github.com/axadrn/shadcn-templ/blob/ce2644ae7642343545b66f02e4aff7bbc7283d03/components/tooltip/tooltip.templ) |
+| Grupo de botões | Agrupar período diário, semanal e mensal com nome acessível. | [button-group.tsx](https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/apps/v4/registry/bases/radix/ui/button-group.tsx) | [buttongroup.templ](https://github.com/axadrn/shadcn-templ/blob/ce2644ae7642343545b66f02e4aff7bbc7283d03/components/buttongroup/buttongroup.templ) |
+| Item de lista | li para alerta com título, prazo e ação. | [item.tsx](https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/apps/v4/registry/bases/radix/ui/item.tsx) | [item.templ](https://github.com/axadrn/shadcn-templ/blob/ce2644ae7642343545b66f02e4aff7bbc7283d03/components/item/item.templ) |
+| Gaveta | Só se sheet não bastar. Oferecer botão de fechamento além do gesto. | [drawer.tsx](https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/apps/v4/registry/bases/radix/ui/drawer.tsx) | [drawer.templ](https://github.com/axadrn/shadcn-templ/blob/ce2644ae7642343545b66f02e4aff7bbc7283d03/components/drawer/drawer.templ) |
+
+## Composições do produto
+
+| Tela | Composição |
+|---|---|
+| Clientes | Sidebar, filtros, tabela, badge, ficha lateral e diálogo de edição |
+| Agenda | Seletor de dia, listas por horário, badge textual e formulário de reserva |
+| Campanhas | Cartões de indicadores, tabela de campanhas, prévia e botão Abrir WhatsApp |
+| Faturamento | Cartões de vendas, recebidos e saldo, tabela de parcelas e confirmação de baixa |
+| Alertas | Lista por prazo, aviso persistente e mensagem transitória com role=status |
+
+Ao implementar, acrescentar caminho local, variantes e teste à linha correspondente. Manter apenas uma implementação para contratos equivalentes.

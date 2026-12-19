@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pt-BR"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"historyCacheSize":0,"historyRestoreAsHxRequest":false}'>
+<title>Estúdio · {{if .Account}}Conta{{else if .Clinic}}Agenda{{else}}Entrar{{end}}</title>
+<link rel="stylesheet" href="/assets/ui.css"><script src="/assets/theme.js"></script><script defer src="/assets/htmx.min.js"></script></head>
+<body hx-history="false">
+<div id="shell" class="{{if not .Clinic}}auth{{end}}">
+{{if .Clinic}}
+<nav id="side" aria-label="Principal" hx-boost="true" hx-select="#shell" hx-target="#shell" hx-swap="outerHTML">
+<strong class="brand"><span class="mark">✳</span> Estúdio</strong>
+<a href="/" {{if not .Account}}aria-current="page"{{end}}><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4m8-4v4"/></svg>Agenda</a>
+<a href="/conta" {{if .Account}}aria-current="page"{{end}}><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Minha conta</a>
+{{if not .Demo}}<form method="post" action="/logout"><button>Sair da conta</button></form>{{end}}
+</nav>{{end}}
+<main><header>
+{{if .Clinic}}<button id="toggle" aria-expanded="true" aria-controls="side" aria-label="Alternar menu">☰</button><bdi>{{.Clinic}}</bdi><span class="crumb">/　{{if .Account}}Minha conta{{else}}Agenda{{end}}</span>{{else}}<strong class="brand"><span class="mark">✳</span> Estúdio</strong>{{end}}
+<button id="theme">Tema</button></header>
+<div class="content">
+{{if .Clinic}}
+{{if .Account}}<h1>Minha conta</h1><section><h2>Dados de acesso</h2><p>{{.Email}}</p><p>Clínica · {{.Clinic}}</p></section>
+{{else}}
+<small>{{if .Demo}}Demonstração · Dados fictícios{{else}}Visão geral{{end}}</small>
+<h1>Agenda de hoje</h1>
+<div class="grid">
+<article><span>Atendimentos previstos</span><b>{{if .Demo}}5{{else}}—{{end}}</b><small>{{if .Demo}}1 concluído{{else}}Sem dados de agenda{{end}}</small><i></i></article>
+<article><span>Recebido hoje</span><b>{{if .Demo}}R$ 180,00{{else}}—{{end}}</b><small>{{if .Demo}}1 pagamento{{else}}Sem dados de caixa{{end}}</small><i></i></article>
+</div>
+<section><div class="row"><h2>Horários</h2>{{if .Demo}}<label>Mostrar <select id="filter"><option value="">Todos</option><option>Confirmado</option><option>Aguardando</option><option>Finalizado</option><option>Agendado</option><option>Em atendimento</option><option>Cancelado</option><option>Não compareceu</option><option>Reagendado</option></select></label>{{end}}</div>
+{{if .Demo}}
+<table aria-label="Horários da clínica"><thead><tr><th>Hora</th><th>Cliente</th><th>Serviço</th><th>Situação</th></tr></thead><tbody>
+{{range .Rows}}<tr><td>{{index . 0}}</td><td>{{index . 1}}</td><td>{{index . 2}}</td><td><span class="badge" data-state="{{index . 3}}">{{index . 3}}</span></td></tr>{{end}}
+</tbody></table>
+<p id="empty" role="status" hidden>Nenhum horário com esse filtro. <button id="clear">Ver todos</button></p>
+{{else}}<div class="empty"><h2>Nenhum horário para exibir</h2><p>A agenda ainda não está conectada. Confira os dados da sua conta antes de começar.</p><a href="/conta">Conferir minha conta →</a></div>{{end}}
+</section>{{end}}
+{{else}}<h1>Acessar o painel</h1><form method="post" action="/login">
+{{if .Error}}<p role="alert">{{.Error}}</p>{{end}}
+<label>E-mail<input type="email" name="email" autocomplete="username" required></label>
+<label>Senha<input type="password" name="password" autocomplete="current-password" required></label>
+<button class="primary">Entrar</button></form>{{end}}
+</div></main></div></body></html>
