@@ -1,9 +1,0 @@
-#!/bin/sh
-set -eu
-cd /opt/studio
-install -m 0755 /home/deploy/studio.next web.new
-if test -f web; then cp -p web web.previous; fi
-mv web.new web
-if systemctl restart studio && curl --retry 6 --retry-delay 2 --retry-connrefused -fsS http://127.0.0.1:8080/health/ready; then exit 0; fi
-if test -f web.previous; then mv web.previous web; systemctl restart studio; fi
-exit 1

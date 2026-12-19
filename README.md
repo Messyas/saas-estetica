@@ -35,12 +35,25 @@ O endpoint /health/ready verifica o banco. A porta 9091 oferece /metrics em form
 3. Refatorar com os testes passando. Alterar temporariamente o limite para seis e confirmar que o teste detecta a regressão. Reverter a alteração experimental. Não confundir cobertura com qualidade.
 4. Em banco descartável vazio e exclusivo, exportar TEST_DATABASE_URL. O teste de integração cria e remove o esquema test_studio. Sem a variável, ele será pulado. Rodar go mod verify, go vet ./... e go test -race -count=1 -shuffle=on -cover -v ./... em ambiente com compilador C. Não executar testes simultâneos no mesmo banco.
 
-Fontes • [Simon Willison sobre TDD com agentes](https://simonwillison.net/guides/agentic-engineering-patterns/red-green-tdd/), [Martin Fowler sobre TDD](https://martinfowler.com/bliki/TestDrivenDevelopment.html), [Go no GitHub Actions](https://docs.github.com/en/actions/tutorials/build-and-test-code/go), [OWASP para senhas](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html).
+Fontes • [Simon Willison sobre TDD com agentes](https://simonwillison.net/guides/agentic-engineering-patterns/red-green-tdd/), [Martin Fowler sobre TDD](https://martinfowler.com/bliki/TestDrivenDevelopment.html), [OWASP para senhas](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html).
 
-## Entrega na Oracle ARM64
+## Verificação local
 
-O workflow valida formatação, módulos, vet, testes com PostgreSQL, imagem Docker e binário ARM64. A entrega fica desligada até configurar o destino. A infraestrutura da Oracle e o túnel não são criados por este pacote.
+Não há workflows ativos neste projeto. Para conferir o código antes de um commit, defina TEST_DATABASE_URL para o banco descartável conforme indicado acima. Execute em Bash na raiz do projeto.
 
-Preparar a VM Linux ARM64 com systemd, curl, PostgreSQL e usuários separados studio e deploy. Criar /opt/studio sob controle de root. Instalar ops/studio.service em /etc/systemd/system e ops/studio-release como /usr/local/sbin/studio-release de root com modo 0755. Configurar /etc/studio.env com DATABASE_URL e permissões restritas, sem APP_ENV=local. Habilitar a unidade após systemctl daemon-reload. Permitir ao usuário deploy executar via sudo sem senha somente o comando de release. O binário roda como studio. Criar a primeira conta localmente com o comando create-user.
+```bash
+(
+  set -eu
+  : "${TEST_DATABASE_URL:?indique um banco PostgreSQL exclusivo para testes}"
+  gofmt -l cmd internal
+  go mod verify
+  go vet ./...
+  go test -race -count=1 -shuffle=on -cover -v ./...
+)
+```
 
-No ambiente production do GitHub, configurar aprovação, STUDIO_TARGET no formato deploy@host, STUDIO_SSH_KEY e STUDIO_KNOWN_HOSTS com chave de host verificada. O runner precisa de rota SSH autorizada até a VM. Depois, ativar a variável de repositório DEPLOY_ENABLED=true. Push em main aprovado publica o artefato testado. Se a verificação falhar, o script restaura o binário anterior quando existir. Esse procedimento não reverte mudanças no banco. Validar em homologação e testar restauração antes de usar dados reais.
+A primeira linha de verificação lista arquivos que precisam de formatação. Para corrigir, use `gofmt -w` apenas nos arquivos alterados.
+
+## Quando chegar a hora de publicar
+
+Consulte [Deploy manual na Oracle](docs/DEPLOY.md). O desenvolvimento local dispensa VPS, acesso SSH e secrets do GitHub.

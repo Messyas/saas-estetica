@@ -31,3 +31,7 @@ Leia [o guia](docs/GUIA.md) e consulte [o catálogo](docs/COMPONENTES.md) antes 
 - Execute go test -race -count=1 -shuffle=on ./... com TEST_DATABASE_URL de um banco descartável. Nunca use o banco da aplicação para testes. Verifique o fluxo completo de entrada, sessão e saída ao editar autenticação.
 - Preservar temas claro e escuro com crimson sólido. Evitar gradientes e dependências de UI novas.
 - Consulte a seção 7 de docs/GUIA.md antes de editar o painel. Mapear estados de domínio, ações e exceções antes de criar uma nova tela. Não exibir dados fictícios no painel autenticado.
+
+## Escopo atual
+
+Priorizar desenvolvimento e testes locais. Manter deploy apenas em docs/DEPLOY.md. Não reintroduzir CI/CD ou scripts de publicação sem solicitação explícita.
