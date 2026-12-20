@@ -151,7 +151,7 @@ VALUES($1,$2,$3,$4,$5,$6,'completed',$5),
 		t.Fatal(err)
 	}
 
-	w := NewWorker(db, func() time.Time { return start.Add(time.Minute) })
+	w := NewWorker(db, func() time.Time { return time.Now().Add(time.Second) })
 	processed, err := w.ProcessOnce(ctx, 10)
 	if err != nil || processed < 2 {
 		t.Fatalf("expected at least 2 dirty buckets processed, got %d err=%v", processed, err)

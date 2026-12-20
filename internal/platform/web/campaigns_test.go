@@ -81,6 +81,27 @@ func TestCampaignsTemplatesAndWhatsAppHTTP(t *testing.T) {
 		t.Fatalf("clinic B expected 404 on clinic A campaign, got %d", w.Code)
 	}
 
+	// Edit campaign updates config; Clinic B cannot edit it.
+	editForm := url.Values{
+		"name":        {"Recompra Maio Editada"},
+		"objective":   {"repurchase"},
+		"starts_on":   {"2026-05-01"},
+		"ends_on":     {"2026-05-31"},
+		"recurrence":  {"once"},
+		"channel":     {"whatsapp"},
+		"template_id": {strconv.FormatInt(tplID, 10)},
+	}
+	if w := webReq(h, "POST", campURL+"/edit", editForm, cB, false); w.Code != 404 && w.Code != 409 {
+		t.Fatalf("clinic B expected 404/409 editing clinic A campaign, got %d", w.Code)
+	}
+	if w := webReq(h, "POST", campURL+"/edit", editForm, cOp, false); w.Code != 303 {
+		t.Fatalf("expected 303 editing campaign, got %d %s", w.Code, w.Header().Get("X-Error-Code"))
+	}
+	var updatedName string
+	if err := db.QueryRowContext(ctx, "SELECT name FROM campaigns WHERE clinic_id=$1 AND id=$2", sumA.ClinicID, campID).Scan(&updatedName); err != nil || updatedName != "Recompra Maio Editada" {
+		t.Fatalf("expected updated campaign name, got %q err=%v", updatedName, err)
+	}
+
 	// Activate and materialize.
 	if w := webReq(h, "POST", campURL+"/transition", url.Values{"to": {"active"}}, cOp, false); w.Code != 303 {
 		t.Fatalf("expected 303 activating campaign, got %d", w.Code)
@@ -125,5 +146,13 @@ func TestCampaignsTemplatesAndWhatsAppHTTP(t *testing.T) {
 	_ = db.QueryRowContext(ctx, "SELECT status FROM campaign_tasks WHERE clinic_id=$1 AND id=$2", sumA.ClinicID, taskID).Scan(&status)
 	if status != "sent" {
 		t.Fatalf("expected status=sent, got %s", status)
+	}
+
+	// Ended campaign rejects further edits (409).
+	if w := webReq(h, "POST", campURL+"/transition", url.Values{"to": {"ended"}}, cOp, false); w.Code != 303 {
+		t.Fatalf("expected 303 ending campaign, got %d", w.Code)
+	}
+	if w := webReq(h, "POST", campURL+"/edit", editForm, cOp, false); w.Code != 409 {
+		t.Fatalf("expected 409 editing ended campaign, got %d", w.Code)
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"estetica/internal/dashboard"
+	"estetica/internal/messaging"
 	"estetica/internal/platform/fault"
 )
 
@@ -147,6 +148,15 @@ VALUES($1, $2, $3, '', 'scheduled', $4, $5)`,
 	if err := dashboard.MarkClinicAppointmentBucketsTx(ctx, tx, clinicID, tz, in.StartAt); err != nil {
 		return 0, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
 	}
+	for _, trigger := range []string{"appointment_confirm", "appointment_reminder"} {
+		if err := messaging.EnqueueAppointmentTriggerTx(ctx, tx, messaging.AppointmentNotification{
+			ClinicID: clinicID, AppointmentID: id, Version: 1,
+			ClientID: in.ClientID, ProfessionalID: in.ProfessionalID,
+			StartAt: in.StartAt.UTC(), Timezone: tz, TriggerKind: trigger, Now: now,
+		}); err != nil {
+			return 0, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return 0, fault.New(fault.CodeTransactionCommitFailed, op, 503, err)
 	}
@@ -171,13 +181,14 @@ func (s Store) Transition(ctx context.Context, clinicID, actorID, id int64, toSt
 	}
 
 	var current string
+	var clientID, profID int64
 	var startAt time.Time
 	var cameAt sql.NullTime
 	err = tx.QueryRowContext(
 		ctx,
-		`SELECT status, start_at, came_at FROM appointments WHERE clinic_id=$1 AND id=$2 FOR UPDATE`,
+		`SELECT client_id, professional_id, status, start_at, came_at FROM appointments WHERE clinic_id=$1 AND id=$2 FOR UPDATE`,
 		clinicID, id,
-	).Scan(&current, &startAt, &cameAt)
+	).Scan(&clientID, &profID, &current, &startAt, &cameAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return fault.New(fault.CodeResourceNotFound, op, 404, nil)
 	}
@@ -196,11 +207,12 @@ func (s Store) Transition(ctx context.Context, clinicID, actorID, id int64, toSt
 	if toStatus == StatusWaiting && !newCame.Valid {
 		newCame = sql.NullTime{Time: now, Valid: true}
 	}
-	if _, err := tx.ExecContext(
+	var newVersion int
+	if err := tx.QueryRowContext(
 		ctx,
-		`UPDATE appointments SET status=$3, came_at=$4, version=version+1, updated_at=$5 WHERE clinic_id=$1 AND id=$2`,
+		`UPDATE appointments SET status=$3, came_at=$4, version=version+1, updated_at=$5 WHERE clinic_id=$1 AND id=$2 RETURNING version`,
 		clinicID, id, toStatus, newCame, now,
-	); err != nil {
+	).Scan(&newVersion); err != nil {
 		return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
 	}
 	var actor sql.NullInt64
@@ -217,6 +229,18 @@ VALUES($1, $2, $3, $4, $5, $6, $7)`,
 	}
 	if err := dashboard.MarkClinicAppointmentBucketsTx(ctx, tx, clinicID, tz, startAt); err != nil {
 		return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+	}
+	if toStatus == StatusCancelled {
+		if err := messaging.CancelAppointmentOutboxTx(ctx, tx, clinicID, id, "appointment_cancelled", now); err != nil {
+			return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+		}
+		if err := messaging.EnqueueAppointmentTriggerTx(ctx, tx, messaging.AppointmentNotification{
+			ClinicID: clinicID, AppointmentID: id, Version: newVersion,
+			ClientID: clientID, ProfessionalID: profID,
+			StartAt: startAt, Timezone: tz, TriggerKind: "appointment_cancel", Now: now,
+		}); err != nil {
+			return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return fault.New(fault.CodeTransactionCommitFailed, op, 503, err)
@@ -326,6 +350,18 @@ VALUES($1, $2, $3, $4, 'rescheduled', $5, $6),
 	}
 	if err := dashboard.MarkClinicAppointmentBucketsTx(ctx, tx, clinicID, tz, newStart); err != nil {
 		return 0, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+	}
+	if err := messaging.CancelAppointmentOutboxTx(ctx, tx, clinicID, origID, "appointment_rescheduled", now); err != nil {
+		return 0, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+	}
+	for _, trigger := range []string{"appointment_change", "appointment_reminder"} {
+		if err := messaging.EnqueueAppointmentTriggerTx(ctx, tx, messaging.AppointmentNotification{
+			ClinicID: clinicID, AppointmentID: newID, Version: 1,
+			ClientID: clientID, ProfessionalID: newProfID,
+			StartAt: newStart.UTC(), Timezone: tz, TriggerKind: trigger, Now: now,
+		}); err != nil {
+			return 0, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return 0, fault.New(fault.CodeTransactionCommitFailed, op, 503, err)

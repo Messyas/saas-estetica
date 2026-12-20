@@ -451,3 +451,179 @@ func (s Store) CountOutboxStates(ctx context.Context) (map[string]int, error) {
 	}
 	return out, rows.Err()
 }
+
+type AppointmentNotification struct {
+	ClinicID       int64
+	AppointmentID  int64
+	Version        int
+	ClientID       int64
+	ProfessionalID int64
+	StartAt        time.Time
+	Timezone       string
+	TriggerKind    string
+	Now            time.Time
+}
+
+func defaultAppointmentMessage(trigger string, vars TemplateVars) (string, string) {
+	switch trigger {
+	case "appointment_confirm":
+		return "Confirmação de agendamento", fmt.Sprintf("Oi, %s! Seu horário com %s está reservado para %s às %s.", vars.Name, vars.Professional, vars.Date, vars.Time)
+	case "appointment_reminder":
+		return "Lembrete de agendamento", fmt.Sprintf("Oi, %s! Lembramos seu horário com %s em %s às %s.", vars.Name, vars.Professional, vars.Date, vars.Time)
+	case "appointment_change":
+		return "Alteração de agendamento", fmt.Sprintf("Oi, %s! Seu horário com %s foi reagendado para %s às %s.", vars.Name, vars.Professional, vars.Date, vars.Time)
+	case "appointment_cancel":
+		return "Cancelamento de agendamento", fmt.Sprintf("Oi, %s! Seu horário com %s em %s às %s foi cancelado.", vars.Name, vars.Professional, vars.Date, vars.Time)
+	default:
+		return "Atualização de agendamento", fmt.Sprintf("Oi, %s! Atualização sobre seu horário com %s em %s às %s.", vars.Name, vars.Professional, vars.Date, vars.Time)
+	}
+}
+
+func loadOutboxLocation(tz string) *time.Location {
+	tz = strings.TrimSpace(tz)
+	if tz != "" {
+		if loc, err := time.LoadLocation(tz); err == nil {
+			return loc
+		}
+	}
+	if loc, err := time.LoadLocation("America/Manaus"); err == nil {
+		return loc
+	}
+	return time.FixedZone("America/Manaus", -4*3600)
+}
+
+// CancelAppointmentOutboxTx cancels queued outbox intents for an appointment inside the caller's transaction.
+func CancelAppointmentOutboxTx(ctx context.Context, tx *sql.Tx, clinicID, appointmentID int64, reason string, now time.Time) error {
+	if now.IsZero() {
+		now = time.Now()
+	}
+	_, err := tx.ExecContext(
+		ctx,
+		`UPDATE email_outbox
+		 SET status='cancelled', last_error_code=$3, lease_until=NULL, updated_at=$4
+		 WHERE clinic_id=$1 AND entity_type='appointment' AND entity_id=$2 AND status='queued'`,
+		clinicID, appointmentID, reason, now.UTC(),
+	)
+	return err
+}
+
+// EnqueueAppointmentTriggerTx enqueues an idempotent email intent inside the appointment transaction
+// when the corresponding clinic notification_rule is enabled. It is a no-op when disabled/missing.
+func EnqueueAppointmentTriggerTx(ctx context.Context, tx *sql.Tx, in AppointmentNotification) error {
+	var leadMinutes, dailyQuota int
+	var tplID sql.NullInt64
+	err := tx.QueryRowContext(
+		ctx,
+		`SELECT lead_minutes, daily_quota, template_id
+		 FROM notification_rules
+		 WHERE clinic_id=$1 AND trigger_kind=$2 AND enabled=true`,
+		in.ClinicID, in.TriggerKind,
+	).Scan(&leadMinutes, &dailyQuota, &tplID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+
+	nowUTC := in.Now.UTC()
+	if in.Now.IsZero() {
+		nowUTC = time.Now().UTC()
+	}
+	loc := loadOutboxLocation(in.Timezone)
+	localNow := nowUTC.In(loc)
+	todayLocal := localNow.Format("2006-01-02")
+	localDayStartUTC := time.Date(localNow.Year(), localNow.Month(), localNow.Day(), 0, 0, 0, 0, loc).UTC()
+
+	if dailyQuota > 0 {
+		var sentToday int
+		if err := tx.QueryRowContext(
+			ctx,
+			`SELECT COUNT(*) FROM email_outbox WHERE clinic_id=$1 AND created_at >= $2`,
+			in.ClinicID, localDayStartUTC,
+		).Scan(&sentToday); err != nil {
+			return err
+		}
+		if sentToday >= dailyQuota {
+			_, err := tx.ExecContext(
+				ctx,
+				`INSERT INTO alerts(clinic_id, rule_key, occurrence_key, entity_type, entity_id, owner_professional_id, reason, status)
+				 VALUES($1, $2, $3, 'notification_rule', 0, $4, 'Cota diária de e-mails atingida', 'open')
+				 ON CONFLICT (clinic_id, rule_key, occurrence_key) DO NOTHING`,
+				in.ClinicID, alerts.RuleEmailFailed, "quota:"+todayLocal, in.ProfessionalID,
+			)
+			return err
+		}
+	}
+
+	var clientName, clientEmail, profName string
+	if err := tx.QueryRowContext(ctx, `SELECT name, email FROM clients WHERE clinic_id=$1 AND id=$2`, in.ClinicID, in.ClientID).Scan(&clientName, &clientEmail); err != nil {
+		return err
+	}
+	if err := tx.QueryRowContext(ctx, `SELECT name FROM professionals WHERE clinic_id=$1 AND id=$2`, in.ClinicID, in.ProfessionalID).Scan(&profName); err != nil {
+		return err
+	}
+
+	localStart := in.StartAt.In(loc)
+	vars := TemplateVars{
+		Name:         clientName,
+		Professional: profName,
+		Date:         localStart.Format("02/01/2006"),
+		Time:         localStart.Format("15:04"),
+	}
+	subject, body := defaultAppointmentMessage(in.TriggerKind, vars)
+	if tplID.Valid && tplID.Int64 > 0 {
+		var tplBody string
+		if err := tx.QueryRowContext(ctx, `SELECT body FROM message_templates WHERE clinic_id=$1 AND id=$2 AND active=true`, in.ClinicID, tplID.Int64).Scan(&tplBody); err == nil {
+			if rendered, rErr := RenderTemplate(tplBody, vars); rErr == nil {
+				body = rendered
+			}
+		}
+	}
+
+	version := in.Version
+	if version <= 0 {
+		version = 1
+	}
+	idemKey := fmt.Sprintf("appt:%d:v%d:%s", in.AppointmentID, version, in.TriggerKind)
+	recipient := strings.ToLower(strings.TrimSpace(clientEmail))
+
+	nextAt := nowUTC
+	if in.TriggerKind == "appointment_reminder" && leadMinutes > 0 {
+		candidate := in.StartAt.UTC().Add(-time.Duration(leadMinutes) * time.Minute)
+		if candidate.After(nowUTC) {
+			nextAt = candidate
+		}
+	}
+
+	status := OutboxQueued
+	errCode := ""
+	if recipient == "" {
+		status = OutboxFailed
+		errCode = "missing_email"
+	}
+	if _, err := tx.ExecContext(
+		ctx,
+		`INSERT INTO email_outbox(
+			clinic_id, idempotency_key, recipient_email, recipient_kind, subject, body,
+			entity_type, entity_id, entity_version, status, max_attempts, next_attempt_at,
+			last_error_code, created_at, updated_at
+		) VALUES($1,$2,$3,'client',$4,$5,'appointment',$6,$7,$8,3,$9,$10,$11,$11)
+		ON CONFLICT (clinic_id, idempotency_key) DO NOTHING`,
+		in.ClinicID, idemKey, recipient, subject, body,
+		in.AppointmentID, version, status, nextAt, errCode, nowUTC,
+	); err != nil {
+		return err
+	}
+	if status == OutboxFailed {
+		_, err := tx.ExecContext(
+			ctx,
+			`INSERT INTO alerts(clinic_id, rule_key, occurrence_key, entity_type, entity_id, owner_professional_id, reason, status)
+			 VALUES($1, $2, $3, 'appointment', $4, $5, 'Cliente sem e-mail cadastrado para notificação', 'open')
+			 ON CONFLICT (clinic_id, rule_key, occurrence_key) DO NOTHING`,
+			in.ClinicID, alerts.RuleMissingEmail, "outbox:"+idemKey, in.AppointmentID, in.ProfessionalID,
+		)
+		return err
+	}
+	return nil
+}
