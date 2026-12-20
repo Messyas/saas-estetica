@@ -1,0 +1,47 @@
+{{define "agenda"}}
+<div>
+  <small>{{if .Demo}}Demonstração · Dados fictícios{{else}}Visão geral{{end}}</small>
+  <h1>Agenda de hoje</h1>
+</div>
+<div class="metrics">
+  <article class="panel metric">
+    Atendimentos previstos
+    <b>{{if .Demo}}{{len .Rows}}{{else}}—{{end}}</b>
+    <small>{{if .Demo}}1 concluído{{else}}Sem dados de agenda{{end}}</small>
+  </article>
+  <article class="panel metric">
+    Recebido hoje
+    <b>{{if .Demo}}R$ 180,00{{else}}—{{end}}</b>
+    <small>{{if .Demo}}1 pagamento{{else}}Sem dados de caixa{{end}}</small>
+  </article>
+</div>
+<section id="horarios" class="panel stack">
+  <div class="cluster">
+    <h2>Horários</h2>
+    {{if .Demo}}
+      <label class="field field--inline" id="filter-label" hidden>Mostrar
+        <select id="filter">
+          <option value="">Todos</option>
+          <option>Confirmado</option>
+          <option>Aguardando</option>
+          <option>Finalizado</option>
+          <option>Agendado</option>
+          <option>Em atendimento</option>
+          <option>Cancelado</option>
+          <option>Não compareceu</option>
+          <option>Reagendado</option>
+        </select>
+      </label>
+    {{end}}
+  </div>
+  {{if .Demo}}
+    {{template "schedule" .}}
+  {{else}}
+    <div class="empty stack">
+      <h3>Nenhum horário para exibir</h3>
+      <p>A agenda ainda não está conectada. Confira os dados da sua conta antes de começar.</p>
+      <a href="/conta">Conferir minha conta →</a>
+    </div>
+  {{end}}
+</section>
+{{end}}

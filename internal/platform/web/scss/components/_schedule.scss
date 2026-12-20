@@ -1,0 +1,49 @@
+@use "../base/tokens";
+
+.schedule {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+
+  th, td {
+    text-align: start;
+    padding: var(--lg) var(--sm);
+    border-bottom: 1px solid var(--line);
+  }
+
+  th {
+    color: var(--muted);
+    background: var(--canvas);
+    font-size: var(--caption);
+    font-weight: 500;
+  }
+
+  &__name { font-weight: 600; }
+  th:last-child, td.schedule__status { text-align: end; }
+
+  @media (max-width: tokens.$mobile) {
+    &, tbody { display: block; }
+    thead {
+      position: absolute;
+      clip-path: inset(100%);
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+    }
+
+    tr {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      column-gap: var(--lg);
+      border-top: 1px solid var(--line);
+      padding-block: var(--md);
+    }
+
+    td { border: 0; padding: var(--xs) 0; }
+    &__service, td.schedule__status {
+      grid-column: 2;
+      text-align: start;
+      font-size: var(--caption);
+    }
+  }
+}

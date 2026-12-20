@@ -14,9 +14,11 @@ import (
 	"time"
 )
 
-//go:embed assets/* page.html
+//go:generate sass --style=compressed --no-source-map scss/ui.scss assets/ui.css
+
+//go:embed assets/* templates
 var files embed.FS
-var tmpl = template.Must(template.ParseFS(files, "page.html"))
+var tmpl = template.Must(template.ParseFS(files, "templates/layout.html", "templates/components/*.html", "templates/pages/*.html"))
 
 type app struct {
 	db     *sql.DB

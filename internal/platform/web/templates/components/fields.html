@@ -1,0 +1,31 @@
+{{define "email"}}
+<label class="field">E-mail
+  <input type="email" name="email" autocomplete="username" required>
+</label>
+{{end}}
+
+{{define "credentials"}}
+<label class="field">{{if .Account}}Senha atual{{else}}Senha{{end}}
+  <input type="password" name="password" autocomplete="current-password" required>
+</label>
+{{if .MFA}}{{template "otp"}}{{end}}
+{{end}}
+
+{{define "otp"}}
+<label class="field">Código do autenticador ou reserva
+  <input name="code" autocomplete="one-time-code" required>
+</label>
+{{end}}
+
+{{define "password-pair"}}
+<label class="field">Nova senha · pelo menos 15 caracteres
+  <input type="password" name="new" autocomplete="new-password" minlength="15" required>
+</label>
+<label class="field">Confirmar nova senha
+  <input type="password" name="confirm" autocomplete="new-password" required>
+</label>
+{{end}}
+
+{{define "feedback"}}
+  {{if .Error}}<p role="alert" class="notice">{{.Error}}</p>{{end}}
+{{end}}

@@ -1,6 +1,6 @@
 # SaaS de estética • Instruções para agentes
 
-Leia [o guia](docs/GUIA.md) e consulte [o catálogo](docs/COMPONENTES.md) antes de alterar a interface. O catálogo lista referências externas. Só considere implementado o que encontrar e verificar no repositório.
+Leia [a estrutura](docs/ESTRUTURA.md), [o guia](docs/GUIA.md) e consulte [o catálogo](docs/COMPONENTES.md) antes de alterar a interface. O catálogo lista referências externas. Só considere implementado o que encontrar e verificar no repositório.
 
 ## Antes de editar
 
@@ -11,12 +11,18 @@ Leia [o guia](docs/GUIA.md) e consulte [o catálogo](docs/COMPONENTES.md) antes 
 
 ## Contrato do MVP
 
-- Um processo web Go, net/http, html/template, embed, HTMX 2.x local, CSS próprio e JavaScript local mínimo. PostgreSQL. Next.js e shadcn são referências visuais. Não instalar React, Node, Tailwind, templ ou uma biblioteca inteira para reproduzir um componente. Mudanças de stack exigem decisão explícita registrada no guia.
+- Um processo web Go, net/http, html/template, embed, HTMX 2.x local, Sass/SCSS modular compilado em CSS próprio e JavaScript local mínimo. PostgreSQL. Next.js e shadcn são referências visuais. Não instalar React, Node, Tailwind, templ ou uma biblioteca inteira para reproduzir um componente. Mudanças de stack exigem decisão explícita registrada no guia.
 - Fonte de verdade no servidor. HTML semântico primeiro. Links navegam, botões executam ações. Cada interação importante deve ter uma alternativa sem JavaScript.
 - Autenticar e autorizar por clínica e função em toda leitura e escrita, inclusive fragmentos. Nunca confiar em HX-Request, campos ocultos ou IDs enviados pelo cliente para conceder acesso. Dados fictícios em exemplos e capturas.
 - Preservar invariantes de agenda, campanhas e faturamento descritas no guia. Nunca disparar mensagens reais, publicar, provisionar infraestrutura ou executar migrações destrutivas como parte de uma tarefa visual.
 - Aplicar tokens e componentes compartilhados. Não introduzir valores visuais isolados, scripts remotos, HTML cru de usuários ou estilos por cliente. Registrar novas variantes e sua finalidade no catálogo.
 - Para código externo, verificar licença, origem, commit e dependências antes de incorporar. Preservar avisos aplicáveis.
+
+## Fontes da interface
+
+- Edite templates/pages e templates/components dentro de internal/platform/web. Preserve o único #shell do layout.
+- Edite os parciais SCSS e inclua novos módulos com @use. Nunca edite assets/ui.css ou docs/amostra.html à mão. Rode go generate ./internal/platform/web e regenere a amostra conforme docs/ESTRUTURA.md. Dart Sass é ferramenta de desenvolvimento.
+- Atualize docs/ESTRUTURA.md ao mover ou criar pastas.
 
 ## Antes de concluir
 

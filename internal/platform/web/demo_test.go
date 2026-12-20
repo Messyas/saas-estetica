@@ -25,7 +25,12 @@ func TestDemo(t *testing.T) {
 	}
 	css, _ := files.ReadFile("assets/ui.css")
 	js, _ := files.ReadFile("assets/theme.js")
-	s = strings.NewReplacer(`<link rel="stylesheet" href="/assets/ui.css">`, "<style>"+string(css)+"</style>", `<script src="/assets/theme.js"></script>`, "<script>"+string(js)+"</script>", `<script defer src="/assets/htmx.min.js"></script>`, "", `href="/"`, `href="#agenda"`, `href="/conta"`, `href="#horarios"`, "Minha conta", "Horários", "<main>", `<main id="agenda">`, "<section>", `<section id="horarios">`).Replace(s)
+	s = strings.NewReplacer(`<link rel="stylesheet" href="/assets/ui.css">`, "<style>"+string(css)+"</style>", `<script src="/assets/theme.js"></script>`, "<script>"+string(js)+"</script>").Replace(s)
+	lines := strings.Split(s, "\n")
+	for i, line := range lines {
+		lines[i] = strings.TrimRight(line, " \t")
+	}
+	s = strings.Join(lines, "\n")
 	if err := os.WriteFile("../../../docs/amostra.html", []byte(s), 0644); err != nil {
 		t.Fatal(err)
 	}

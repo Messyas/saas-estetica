@@ -1,0 +1,12 @@
+// Único ponto de entrada. Cada módulo controla uma parte da interface.
+@use "base/tokens";
+@use "base/reset";
+@use "layout/primitives";
+@use "layout/shell";
+@use "components/navigation";
+@use "components/button";
+@use "components/forms";
+@use "components/panel";
+@use "components/metric";
+@use "components/badge";
+@use "components/schedule";

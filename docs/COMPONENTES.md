@@ -1,5 +1,20 @@
 # Catálogo de componentes • CRM
 
+## Implementações locais
+
+Os caminhos abaixo partem de [internal/platform/web](../internal/platform/web/). Veja o [mapa da interface](ESTRUTURA.md) para compilar.
+
+| Componente e variantes | HTML | SCSS | Testes |
+|---|---|---|---|
+| Layout de acesso e painel | templates/layout.html | layout/_shell.scss e layout/_primitives.scss | TestLayoutContracts |
+| Barra lateral, marca e topo | templates/components/navigation.html | components/_navigation.scss | TestPainelSemDadosFicticios |
+| Botão padrão, primário e discreto | button.button ou a.button | components/_button.scss | TestLayoutContracts |
+| E-mail, senha, OTP, aviso e confirmação | templates/components/fields.html | components/_forms.scss | TestLayoutContracts e TestFactors |
+| Painel, estado vazio e indicadores | templates/pages/agenda.html | components/_panel.scss e components/_metric.scss | TestPainelSemDadosFicticios e TestDemo |
+| Horários e selo de situação | templates/components/schedule.html | components/_schedule.scss e components/_badge.scss | TestDemo |
+
+## Referências externas
+
 Códigos externos fixados por commit. A coluna React orienta a aparência e a coluna Go mostra uma implementação em templ. Ambas exigem adaptação para html/template. P1 indica o primeiro conjunto sugerido. P2 entra quando a tela precisar.
 
 [Licença shadcn/ui](https://github.com/shadcn-ui/ui/blob/b37b8de86abf8da35698ac8a0249118959330ed6/LICENSE.md) · [Licença shadcn-templ](https://github.com/axadrn/shadcn-templ/blob/ce2644ae7642343545b66f02e4aff7bbc7283d03/LICENSE) · [Guia de adaptação](GUIA.md)

@@ -12,19 +12,7 @@ Proposta inicial • 19/12/2026 • Consulte [o catálogo](COMPONENTES.md) e abr
 | Adiar | templ se erros de refatoração de templates se tornarem recorrentes. SSE se a agenda realmente exigir atualização simultânea. Drag and drop só com alternativa por teclado. |
 | Evitar | Duplicar o frontend em outro servidor, executar build de JS para cada tela ou introduzir estado global no navegador. |
 
-Go 1.25+ é a base proposta para usar [CrossOriginProtection](https://pkg.go.dev/net/http#CrossOriginProtection). Conferir o go.mod antes de usar. Manter a versão corrigida do Go. As pastas internas são convenções deste projeto.
-
-| Local proposto | Responsabilidade |
-|---|---|
-| cmd/web/main.go | Configuração, dependências, servidor e encerramento |
-| internal/platform/web/ | Layout, renderização, tratamento de erros e arquivos estáticos |
-| internal/platform/web/ui/ | Componentes genéricos em .html com nomes ui/button, ui/badge etc. |
-| internal/platform/web/assets/ | tokens.css, ui.css, app.js e HTMX local com versão e licença |
-| internal/platform/database/ | Pool e transações |
-| internal/auth/ | Sessão, identidade e permissões |
-| internal/clients/, agenda/, campaigns/, billing/ sob internal/ | Cada domínio possui handler.go, service.go, store.go e views/*.html conforme necessário |
-
-Cada pacote embute os próprios arquivos com [embed](https://pkg.go.dev/embed). Não referenciar diretórios pais em go:embed. Na inicialização, analisar [html/template](https://pkg.go.dev/html/template) compartilhado e clonar antes da primeira execução para adicionar as views de cada módulo. Prefixar nomes, como clients/list. Renderizar em buffer antes de enviar o status. Não montar consultas ou calcular preços no HTML.
+A versão do Go está em go.mod. O [mapa de pastas](ESTRUTURA.md) descreve o código atual. Go incorpora templates e assets, renderiza em buffer e aplica escape contextual. O layout central chama componentes e telas nomeadas. O SCSS é compilado antes do build Go e apenas o CSS resultante é servido. Essa decisão mantém o mesmo ambiente de execução.
 
 ## 2. Como estudar e adaptar um componente
 
@@ -37,15 +25,15 @@ Cada pacote embute os próprios arquivos com [embed](https://pkg.go.dev/embed). 
 
 ### Exemplo de tradução para html/template
 
-O serviço calcula se existe uma venda válida no período. A camada de apresentação fornece Label e Tone. O template aceita três tons conhecidos e escapa o texto.
+O componente de status recebe um texto e o exibe com escape contextual. A regra visual fica em scss/components/_badge.scss.
 
 ```html
-{{define "ui/badge"}}
-<span class="badge{{if eq .Tone "success"}} badge--success{{else if eq .Tone "warning"}} badge--warning{{end}}">{{.Label}}</span>
+{{define "badge"}}
+<span class="badge" data-state="{{.}}">{{.}}</span>
 {{end}}
 ```
 
-Uma variante desconhecida fica neutra. Testar com texto contendo caracteres HTML e com rótulos longos. A amostra fornece as classes correspondentes.
+Estados desconhecidos ficam neutros. Mantenha o texto visível em todos os temas.
 
 ## 3. Contrato de navegação
 
@@ -87,17 +75,7 @@ São exemplos de soluções publicadas. A seleção não mede participação de 
 
 A proporção 90/8/2 é uma orientação visual aproximada. Predominam neutros, com crimson sólido para a ação ou seleção e cores semânticas pontuais para estados. Evitar medir porcentagens de pixels. A acessibilidade tem prioridade.
 
-| Variável CSS | Valor inicial | Aplicação |
-|---|---|---|
-| --bg / --surface | #F6F7FB / #FFFFFF | Estrutura e superfície de leitura |
-| --ink / --muted | #192339 / #566178 | Conteúdo e legendas |
-| --line / --control | #DFE3EE / #737D91 | Divisórias decorativas e contornos necessários para reconhecer controles |
-| --accent (claro e escuro) | #AC173B e #BB2047 | Ação primária sólida com texto branco |
-| --focus | #AA163A | Anel externo de 3 px com afastamento de 3 px em superfície clara |
-| --success / --warning / --danger | #116449 / #854507 / #A02632 | Estado acompanhado de texto e símbolo compreensível |
-| --radius / --gap | 12px / 1rem | Painéis e espaçamento de referência |
-
-Usar superfícies sólidas, sem gradientes. O tema inicial segue prefers-color-scheme e o botão Claro ou Escuro guarda a escolha localmente. Tema escuro com fundo #111216, superfície #1C1D23, texto #F4F2F4, secundário #C1BEC9 e foco #FF92AD. Diferenciar ações destrutivas da ação primária por rótulo explícito e confirmação.
+A fonte de verdade para cores, espaçamentos e pontos de quebra é [o módulo de tokens](../internal/platform/web/scss/base/_tokens.scss). Use --primary para a ação principal, --accent para links e foco, --surface para leitura e --canvas para o fundo geral. O tema inicial segue prefers-color-scheme e o botão guarda a escolha localmente. Diferencie ações destrutivas com rótulos explícitos. Evite gradientes.
 
 Fonte do sistema. Corpo 1rem, legendas 0.875rem, título 1.75rem, altura de linha 1.5. Escala de espaços em rem equivalente a 4, 8, 12, 16, 24 e 32 px. Controles com raio de 8 px e alvo preferencial de 44 × 44 px.
 
@@ -129,7 +107,7 @@ Meta de [WCAG 2.2 AA](https://www.w3.org/TR/WCAG22/). Estes testes cobrem parte 
 
 Compor layout e navegação uma vez. Manter os alvos client-results, client-detail e feedback estáveis. Durante a busca, substituir só o conteúdo de client-results. Após salvar, atualizar a lista e enviar o resumo e o aviso por hx-swap-oob quando necessário. Manter a região role=status montada. Se o botão de origem tiver sido substituído, devolver o foco ao novo botão da mesma linha ou ao título da lista. Evitar clonar IDs entre cartões e tabela.
 
-Usar CSS nativo com propriedades personalizadas, media queries e, quando útil, container queries. Embutir no binário Go. A amostra local demonstra parte dos padrões com dados fictícios e JavaScript simples. Os quatro atalhos da demonstração apontam para seções da página. A navegação definitiva depende dos módulos do CRM.
+Escrever os módulos Sass/SCSS com propriedades personalizadas, media queries e, quando útil, container queries. Embutir no binário Go. A amostra local demonstra parte dos padrões com dados fictícios e JavaScript simples. Os dois atalhos da demonstração apontam para seções da página. A navegação definitiva depende dos módulos do CRM.
 
 Meta inicial por primeira visita, com compressão e sem dados de clientes ou imagens, de até 30 KiB de JS incluindo HTMX e 20 KiB de CSS. Medir no painel Network com cache desativado. Revisar qualquer aumento antes de adicionar pacotes. Paginar a tabela no servidor. Carregar gráficos apenas quando necessários.
 

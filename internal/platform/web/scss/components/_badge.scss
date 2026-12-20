@@ -1,0 +1,17 @@
+.badge {
+  display: inline-block;
+  background: var(--canvas);
+  padding: var(--xs) var(--md);
+  border-radius: var(--sm);
+  font-size: var(--caption);
+
+  &[data-state="Confirmado"], &[data-state="Finalizado"] {
+    background: var(--positive-bg);
+    color: var(--positive);
+  }
+
+  &[data-state="Aguardando"] {
+    background: var(--waiting-bg);
+    color: var(--waiting);
+  }
+}

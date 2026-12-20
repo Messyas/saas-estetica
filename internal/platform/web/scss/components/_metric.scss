@@ -1,0 +1,49 @@
+@use "../base/tokens";
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--lg);
+
+  @media (max-width: tokens.$mobile) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sm);
+  }
+}
+
+.metric {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  font-size: var(--caption);
+  color: var(--muted);
+
+  b {
+    display: block;
+    font-size: clamp(1.45rem, 3vw, 1.8rem);
+    letter-spacing: -.045em;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+    margin-block: var(--xs);
+  }
+
+  &::before, &::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset-inline-end: 7%;
+    bottom: 8%;
+    width: 16%;
+    height: 74%;
+    border-radius: 90% 6%;
+    background: var(--petal);
+    opacity: .15;
+    transform: rotate(18deg);
+    filter: blur(3px);
+  }
+
+  &::after {
+    inset-inline-end: 18%;
+    transform: rotate(-34deg) scale(.8);
+  }
+}

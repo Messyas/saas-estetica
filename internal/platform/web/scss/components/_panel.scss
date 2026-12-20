@@ -1,0 +1,11 @@
+.panel {
+  --gap: var(--lg);
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+  padding: clamp(.875rem, 2vw, 1.625rem);
+}
+
+.empty {
+  text-align: center;
+  padding-block: var(--xxl);
+}

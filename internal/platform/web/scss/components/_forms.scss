@@ -1,0 +1,38 @@
+.form, .field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--lg);
+  max-width: 28rem;
+}
+
+.field {
+  color: var(--muted);
+  font-size: var(--caption);
+  gap: var(--sm);
+
+  input, select {
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--control);
+    border-radius: var(--radius);
+    font-size: 1rem;
+    min-height: var(--touch);
+    min-width: 0;
+    max-width: 100%;
+    padding: var(--sm) var(--md);
+  }
+
+  &--inline { display: flex; align-items: center; flex-wrap: wrap; }
+}
+
+.disclosure {
+  border-top: 1px solid var(--line);
+  summary { padding-block: var(--md); min-height: var(--touch); }
+}
+
+.notice {
+  padding: var(--md);
+  background: var(--tint);
+  color: var(--accent);
+  border-radius: var(--radius);
+}

@@ -1,0 +1,30 @@
+{{define "schedule"}}
+<table class="schedule" aria-label="Horários da clínica">
+  <thead>
+    <tr>
+      <th scope="col">Hora</th>
+      <th scope="col">Cliente</th>
+      <th scope="col">Serviço</th>
+      <th scope="col">Situação</th>
+    </tr>
+  </thead>
+  <tbody>
+    {{range .Rows}}
+      <tr>
+        <td class="schedule__time">{{index . 0}}</td>
+        <td class="schedule__name">{{index . 1}}</td>
+        <td class="schedule__service">{{index . 2}}</td>
+        <td class="schedule__status">{{template "badge" (index . 3)}}</td>
+      </tr>
+    {{end}}
+  </tbody>
+</table>
+<p role="status" id="empty" hidden>
+  Nenhum horário com esse filtro.
+  <button type="button" class="button" id="clear">Ver todos</button>
+</p>
+{{end}}
+
+{{define "badge"}}
+<span class="badge" data-state="{{.}}">{{.}}</span>
+{{end}}

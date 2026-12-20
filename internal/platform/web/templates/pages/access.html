@@ -1,0 +1,60 @@
+{{define "login"}}
+<h1>Acessar o painel</h1>
+{{template "feedback" .}}
+<form class="form" method="post" action="/login">
+  {{template "email"}}
+  {{template "credentials" .}}
+  <button class="button button--primary">Entrar</button>
+</form>
+{{if .Mail}}<a href="/recuperar">Esqueci minha senha</a>{{end}}
+{{if .Google}}<a class="button" href="/google">Entrar com Google</a>{{end}}
+{{end}}
+
+{{define "recover"}}
+<h1>Recuperar senha</h1>
+{{template "feedback" .}}
+<form class="form" method="post" action="/recuperar">
+  {{template "email"}}
+  <button class="button">Solicitar código local</button>
+</form>
+<form class="form" method="post" action="/recuperar/confirmar">
+  <label class="field">Código do Mailpit<input name="ticket" required></label>
+  {{template "password-pair"}}
+  <button class="button button--primary">Alterar senha</button>
+</form>
+<a href="/login">Voltar ao login</a>
+{{end}}
+
+{{define "link-google"}}
+<h1>Vincular conta</h1>
+<a class="button" href="{{.Continue}}">Continuar no Google</a>
+{{end}}
+
+{{define "challenge"}}
+<h1>Verificação em duas etapas</h1>
+{{template "feedback" .}}
+<form class="form" method="post" action="/segundo-fator">
+  {{template "otp"}}
+  <button class="button button--primary">Verificar</button>
+</form>
+<a href="/login">Voltar ao login</a>
+{{end}}
+
+{{define "setup"}}
+<h1>Configurar autenticador</h1>
+<p>No aplicativo, adicione uma chave manual baseada em tempo. Use esta chave apenas no seu autenticador.</p>
+<code>{{.Secret}}</code>
+<form class="form" method="post" action="/seguranca/confirmar">
+  <label class="field">Código de seis dígitos
+    <input name="code" inputmode="numeric" autocomplete="one-time-code" required>
+  </label>
+  <button class="button button--primary">Confirmar ativação</button>
+</form>
+{{end}}
+
+{{define "backup"}}
+<h1>Guarde seus códigos de reserva</h1>
+<p>Salve em um gerenciador de senhas. Cada código funciona uma vez e esta lista só aparece agora.</p>
+<ul>{{range .Codes}}<li><code>{{.}}</code></li>{{end}}</ul>
+<a href="/login">Entrar novamente</a>
+{{end}}

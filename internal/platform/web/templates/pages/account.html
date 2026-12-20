@@ -1,0 +1,49 @@
+{{define "account"}}
+<h1>Minha conta</h1>
+<section class="panel stack">
+  <h2>Dados de acesso</h2>
+  <p>{{.Email}} · {{.Clinic}}</p>
+  {{if .Verified}}
+    <p>E-mail confirmado</p>
+  {{else if .Mail}}
+    <form method="post" action="/email/enviar">
+      <button class="button">Enviar código para o Mailpit</button>
+    </form>
+    <form class="form" method="post" action="/email/confirmar">
+      <label class="field">Código de confirmação<input name="ticket" required></label>
+      <button class="button">Confirmar e-mail</button>
+    </form>
+  {{end}}
+</section>
+<section class="panel stack">
+  <h2>Segurança</h2>
+  <p>Verificação em duas etapas · {{if .MFA}}Ativa{{else}}Inativa{{end}}</p>
+  {{if not .Ready}}<p>O autenticador precisa ser configurado no servidor.</p>{{end}}
+  {{if .Ready}}
+    <details class="disclosure">
+      <summary>{{if .MFA}}Desativar segundo fator{{else}}Configurar autenticador{{end}}</summary>
+      <form class="form" method="post" action="{{if .MFA}}/seguranca/desativar{{else}}/seguranca/ativar{{end}}">
+        {{template "credentials" .}}
+        <button class="button">{{if .MFA}}Desativar e sair{{else}}Configurar aplicativo{{end}}</button>
+      </form>
+    </details>
+  {{end}}
+  {{if or .Linked .Google}}
+    <details class="disclosure">
+      <summary>{{if .Linked}}Desvincular Google{{else}}Vincular Google{{end}}</summary>
+      <form class="form" method="post" action="{{if .Linked}}/seguranca/desvincular{{else}}/seguranca/google{{end}}">
+        {{template "credentials" .}}
+        <button class="button">{{if .Linked}}Desvincular e sair{{else}}Vincular Google com o mesmo e-mail{{end}}</button>
+      </form>
+    </details>
+  {{end}}
+  <details class="disclosure">
+    <summary>Alterar senha</summary>
+    <form class="form" method="post" action="/seguranca/senha">
+      {{template "credentials" .}}
+      {{template "password-pair"}}
+      <button class="button button--primary">Salvar e encerrar sessões</button>
+    </form>
+  </details>
+</section>
+{{end}}

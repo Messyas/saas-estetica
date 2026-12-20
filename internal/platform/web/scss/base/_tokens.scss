@@ -1,0 +1,57 @@
+// Sass controla os pontos de quebra. As variáveis CSS mudam em tempo de execução.
+$compact: 54rem;
+$mobile: 40rem;
+
+:root {
+  color-scheme: light;
+  --canvas: #f5f5f6;
+  --surface: #fff;
+  --text: #232329;
+  --muted: #62626d;
+  --line: #e7e6ea;
+  --control: #86818b;
+  --accent: #ab173d;
+  --primary: #ab173d;
+  --on-primary: #fff;
+  --tint: #fbe8ed;
+  --petal: #dc466b;
+  --positive: #12533c;
+  --positive-bg: #e0f6ed;
+  --waiting: #6b4514;
+  --waiting-bg: #fff0d3;
+  --xs: .25rem;
+  --sm: .5rem;
+  --md: .75rem;
+  --lg: 1rem;
+  --xl: 1.5rem;
+  --xxl: 2rem;
+  --gutter: clamp(1rem, 3vw, 2rem);
+  --touch: 2.75rem;
+  --radius: .625rem;
+  --panel-radius: .875rem;
+  --caption: .9rem;
+}
+
+@mixin dark {
+  color-scheme: dark;
+  --canvas: #121214;
+  --surface: #1b1b20;
+  --text: #faf8fa;
+  --muted: #bcbac4;
+  --line: #35343c;
+  --control: #928f99;
+  --accent: #ff9eb5;
+  --primary: #bb2047;
+  --tint: #472230;
+  --petal: #e63765;
+  --positive: #a7eed1;
+  --positive-bg: #14382c;
+  --waiting: #ffdc9c;
+  --waiting-bg: #43301a;
+}
+
+:root[data-theme="dark"] { @include dark; }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) { @include dark; }
+}
