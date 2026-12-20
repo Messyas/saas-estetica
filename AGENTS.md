@@ -71,3 +71,11 @@ Priorizar desenvolvimento e testes locais. Manter deploy apenas em docs/DEPLOY.m
 - Use English for identifiers, comments, route paths, machine states, technical errors, diagnostic messages, logs and test names. Keep translated UI copy separate from technical values.
 - Follow [docs/ERROR_HANDLING.md](docs/ERROR_HANDLING.md). Use typed fault codes and contextual operations, preserve causes, distinguish business rejections from infrastructure failures and handle asynchronous errors. Never log raw private payloads or silently ignore fallible calls.
 - Do not use panic for expected failures. JavaScript catch blocks must either report and recover or propagate the error. Test negative cases and safe diagnostics.
+
+## Production refactoring guardrails
+
+- Pagination cursors must remain opaque AES-256-GCM AEAD tokens (`internal/platform/pagination`); never place plaintext PII in URLs or rely on HMAC alone for confidentiality.
+- Every financial POST form (`sales`, `payments`, `adjustments`, `package_uses`) must emit and enforce `idempotency_key` with canonical `request_hash` (`409 IDEMPOTENCY_CONFLICT` on mismatched payload). Verified by `TestFinancialFormsRequireIdempotencyKey`.
+- Background clinic workers must advance via persistent `worker_cursors` and never cap active clinics with a static `LIMIT 50`; campaign materialization must batch beyond any UI preview limit and track completion via `materialized_at`.
+- Client selectors in scheduling and billing must use the server-side `client-combobox` (`/clients/lookup`) with a bounded 25-row `<noscript>` fallback; never preload thousands of clients into initial HTML.
+- Keep compressed asset budgets: `ui.css <= 20 KiB` gzip and total initial JS (`theme.js` + `ui.js` + `htmx.min.js`) `<= 30 KiB` gzip.

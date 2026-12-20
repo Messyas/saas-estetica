@@ -44,7 +44,7 @@ Statuses: `IMPLEMENTED` · `PARTIALLY IMPLEMENTED` · `MISSING` · `BROKEN` · `
 | Alerts & Outbox | `AL-01` | `PARTIALLY IMPLEMENTED` | Persistent `email_outbox`, alert rules; needs local email fallback, error propagation, fair multi-clinic worker |
 | Dashboards | `DASH-01`, `ADM-01`, `PERF-01` | `PARTIALLY IMPLEMENTED` | Projections & read models (`3 SELECTs`); needs metric hierarchy, friendly copy, scale benchmark |
 | UI / Design System | Sections 8–16, 22 | `IMPLEMENTED` | Light/dark crimson tokens (no petals/gradients), modular SCSS (`ui.css` gzip `5.33 KiB <= 20 KiB`), `ui.js` (`3.98 KiB` gzip; total JS `21.15 KiB <= 30 KiB`), grouped inset sidebar + collapse + mobile bottom nav + drawer, `<dialog>` modal/sheet/AlertDialog, dropdown, combobox, toast, skeleton, `PageTitle`/`ActiveSection`, `/_dev/components` |
-| Browser E2E & A11y | Sections 27–28 | `MISSING` | Playwright installed locally; `tests/browser/e2e.py` and axe checks to be implemented |
+| Browser E2E & A11y | Sections 27–28 | `IMPLEMENTED` | `tests/browser/e2e.py` passed with real headless Chromium across 7 viewports (`320–1920px`), light/dark persistence, modal/Escape/toast, combobox `#140`, `idempotency_key`, no-JS flows, DOM a11y checks, and screenshots in `docs/screenshots/` |
 
 ## Stage Progress
 
@@ -53,4 +53,4 @@ Statuses: `IMPLEMENTED` · `PARTIALLY IMPLEMENTED` · `MISSING` · `BROKEN` · `
 - [x] Stage 3: UI engineering docs, tokens, modular SCSS, `ui.js`, view models, App Shell, `/_dev/components`
 - [x] Stage 4: Team reference screen, client combobox (7.2), Agenda, Clients, Billing, Campaigns, Alerts, Dashboards
 - [x] Stage 5: `TrackMonth` CTE optimization, `EXPLAIN (ANALYZE, BUFFERS)`, scale benchmark, `docs/PERFORMANCE_REPORT.md`
-- [ ] Stage 6: Playwright real-browser E2E, a11y, screenshots, architecture guardrails, docs, final gate
+- [x] Stage 6: Playwright real-browser E2E, a11y, screenshots, architecture guardrails, docs, final gate

@@ -1,5 +1,7 @@
 # Catálogo de componentes • CRM
 
+> Atualização pós-refatoração: o mapeamento completo de referências, licenças, estados e adaptação Go + HTMX + SCSS + `ui.js` dos componentes P1 implementados está em [UI_ENGINEERING.md](UI_ENGINEERING.md). A página interna de demonstração (`/_dev/components`) responde apenas quando `APP_ENV=local`.
+
 O [contrato de design](DESIGN_SYSTEM.md) define prioridades, telas, variantes e casos de teste. A coluna de referências não indica componentes prontos.
 
 ## Implementações locais

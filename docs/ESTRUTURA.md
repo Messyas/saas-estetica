@@ -1,5 +1,7 @@
 # Mapa do projeto
 
+> Atualização pós-refatoração: novos artefatos incluem migrações `0008_financial_idempotency_and_worker.sql`, `0009_campaign_materialization.sql` e `0010_performance_indexes.sql`; script local mínimo `internal/platform/web/assets/ui.js`; parciais SCSS `_table.scss`, `_overlay.scss`, `_dropdown.scss`, `_combobox.scss`, `_toast.scss`, `_skeleton.scss` e `_mobile_nav.scss`; fragmentos em `internal/platform/web/templates/fragments/`; suíte Playwright em `tests/browser/e2e.py`; capturas fictícias em `docs/screenshots/`; e documentos `docs/{REFACTORING_STATUS,UI_ENGINEERING,PERFORMANCE_REPORT,TEST_REPORT,ARCHITECTURE_DECISIONS}.md`.
+
 O projeto tem um executável web. Go renderiza HTML no servidor, Sass compila o estilo e HTMX melhora a navegação entre agenda e conta. Todos os caminhos deste mapa partem da raiz do repositório.
 
 ## Pastas

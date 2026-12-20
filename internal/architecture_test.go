@@ -5,6 +5,7 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -50,6 +51,37 @@ func TestDependencyBoundaries(t *testing.T) {
 			return nil
 		}); err != nil {
 			t.Fatal(err)
+		}
+	}
+}
+
+// TestFinancialFormsRequireIdempotencyKey prevents regressions where a billing HTML form drops its idempotency token.
+func TestFinancialFormsRequireIdempotencyKey(t *testing.T) {
+	checks := []struct {
+		file   string
+		action string
+	}{
+		{"platform/web/templates/pages/billing.html", `action="/sales"`},
+		{"platform/web/templates/pages/sale_detail.html", `/payments"`},
+		{"platform/web/templates/pages/sale_detail.html", `/adjustments"`},
+	}
+	for _, tc := range checks {
+		raw, err := os.ReadFile(tc.file)
+		if err != nil {
+			t.Fatalf("read %s: %v", tc.file, err)
+		}
+		src := string(raw)
+		idx := strings.Index(src, tc.action)
+		if idx < 0 {
+			t.Fatalf("%s missing financial form %s", tc.file, tc.action)
+		}
+		end := strings.Index(src[idx:], "</form>")
+		if end < 0 {
+			t.Fatalf("%s unclosed form %s", tc.file, tc.action)
+		}
+		block := src[idx : idx+end]
+		if !strings.Contains(block, `name="idempotency_key"`) {
+			t.Errorf("%s form %s must include hidden name=\"idempotency_key\"", tc.file, tc.action)
 		}
 	}
 }
