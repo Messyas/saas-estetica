@@ -22,7 +22,8 @@ import (
 //go:embed assets/* templates
 var files embed.FS
 var tmpl = template.Must(template.New("layout.html").Funcs(template.FuncMap{
-	"stateLabel": stateLabel,
+	"nameInitials": nameInitials,
+	"stateLabel":   stateLabel,
 	"moneyBRL":   catalog.FormatMoneyBRL,
 	"dict": func(pairs ...any) map[string]any {
 		m := make(map[string]any, len(pairs)/2)
@@ -91,6 +92,9 @@ type view struct {
 	AgendaTotal                               int
 	AgendaAttended                            int
 	AgendaCompleted                           int
+	AgendaDay                                 AgendaDayTimeline
+	AgendaWeek                                AgendaWeekTimeline
+	AgendaCanOperate                          bool
 	ClientPicker                              clients.Page
 	ClientSearch                              string
 	AgendaClients                             []clients.Summary

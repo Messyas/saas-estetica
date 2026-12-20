@@ -10,6 +10,7 @@
   <script src="/assets/theme.js"></script>
   {{if not .Demo}}<script defer src="/assets/htmx.min.js"></script><script type="module" src="/assets/ui.js"></script>{{end}}
   {{if .DevComponents}}<script type="module" src="/assets/js/playground.js"></script>{{end}}
+  {{if and (not .Demo) .AgendaDate (not .AppointmentNew) (not .AppointmentDetail)}}<script type="module" src="/assets/js/agenda.js"></script>{{end}}
 </head>
 <body hx-history="false">
   <div id="shell" class="shell{{if and (not .Clinic) (not .Admin) (not .Account) (not .DevComponents) (not .DevProposal)}} shell--auth{{end}}">

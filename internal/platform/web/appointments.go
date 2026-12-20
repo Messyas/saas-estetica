@@ -79,7 +79,7 @@ func parseLocalRange(dateStr, startStr, endStr, tz string) (time.Time, time.Time
 }
 
 func (a *app) buildAgendaView(r *http.Request, account identity.AccountSummary, mode, dateStr string, profID int64) (view, error) {
-	if mode != "week" {
+	if mode != "week" && mode != "list" {
 		mode = "day"
 	}
 	loc := dashboard.LoadLocation(account.Timezone)
@@ -175,6 +175,12 @@ func (a *app) buildAgendaView(r *http.Request, account identity.AccountSummary, 
 	v.AgendaTotal = len(rows)
 	v.AgendaAttended = attended
 	v.AgendaCompleted = completed
+	v.AgendaCanOperate = account.Roles.CanOperate() && len(profs) > 0 && len(services) > 0 && len(clientPage.Items) > 0
+	if mode == "week" {
+		v.AgendaWeek = buildWeekTimeline(day, todayStr, items, loc)
+	} else {
+		v.AgendaDay = buildDayTimeline(day, dateStr, dateStr == todayStr, profs, profID, items, loc)
+	}
 	v.Professionals = profs
 	v.CatalogItems = services
 	v.AgendaClients = clientPage.Items
@@ -278,8 +284,15 @@ func (a *app) appointmentNewPage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	viewMode := strings.TrimSpace(q.Get("view"))
-	if viewMode != "week" {
+	if viewMode != "week" && viewMode != "list" {
 		viewMode = "day"
+	}
+	startTime := strings.TrimSpace(q.Get("start_time"))
+	endTime := strings.TrimSpace(q.Get("end_time"))
+	if startTime != "" && endTime == "" && len(services) > 0 && services[0].DurationMinutes > 0 {
+		if t, pErr := time.Parse("15:04", startTime); pErr == nil {
+			endTime = t.Add(time.Duration(services[0].DurationMinutes) * time.Minute).Format("15:04")
+		}
 	}
 	v := a.baseClinicView(account)
 	v.AppointmentNew = true
@@ -294,7 +307,8 @@ func (a *app) appointmentNewPage(w http.ResponseWriter, r *http.Request) {
 	v.AppointmentForm = AppointmentFormView{
 		ProfessionalID: profID,
 		Date:           dateStr,
-		StartTime:      strings.TrimSpace(q.Get("start_time")),
+		StartTime:      startTime,
+		EndTime:        endTime,
 	}
 	if r.Header.Get("HX-Request") == "true" {
 		renderFragment(w, http.StatusOK, "appointment-create-form", v)
@@ -332,7 +346,7 @@ func (a *app) renderAppointmentCreateError(w http.ResponseWriter, r *http.Reques
 
 func readAgendaFilterPost(r *http.Request, fallbackDate string) (mode, dateStr string, profID int64) {
 	mode = strings.TrimSpace(r.PostForm.Get("filter_view"))
-	if mode != "week" {
+	if mode != "week" && mode != "list" {
 		mode = "day"
 	}
 	dateStr = strings.TrimSpace(r.PostForm.Get("filter_date"))
@@ -479,7 +493,7 @@ func (a *app) buildAppointmentDetailView(r *http.Request, account identity.Accou
 			OccurredLabel: ev.OccurredAt.In(loc).Format("02/01/2006 15:04"),
 		})
 	}
-	if filterView != "week" {
+	if filterView != "week" && filterView != "list" {
 		filterView = "day"
 	}
 	if filterDate == "" {
@@ -589,6 +603,9 @@ func (a *app) appointmentTransition(w http.ResponseWriter, r *http.Request) {
 		v.AgendaTotal = agV.AgendaTotal
 		v.AgendaAttended = agV.AgendaAttended
 		v.AgendaCompleted = agV.AgendaCompleted
+		v.AgendaDay = agV.AgendaDay
+		v.AgendaWeek = agV.AgendaWeek
+		v.AgendaCanOperate = agV.AgendaCanOperate
 		setHXTriggerAfterSwap(w, false, "Status atualizado.", "success")
 		renderFragment(w, http.StatusOK, "appointment-detail-with-results-oob", v)
 		return
@@ -674,6 +691,9 @@ func (a *app) appointmentReschedule(w http.ResponseWriter, r *http.Request) {
 		v.AgendaTotal = agV.AgendaTotal
 		v.AgendaAttended = agV.AgendaAttended
 		v.AgendaCompleted = agV.AgendaCompleted
+		v.AgendaDay = agV.AgendaDay
+		v.AgendaWeek = agV.AgendaWeek
+		v.AgendaCanOperate = agV.AgendaCanOperate
 		setHXTriggerAfterSwap(w, false, "Horário reagendado com sucesso.", "success")
 		renderFragment(w, http.StatusOK, "appointment-detail-with-results-oob", v)
 		return
