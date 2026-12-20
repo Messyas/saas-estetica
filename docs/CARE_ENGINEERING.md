@@ -2,7 +2,7 @@
 
 [Produto e diagrama de componentes](ATENDIMENTO.md) · [Políticas e assinatura](CARE_GOVERNANCE.md) · [Arquitetura](ARCHITECTURE.md) · [Testes gerais](TESTING.md)
 
-Todos os nomes novos a seguir são propostas. Não criar endpoints vazios, migrations ou flags de fachada ao ler este documento. Começar pela fase C0 de [IMPLEMENTATION.md](IMPLEMENTATION.md).
+Consultar a [implementação parcial e rotas reais](CARE_LOCAL.md) antes de alterar o código. Os nomes abaixo descrevem o alvo de arquitetura. Não criar endpoints vazios, migrations ou flags de fachada ao ler este documento. Começar pela fase C0 de [IMPLEMENTATION.md](IMPLEMENTATION.md).
 
 ## O que reaproveitar
 

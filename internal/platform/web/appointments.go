@@ -514,6 +514,7 @@ func (a *app) buildAppointmentDetailView(r *http.Request, account identity.Accou
 	v := a.baseClinicView(account)
 	v.AppointmentDetail = true
 	v.Appointment = av
+	v.CareEnabled = a.care.Enabled(account.ClinicID, account.AccountID)
 	v.AppointmentEvents = evRows
 	v.AllowedTransitions = appointments.AllowedTransitions(ap.Status)
 	v.Professionals = profs

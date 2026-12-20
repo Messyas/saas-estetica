@@ -3,6 +3,7 @@
   <div class="cluster">
     <h2 id="client-card-heading"><bdi>{{.Client.Name}}</bdi></h2>
     <span class="badge" data-state="{{if .Client.Active}}confirmed{{else}}cancelled{{end}}">{{if .Client.Active}}Ativo{{else}}Arquivado{{end}}</span>
+  {{if .CareEnabled}}<a class="button button--sm" href="/clients/{{.Client.ID}}/care">Atendimento</a>{{end}}
   </div>
   {{if .Error}}<p role="alert" class="notice notice--danger">{{.Error}}</p>{{end}}
   {{if .Notice}}<p role="status" class="notice notice--positive">{{.Notice}}</p>{{end}}

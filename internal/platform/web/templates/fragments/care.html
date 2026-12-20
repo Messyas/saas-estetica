@@ -1,0 +1,85 @@
+{{define "care-media"}}
+<details class="panel"><summary>Antes e depois · Galeria privada</summary>
+  <div class="stack">
+    {{if not .ReadOnly}}
+    <form method="post" action="/clients/{{.Client}}/care" class="form form--wide" enctype="multipart/form-data">
+      {{template "case-key" .}}<input type="hidden" name="action" value="media">
+      <div class="form-grid">
+        <label class="field">Fase<select name="phase"><option value="before">Antes</option><option value="during">Durante</option><option value="after">Depois</option></select></label>
+        <label class="field">Data de captura, região e ângulo<input name="caption" required maxlength="100"></label>
+      </div>
+      <label class="field">Até quatro fotos fictícias · JPEG ou PNG<input type="file" name="photos" accept="image/jpeg,image/png" multiple required></label>
+      <small>5 MiB por arquivo, 12 MiB no total e até 12 megapixels. As imagens são convertidas para JPEG.</small>
+      <label><input type="checkbox" name="authorized" value="yes" required> Confirmo o uso de imagens sintéticas para teste.</label>
+      <button class="button">Adicionar à galeria</button>
+    </form>
+    {{end}}
+    <small>Últimas 12 imagens · selecione duas para comparar</small>
+    <div class="care-gallery">
+      {{range .Assets}}
+      <figure><a target="_blank" rel="noopener" href="/clients/{{$.Client}}/care/media/{{.ID}}?case={{$.ID}}"><img loading="lazy" src="/clients/{{$.Client}}/care/media/{{.ID}}?case={{$.ID}}" alt="{{.Caption}}"></a>
+        <figcaption><strong>{{if eq .Phase "before"}}Antes{{else if eq .Phase "during"}}Durante{{else}}Depois{{end}}</strong> · {{.Caption}}</figcaption>
+        <label hidden data-compare><input type="checkbox"> Comparar</label>
+      </figure>
+      {{else}}<p>Sem imagens neste caso.</p>{{end}}
+    </div>
+    <div class="care-pair" aria-live="polite"></div>
+  </div>
+</details>
+{{end}}
+
+{{define "care-owner"}}
+<details class="panel"><summary>Equipe do caso</summary>
+  {{range .Members}}
+    <form class="cluster" method="post" action="/clients/{{$.Client}}/care">
+      {{template "case-key" $}}<input type="hidden" name="action" value="share"><input type="hidden" name="target" value="{{.ID}}">
+      <label class="field">{{.Email}}<select name="role" {{if $.ReadOnly}}disabled{{end}}>
+        <option value="revoke">Sem acesso</option><option value="viewer" {{if eq .Role "viewer"}}selected{{end}}>Somente leitura</option>
+        <option value="editor" {{if eq .Role "editor"}}selected{{end}}>Colaboração e imagens</option>
+      </select></label>
+      {{if not $.ReadOnly}}<button class="button">Atualizar acesso</button>{{end}}
+    </form>
+  {{else}}<p>Nenhuma outra pessoa habilitada nesta clínica.</p>{{end}}
+</details>
+<details class="panel"><summary>Documentos e assinatura</summary>
+  {{range .Documents}}
+    <article class="care-item"><small>{{.When}}</small>
+      <strong>{{if eq .Status "accepted"}}Aceito por {{.Signer}}{{else if eq .Status "declined"}}Recusado{{else if eq .Status "pending"}}Pendente{{else if eq .Status "expired"}}Expirado{{else if eq .Status "superseded"}}Substituído{{else}}Cancelado{{end}}</strong>
+      <p class="care-text">{{.Body}}</p>
+      {{if eq .Status "accepted"}}<img class="care-signature" loading="lazy" alt="Assinatura de teste" src="/clients/{{$.Client}}/care/media/{{.ID}}?case={{$.ID}}&amp;type=signature">{{end}}
+    </article>
+  {{end}}
+  {{if not .ReadOnly}}
+  <form class="form form--wide" method="post" action="/clients/{{.Client}}/care">
+    {{template "case-key" .}}<input type="hidden" name="action" value="handoff">
+    <label class="field">Termo de demonstração<textarea name="document" required rows="5" maxlength="2000"></textarea></label>
+    <p>O nome da cliente e o plano atual serão incluídos. Revise o texto e feche outras abas. Sua sessão será encerrada. Use somente dados fictícios.</p>
+    <button class="button button--primary">Passar para assinatura</button>
+  </form>
+  {{end}}
+</details>
+{{end}}
+
+{{define "signing"}}
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revisão de documento</title><link href="/assets/ui.css" rel="stylesheet"><script type="module" src="/assets/js/care.js"></script>
+</head><body><main class="care care-tablet stack panel">
+  {{if .Signing.Status}}<h1>{{if eq .Signing.Status "accepted"}}Assinatura de teste registrada{{else if eq .Signing.Status "declined"}}Recusa registrada{{else}}Sessão encerrada{{end}}</h1>
+  <p>Devolva o dispositivo à profissional.</p><a href="/login">Entrar novamente</a>
+  {{else}}
+  <small>Simulação · Sem validade jurídica · 10 minutos a partir da abertura</small><h1>Revise o documento</h1>
+  <p class="care-text">{{.Signing.Body}}</p>
+  <form method="post" action="/signing" autocomplete="off" class="form form--wide" data-signing>
+    <label class="field">Nome fictício de quem assina<input name="signer" required maxlength="60"></label>
+    <p>Assine com o dedo ou caneta na área abaixo. Se tiver dúvidas ou precisar de ajuda, devolva o tablet.</p>
+    <canvas class="care-signature" width="600" height="200" aria-label="Área para assinatura de teste"></canvas>
+    <input type="hidden" name="ink">
+    <noscript>Assinatura indisponível. Solicite à profissional um método alternativo.</noscript>
+    <button hidden type="button" class="button" data-clear>Limpar assinatura</button>
+    <button disabled class="button button--primary" name="decision" value="accepted">Confirmar e assinar</button>
+    <button formnovalidate class="button" name="decision" value="declined">Recusar</button>
+    <button formnovalidate class="button button--quiet" name="decision" value="cancelled">Cancelar e devolver</button>
+  </form>
+  {{end}}
+</main></body></html>
+{{end}}

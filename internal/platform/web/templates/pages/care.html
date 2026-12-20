@@ -1,0 +1,138 @@
+{{define "prior-row"}}
+<div class="form-grid" data-prior-row>
+  <label class="field">Tratamento anterior<input name="treatment_{{.}}" maxlength="100"></label>
+  <label class="field">Período e duração<input name="period_{{.}}" maxlength="100"></label>
+  <label class="field">Resposta relatada<input name="result_{{.}}" maxlength="300"></label>
+</div>
+{{end}}
+{{define "concern"}}
+<fieldset class="care-fields stack stack--sm">
+  <legend>Queixa {{.}}</legend>
+  <div class="form-grid">
+    <label class="field">Queixa e região<input name="title" maxlength="80" {{if eq . 1}}required{{end}}></label>
+    <label class="field">Categoria assistencial<input name="category" maxlength="80" {{if eq . 1}}required{{end}}></label>
+    <label class="field">Início ou duração<input name="onset" placeholder="Ex. há seis meses" maxlength="120"></label>
+    <label class="field">Dor de 0 a 10<input type="number" min="0" max="10" name="pain" placeholder="Não avaliada"></label>
+  </div>
+  <div class="form-grid">
+    <label class="field">Relato e objetivo<textarea rows="3" name="report" maxlength="2000"></textarea></label>
+    <label class="field">Histórico complementar<textarea rows="3" name="history" maxlength="2000"></textarea></label>
+  </div>
+  <label class="field">Já realizou tratamento para esta queixa?
+    <select name="prior_status"><option value="">Não informado</option><option value="yes">Sim</option><option value="no">Não</option><option value="declined">Preferiu não responder</option></select>
+  </label>
+  <div data-prior-list class="stack stack--sm">{{template "prior-row" .}}</div>
+  <button type="button" hidden class="button button--quiet" data-add-prior>Adicionar tratamento anterior</button>
+</fieldset>
+{{end}}
+
+{{define "care"}}
+{{$base := printf "/clients/%d/care" .Client}}
+<section class="care stack" hx-disable>
+  <header class="page-header">
+    <div class="page-header__titles"><small>Atendimento · Ambiente local de demonstração</small><h1><bdi>{{.Name}}</bdi></h1></div>
+    <a class="button button--quiet" href="/clients/{{.Client}}">Voltar ao cadastro</a>
+  </header>
+  <p class="notice">Use somente informações fictícias. Sem validade clínica ou jurídica.</p>
+  {{if and .Active (not .ReadOnly)}}
+    <details class="panel" {{if not .Cards}}open{{end}}>
+      <summary>Nova anamnese {{if .Appointment}}· Reserva #{{.Appointment}}{{end}}</summary>
+      <form class="form form--wide" action="{{$base}}" method="post" autocomplete="off">
+        <input type="hidden" name="action" value="open"><input type="hidden" name="key" value="{{.Key}}">
+        <input type="hidden" name="appointment" value="{{.Appointment}}">
+        {{template "concern" 1}}
+        <div data-concerns></div>
+        <template data-concern>{{template "concern" 2}}</template>
+        <button hidden type="button" class="button" data-add-concern>Adicionar queixa</button>
+        <noscript><details><summary>Adicionar outras queixas</summary>{{template "concern" 2}}{{template "concern" 3}}</details></noscript>
+        <div class="cluster"><button class="button button--primary">Salvar anamnese</button><small>Cada queixa cria um caso independente.</small></div>
+      </form>
+    </details>
+  {{end}}
+  {{if .ID}}
+  <div class="care-layout">
+    <nav class="panel stack stack--sm" aria-label="Casos">
+      <h2>Casos</h2>
+      {{range .Cards}}<a class="care-link" href="{{$base}}?case={{.ID}}" {{if eq .ID $.ID}}aria-current="page"{{end}}><strong>{{.Title}}</strong><small>{{.Category}}</small></a>{{end}}
+      {{if .Next}}<a href="{{$base}}?next={{.Next}}">Mais casos</a>{{end}}
+      <a href="{{$base}}">Mais recentes</a>
+    </nav>
+    <div class="stack">
+      <section class="panel stack">
+        <div class="page-header"><div><small>{{.Card.Category}}</small><h2>{{.Card.Title}}</h2></div>
+          {{if .ReadOnly}}<span class="badge">Somente leitura</span>{{if and .Active (ne .Role "viewer")}}<a href="{{$base}}?case={{.ID}}">Voltar à edição</a>{{end}}
+          {{else}}<a class="button button--quiet button--sm" href="{{$base}}?case={{.ID}}&amp;mode=read">Somente leitura</a>{{end}}
+        </div>
+        <div class="form-grid">
+          <div><small>Início ou duração</small><p>{{or .Onset "Não informado"}}</p></div>
+          <div><small>Dor inicial</small><p>{{if .Pain}}{{.Pain}} / 10{{else}}Não avaliada{{end}}</p></div>
+        </div>
+        <div><small>Relato</small><p class="care-text">{{or .Report "Não informado"}}</p></div>
+        <div><small>Tratamento prévio</small><p>{{if eq .PriorStatus "yes"}}Sim{{else if eq .PriorStatus "no"}}Não{{else if eq .PriorStatus "declined"}}Preferiu não responder{{else}}Não informado{{end}}</p>
+        {{range .Prior}}<p><strong>{{.Treatment}}</strong> · {{.Period}} · {{.Result}}</p>{{end}}</div>
+        <div><small>Histórico de tratamento</small><p class="care-text">{{or .History "Não informado"}}</p></div>
+        <div><small>Plano atual · Revisão {{.Version}}</small><p class="care-text">{{or .Plan "Ainda sem plano"}}</p></div>
+        {{if and (not .ReadOnly) (eq .Role "owner")}}
+          <details><summary>Atualizar plano</summary>
+            <form class="form form--wide" method="post" action="{{$base}}">
+              {{template "case-key" .}}<input type="hidden" name="action" value="plan">
+              <label class="field">Objetivos, técnicas, sessões e intervalo<textarea rows="4" required name="plan" maxlength="2000">{{.Plan}}</textarea></label>
+              <button class="button">Salvar nova versão</button>
+            </form>
+          </details>
+        {{end}}
+      </section>
+      {{if not .ReadOnly}}
+      <details class="panel">
+        <summary>Registrar evolução</summary>
+        <form class="form form--wide" method="post" action="{{$base}}" autocomplete="off">
+          {{template "case-key" .}}<input type="hidden" name="action" value="entry">
+          <div class="form-grid">
+            <label class="field">Observações da avaliação<textarea name="observation"></textarea></label>
+            <label class="field">Procedimento e região<textarea name="procedure"></textarea></label>
+            <label class="field">Produtos, lotes e parâmetros<textarea name="materials"></textarea></label>
+            <label class="field">Resultado e intercorrências<textarea name="outcome"></textarea></label>
+            <label class="field">Dor atual de 0 a 10<input name="pain" type="number" min="0" max="10"></label>
+            <label class="field">Satisfação informada agora<select name="satisfaction"><option value="">Não avaliada</option><option value="1">1 · Muito insatisfeita</option><option value="2">2 · Insatisfeita</option><option value="3">3 · Neutra</option><option value="4">4 · Satisfeita</option><option value="5">5 · Muito satisfeita</option></select></label>
+          </div>
+          <label class="field">Comentário da cliente<input name="feedback"></label>
+          <label class="field">Comentário profissional<textarea name="comment" required></textarea></label>
+          <label class="field">Orientações e retorno<input name="followup"></label>
+          <button class="button button--primary">Registrar no histórico</button>
+        </form>
+      </details>
+      {{end}}
+      <section class="panel stack">
+        <h2>Histórico</h2>
+        {{range .Entries}}
+          <article class="care-item stack stack--sm">
+            <small>#{{.ID}} · {{.When}} · {{.Author}}</small>
+            <strong>{{if eq .Kind "plan"}}Plano{{else if .Parent}}Adendo a #{{.Parent}}{{else}}Evolução{{end}}</strong>
+            <p class="care-text">{{.Comment}}</p>
+            {{if .Observation}}<p>Avaliação · {{.Observation}}</p>{{end}}
+            {{if .Procedure}}<p>Procedimento · {{.Procedure}}</p>{{end}}
+            {{if .Materials}}<p>Materiais · {{.Materials}}</p>{{end}}
+            {{if .Outcome}}<p>Resultado · {{.Outcome}}</p>{{end}}
+            {{if .Pain}}<p>Dor · {{.Pain}} / 10</p>{{end}}
+            {{if .Satisfaction}}<p>Satisfação · {{.Satisfaction}} / 5</p>{{end}}
+            {{if .Feedback}}<p>Cliente · {{.Feedback}}</p>{{end}}
+            {{if .Followup}}<p>Retorno · {{.Followup}}</p>{{end}}
+            {{if not $.ReadOnly}}<details><summary>Adicionar adendo</summary><form method="post" action="{{$base}}" class="form">
+              {{template "case-key" $}}<input type="hidden" name="action" value="entry"><input type="hidden" name="parent" value="{{.ID}}">
+              <label class="field">Motivo e complemento<textarea required name="comment"></textarea></label><button class="button">Registrar adendo</button>
+            </form></details>{{end}}
+          </article>
+        {{else}}<p>A primeira evolução aparecerá aqui.</p>{{end}}
+        {{if .Older}}<a href="{{$base}}?case={{.ID}}&amp;older={{.Older}}">Registros anteriores</a>{{end}}
+      </section>
+      {{if ne .Role "viewer"}}{{template "care-media" .}}{{end}}
+      {{if eq .Role "owner"}}{{template "care-owner" .}}{{end}}
+    </div>
+  </div>
+  {{else}}<p>Nenhum caso disponível para você.</p>{{end}}
+</section>
+<script type="module" src="/assets/js/care.js"></script>
+{{end}}
+{{define "case-key"}}
+<input type="hidden" name="key" value="{{.Key}}"><input type="hidden" name="case_id" value="{{.ID}}"><input type="hidden" name="version" value="{{.Version}}">
+{{end}}

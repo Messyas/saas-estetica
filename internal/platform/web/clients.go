@@ -379,6 +379,7 @@ func (a *app) clientsCreate(w http.ResponseWriter, r *http.Request) {
 				v := a.baseClinicView(account)
 				v.ClientDetail = true
 				v.Client = detail
+				v.CareEnabled = a.care.Enabled(account.ClinicID, account.AccountID)
 				v.Duplicates = dups
 				v.Professionals = profs
 				v.Notice = "Possível duplicidade detectada com outro cadastro desta clínica. Nenhuma mesclagem automática foi feita."
@@ -445,6 +446,7 @@ func (a *app) buildClientDetailView(r *http.Request, account identity.AccountSum
 	v := a.baseClinicView(account)
 	v.ClientDetail = true
 	v.Client = detail
+	v.CareEnabled = a.care.Enabled(account.ClinicID, account.AccountID)
 	v.Professionals = profs
 	v.Duplicates = dups
 	v.ClientAppointments = apRows

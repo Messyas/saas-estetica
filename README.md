@@ -2,18 +2,18 @@
 
 **Próxima entrega de interface** · [Guia de implementação com exemplos](docs/INTERACOES.md) · [Prompt para continuar](docs/PROMPT_CONTINUACAO.md)
 
-Aplicação Go com PostgreSQL, HTMX 2.0.8 local e HTML embutido. A demonstração em docs/amostra.html usa dados inventados. O servidor entrega login, agenda em estado vazio e conta. Agenda, clientes e faturamento são pontos de expansão. Cada conta pertence a uma clínica identificada por texto nesta etapa. Antes de adicionar dados de negócio, modelar clínica com ID próprio, membros, permissões e testes de isolamento.
+Aplicação Go com PostgreSQL, HTMX 2.0.8 local e HTML embutido. A demonstração em docs/amostra.html usa dados inventados. O servidor tem módulos de identidade, equipe, agenda, clientes, campanhas e financeiro. A [demonstração de atendimento](docs/CARE_LOCAL.md) exige ativação local e dados exclusivamente fictícios.
 
 ## Para assumir e terminar o projeto (humano ou IA)
 
-A base é funcional para autenticação e demonstração visual; **os módulos comerciais ainda precisam ser implementados**. A documentação abaixo é o contrato de trabalho, não uma lista de funcionalidades já entregues.
+A documentação abaixo é o contrato de trabalho, não uma lista de funcionalidades já entregues.
 
 | Documento | Finalidade |
 |---|---|
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Fronteiras Go, SOLID, estilo Google, persistência separada e desempenho medido |
 | [IMPLEMENTATION.md](docs/IMPLEMENTATION.md) | Inventário real, arquitetura, modelo lógico, rotas e fases de entrega |
 | [MVP.md](docs/MVP.md) | Requisitos e regras de agenda, clientes, campanhas anuais, mensagens, alertas, faturamento, identidade e catálogo |
-| [Atendimento e prontuário](docs/ATENDIMENTO.md) | Extensão planejada para anamnese, colaboração, imagens e assinatura. [Engenharia e testes](docs/CARE_ENGINEERING.md) · [Governança e fontes oficiais](docs/CARE_GOVERNANCE.md) |
+| [Atendimento e prontuário](docs/ATENDIMENTO.md) | [Ativação da demonstração local](docs/CARE_LOCAL.md) com anamnese, colaboração, imagens e assinatura simulada. [Engenharia e testes](docs/CARE_ENGINEERING.md) · [Governança e fontes oficiais](docs/CARE_GOVERNANCE.md) |
 | [TESTING.md](docs/TESTING.md) | TDD Red/Green/Refactor, testes unitários, integração, race, segurança, browser e critérios de aceite por requisito |
 | [TABLES.md](docs/TABLES.md) | Tabelas responsivas, paginação por cursor, busca, filtros e lazy loading seletivo com testes |
 | [DASHBOARDS.md](docs/DASHBOARDS.md) | Painel da clínica e admin global, consolidação incremental, segurança, SQL e benchmarks |

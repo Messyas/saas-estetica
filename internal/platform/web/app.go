@@ -14,6 +14,7 @@ import (
 	"estetica/internal/appointments"
 	"estetica/internal/billing"
 	"estetica/internal/campaigns"
+	"estetica/internal/care"
 	"estetica/internal/catalog"
 	"estetica/internal/clients"
 	"estetica/internal/identity"
@@ -23,6 +24,7 @@ import (
 )
 
 type app struct {
+	care         care.Store
 	db           *sql.DB
 	store        identity.Store
 	catalog      catalog.Store
@@ -65,7 +67,15 @@ func New(db *sql.DB, log *slog.Logger, secure bool) http.Handler {
 		logger:       log,
 	}
 	m := http.NewServeMux()
-	for _, name := range []string{"ui.css", "proposals.css", "theme.js", "ui.js", "htmx.min.js", "js/dialog.js", "js/combobox.js", "js/dashboard.js", "js/command.js", "js/playground.js", "js/agenda.js"} {
+	if os.Getenv("APP_ENV") == "local" && os.Getenv("CARE_LOCAL_MEMBERS") != "" {
+		a.care = care.Store{DB: db, Members: os.Getenv("CARE_LOCAL_MEMBERS")}
+		m.HandleFunc("GET /clients/{id}/care", a.carePage)
+		m.HandleFunc("POST /clients/{id}/care", a.carePage)
+		m.HandleFunc("GET /clients/{id}/care/media/{asset}", a.carePage)
+		m.HandleFunc("GET /signing", a.signing)
+		m.HandleFunc("POST /signing", a.signing)
+	}
+	for _, name := range []string{"ui.css", "proposals.css", "theme.js", "ui.js", "htmx.min.js", "js/dialog.js", "js/combobox.js", "js/dashboard.js", "js/command.js", "js/care.js", "js/playground.js", "js/agenda.js"} {
 		asset := name
 		m.HandleFunc("GET /assets/"+asset, func(w http.ResponseWriter, r *http.Request) {
 			if len(asset) > 3 && asset[len(asset)-3:] == ".js" {

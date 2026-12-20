@@ -1,0 +1,146 @@
+package care
+
+import (
+	"context"
+	"crypto/rand"
+	"database/sql"
+	"encoding/json"
+	"time"
+)
+
+type Card struct {
+	ID, Title, Category, Role string
+	Created                   time.Time
+}
+type Entry struct {
+	ID, Parent         int64
+	Author, When, Kind string
+	Note
+}
+type Member struct {
+	ID          int64
+	Email, Role string
+}
+type Asset struct{ ID, Phase, Caption, When string }
+type Document struct{ ID, Body, Status, Signer, When string }
+type Page struct {
+	Access
+	Client, Appointment int64
+	Cards               []Card
+	Card
+	Intake
+	Plan             string
+	Version          int64
+	Entries          []Entry
+	Members          []Member
+	Assets           []Asset
+	Documents        []Document
+	Next, Older, Key string
+	ReadOnly         bool
+}
+
+func rowsOf[T any](rows *sql.Rows, scan func(*T) error) ([]T, error) {
+	defer rows.Close()
+	var items []T
+	for rows.Next() {
+		var item T
+		if err := scan(&item); err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+	return items, rows.Err()
+}
+func (s Store) Read(ctx context.Context, a Actor, id string, after time.Time, last string, before int64) (Page, error) {
+	p := Page{Client: a.Client, Key: rand.Text()}
+	err := s.scoped(ctx, a, false, func(q scope) error {
+		p.Access = q.Access
+		if after.IsZero() {
+			after = time.Date(9999, 1, 1, 0, 0, 0, 0, time.UTC)
+		}
+		rows, err := q.QueryContext(ctx, `SELECT c.id,c.title,c.category,CASE WHEN c.owner_id=$3 THEN 'owner' ELSE a.access END,c.created_at
+   FROM care_cases c LEFT JOIN care_assignments a ON a.clinic_id=c.clinic_id AND a.client_id=c.client_id AND a.case_id=c.id AND a.account_id=$3
+   WHERE c.clinic_id=$1 AND c.client_id=$2 AND (c.owner_id=$3 OR a.access IS NOT NULL) AND (c.created_at,c.id)<($4,$5)
+   ORDER BY c.created_at DESC,c.id DESC LIMIT 26`, a.Clinic, a.Client, a.Account, after, last)
+		if err != nil {
+			return err
+		}
+		p.Cards, err = rowsOf(rows, func(c *Card) error { return rows.Scan(&c.ID, &c.Title, &c.Category, &c.Role, &c.Created) })
+		if err != nil {
+			return err
+		}
+		if id == "" && len(p.Cards) > 0 {
+			id = p.Cards[0].ID
+		}
+		if id != "" {
+			if err = q.QueryRowContext(ctx, accessSQL, a.Clinic, a.Client, a.Account, id).Scan(&p.Role); err != nil {
+				return err
+			}
+			p.ID = id
+			p.ReadOnly = p.Role == "viewer" || !p.Active
+			if err = q.QueryRowContext(ctx, `SELECT prior_status,title,category,onset,history,report,coalesce(pain::text,''),plan,version FROM care_cases WHERE clinic_id=$1 AND client_id=$2 AND id=$3`, a.Clinic, a.Client, id).Scan(&p.PriorStatus, &p.Card.Title, &p.Card.Category, &p.Onset, &p.History, &p.Report, &p.Pain, &p.Plan, &p.Version); err != nil {
+				return err
+			}
+			if p.PriorStatus == "yes" {
+				rows, err = q.QueryContext(ctx, "SELECT treatment,period,result FROM care_prior_treatments WHERE clinic_id=$1 AND client_id=$2 AND case_id=$3 ORDER BY position", a.Clinic, a.Client, id)
+				if err != nil {
+					return err
+				}
+				p.Prior, err = rowsOf(rows, func(t *PriorTreatment) error { return rows.Scan(&t.Treatment, &t.Period, &t.Result) })
+				if err != nil {
+					return err
+				}
+			}
+			if err = q.details(&p, before); err != nil {
+				return err
+			}
+			if p.Role == "owner" {
+				rows, err = q.QueryContext(ctx, `SELECT m.account_id,u.email,coalesce(a.access,'') FROM memberships m JOIN accounts u ON u.id=m.account_id
+     LEFT JOIN care_assignments a ON a.clinic_id=m.clinic_id AND a.client_id=$2 AND a.case_id=$3 AND a.account_id=m.account_id
+     WHERE m.clinic_id=$1 AND m.account_id<>$4 AND m.active AND concat(m.clinic_id,':',m.account_id)=ANY(string_to_array($5,',')) ORDER BY u.email LIMIT 100`, a.Clinic, a.Client, id, a.Account, s.Members)
+				if err != nil {
+					return err
+				}
+				p.Members, err = rowsOf(rows, func(m *Member) error { return rows.Scan(&m.ID, &m.Email, &m.Role) })
+				if err != nil {
+					return err
+				}
+			}
+		}
+		return q.audit("read", id, 0)
+	})
+	return p, err
+}
+func (q scope) details(p *Page, before int64) error {
+	rows, err := q.QueryContext(q.ctx, `SELECT e.id,coalesce(e.parent_id,0),u.email,to_char(e.created_at AT TIME ZONE $4,'DD/MM/YYYY HH24:MI'),e.kind,e.content FROM care_entries e JOIN accounts u ON u.id=e.author_id WHERE e.clinic_id=$1 AND e.client_id=$2 AND e.case_id=$3 AND ($5::bigint=0 OR e.id<$5) ORDER BY e.id DESC LIMIT 26`, q.Clinic, q.Client, p.ID, q.Zone, before)
+	if err != nil {
+		return err
+	}
+	p.Entries, err = rowsOf(rows, func(e *Entry) error {
+		var raw []byte
+		if err := rows.Scan(&e.ID, &e.Parent, &e.Author, &e.When, &e.Kind, &raw); err != nil {
+			return err
+		}
+		return json.Unmarshal(raw, &e.Note)
+	})
+	if err != nil {
+		return err
+	}
+	if p.Role == "viewer" {
+		return nil
+	}
+	rows, err = q.QueryContext(q.ctx, `SELECT id,phase,caption,to_char(created_at AT TIME ZONE $4,'DD/MM/YYYY') FROM care_assets WHERE clinic_id=$1 AND client_id=$2 AND case_id=$3 ORDER BY created_at DESC,id LIMIT 12`, q.Clinic, q.Client, p.ID, q.Zone)
+	if err != nil {
+		return err
+	}
+	p.Assets, err = rowsOf(rows, func(i *Asset) error { return rows.Scan(&i.ID, &i.Phase, &i.Caption, &i.When) })
+	if err != nil || p.Role != "owner" {
+		return err
+	}
+	rows, err = q.QueryContext(q.ctx, `SELECT id,body,coalesce(decision,CASE WHEN expires<=now() THEN 'expired' ELSE 'pending' END),coalesce(signer,''),to_char(coalesce(decided_at,created_at) AT TIME ZONE $4,'DD/MM/YYYY HH24:MI') FROM care_documents WHERE clinic_id=$1 AND client_id=$2 AND case_id=$3 ORDER BY created_at DESC LIMIT 10`, q.Clinic, q.Client, p.ID, q.Zone)
+	if err != nil {
+		return err
+	}
+	p.Documents, err = rowsOf(rows, func(i *Document) error { return rows.Scan(&i.ID, &i.Body, &i.Status, &i.Signer, &i.When) })
+	return err
+}

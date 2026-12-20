@@ -9,6 +9,7 @@ import (
 	"estetica/internal/alerts"
 	"estetica/internal/billing"
 	"estetica/internal/campaigns"
+	"estetica/internal/care"
 	"estetica/internal/catalog"
 	"estetica/internal/clients"
 	"estetica/internal/dashboard"
@@ -47,6 +48,9 @@ var tmpl = template.Must(template.New("layout.html").Funcs(template.FuncMap{
 }).ParseFS(files, "templates/layout.html", "templates/components/*.html", "templates/pages/*.html", "templates/fragments/*.html"))
 
 type view struct {
+	Care                                      *care.Page
+	CareEnabled                               bool
+	Signing                                   care.Document
 	Mail, Verified, Recover                   bool
 	Google, MFA, Linked, Ready, Challenge     bool
 	Secret                                    string
@@ -159,6 +163,9 @@ type view struct {
 
 // PageTitle resolves the localized page title without fragile chained conditionals in templates.
 func (v view) PageTitle() string {
+	if v.Care != nil {
+		return "Atendimento"
+	}
 	switch {
 	case v.DevProposal != "":
 		return "Proposta visual"
@@ -217,6 +224,9 @@ func (v view) PageTitle() string {
 
 // ActiveSection identifies the highlighted sidebar destination.
 func (v view) ActiveSection() string {
+	if v.Care != nil {
+		return "clients"
+	}
 	switch {
 	case v.DevComponents || v.DevProposal != "":
 		return ""

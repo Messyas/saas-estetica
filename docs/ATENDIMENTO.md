@@ -1,6 +1,6 @@
 # Atendimento, anamnese e prontuário
 
-**Especificação proposta em 20/12/2026 · CARE-01 a CARE-10 · Nenhuma funcionalidade liberada.** Complementa o [MVP](MVP.md). A referência de código é a revisão `fe19e71`. Ver [engenharia e testes](CARE_ENGINEERING.md), [documentos e conformidade](CARE_GOVERNANCE.md) e [ordem de entrega](IMPLEMENTATION.md).
+**Especificação proposta em 20/12/2026 · CARE-01 a CARE-10 · [Demonstração parcial local e limites](CARE_LOCAL.md). Sem liberação para uso clínico.** Complementa o [MVP](MVP.md). A referência de código é a revisão `fe19e71`. Ver [engenharia e testes](CARE_ENGINEERING.md), [documentos e conformidade](CARE_GOVERNANCE.md) e [ordem de entrega](IMPLEMENTATION.md).
 
 ## Uma cliente, vários casos, uma história coerente
 

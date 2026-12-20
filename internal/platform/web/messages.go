@@ -8,6 +8,10 @@ import (
 
 // Portuguese presentation strings. Technical codes and operations remain in English.
 var publicMessages = map[fault.Code]string{
+	"CARE_INVALID_INPUT":              "Confira os campos e arquivos do atendimento.",
+	"CARE_VERSION_CONFLICT":           "O registro mudou. Volte à ficha e recarregue antes de salvar.",
+	"CARE_ACTION_DENIED":              "Seu acesso não permite esta ação.",
+	"CARE_MEDIA_TOO_LARGE":            "Arquivo acima do limite.",
 	fault.CodeInvalidForm:             "Dados do formulário inválidos.",
 	fault.CodeInvalidCredentials:      "E-mail ou senha inválidos.",
 	fault.CodeRateLimitExceeded:       "Muitas tentativas. Aguarde dez minutos.",

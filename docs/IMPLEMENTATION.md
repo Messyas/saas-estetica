@@ -119,7 +119,7 @@ Registrar commit, IDs entregues, arquivos e novas migrations, RED observado (tes
 
 ## Extensão CARE · ordem de trabalho após a base comercial
 
-Planejada, sem implementação ou migração nesta revisão. Antes de C0, ler [fluxo e componentes](ATENDIMENTO.md), [engenharia](CARE_ENGINEERING.md) e [governança](CARE_GOVERNANCE.md). Revalidar as dependências existentes na branch e rodar o baseline. A sequência não autoriza tratamento de dados reais.
+A [primeira versão local](CARE_LOCAL.md) inclui a migração 0012. Esta sequência continua sendo a meta de entrega completa. Antes de C0, ler [fluxo e componentes](ATENDIMENTO.md), [engenharia](CARE_ENGINEERING.md) e [governança](CARE_GOVERNANCE.md). Revalidar as dependências existentes na branch e rodar o baseline. A sequência não autoriza tratamento de dados reais.
 
 | Etapa | Entrega vertical e condição de saída |
 |---|---|

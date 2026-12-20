@@ -27,6 +27,7 @@ var versions = []string{
 	"0009_campaign_materialization.sql",
 	"0010_performance_indexes.sql",
 	"0011_campaign_resume_cursor.sql",
+	"0012_care.sql",
 }
 
 func Migrate(ctx context.Context, db *sql.DB) (result error) {
