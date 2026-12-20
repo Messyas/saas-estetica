@@ -1,5 +1,7 @@
 # Catálogo de componentes • CRM
 
+O [contrato de design](DESIGN_SYSTEM.md) define prioridades, telas, variantes e casos de teste. A coluna de referências não indica componentes prontos.
+
 ## Implementações locais
 
 Os caminhos abaixo partem de [internal/platform/web](../internal/platform/web/). Veja o [mapa da interface](ESTRUTURA.md) para compilar.

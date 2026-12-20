@@ -65,3 +65,19 @@ Consultar `sudo journalctl -u studio -n 100`. Se a versão anterior for compatí
 ## 5. Automação opcional
 
 Quando a equipe precisar, começar com integração contínua executando os testes do README em PostgreSQL descartável. Considerar entrega automatizada apenas após validar o processo manual, com aprovação do ambiente de produção. A [configuração anterior](https://github.com/Messyas/saas-estetica/tree/cd09b6cef071287922ee37516c84e582e74a4362) ficou no histórico para consulta.
+
+## 6. Proposta econômica e observabilidade (somente planejamento)
+
+A pesquisa anterior apontou Oracle Cloud **Pay As You Go**, VM Ampere A1 e Cloudflare como combinação a avaliar, em vez de depender de uma conta de avaliação ou hospedar toda a aplicação em Workers. Cloudflare Tunnel e cache apenas de assets públicos podem complementar a VPS; não são exigidos para desenvolver. O monólito, PostgreSQL e worker ficam na mesma VM inicialmente. O roteiro systemd acima é a opção documentada para publicar manualmente; Compose permanece local. Relatos de comunidade ([r/SaaS](https://www.reddit.com/r/SaaS/comments/1v4k51v/), [r/microSaaS](https://www.reddit.com/r/microsaas/comments/1qhz3kn/)) são experiências individuais, não garantias.
+
+Antes de contratar, confirmar cotas, capacidade regional, discos/boot volumes, egress e custos específicos da conta PAYG na [tabela Oracle](https://www.oracle.com/cloud/price-list/), [Free Tier](https://docs.oracle.com/pt-br/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm) e [FAQ](https://www.oracle.com/cloud/free/faq/). Exemplo de dimensionamento inicial, sem afirmar gratuidade: 2 OCPUs × 744h = 1.488 OCPU-h e 12 GB × 744h = 8.928 GB-h em mês de 31 dias. Dimensionar após medição. A meta de custo dentro de franquias não é garantia de US$ 0. Configurar [alertas de orçamento](https://docs.oracle.com/en-us/iaas/Content/Billing/Concepts/budgetsoverview.htm), que não são bloqueio de despesas; revisar tarifas antes de aumentar recursos. Avaliar provedor de e-mail com cota gratuita (por exemplo OCI Email Delivery) somente após confirmar limites atuais, sem ativar cobrança automática.
+
+| Operação eventual | Critério proposto |
+|---|---|
+| Logs | JSON stdout e journalctl no systemd, retenção/rotação limitada para não encher disco; sem PII. |
+| Métricas | Prometheus + Node Exporter no host, retenção inicial 7 dias; alertar disco >80%, falhas repetidas e worker/backup atrasado. Porta privada, não expor métricas ao Cloudflare. |
+| Disponibilidade | Monitor independente (por exemplo Better Stack ou alternativa com cota validada), readiness sem cache e retorno apenas de status, notificação por e-mail. |
+| Backup | PostgreSQL compactado e cifrado fora da VM, intervalo proposto de 6h, alvo de RPO a validar, chave separada. Testar restauração em ambiente isolado mensalmente e antes de piloto. |
+| Armazenamento externo | Avaliar Cloudflare R2 [pricing](https://developers.cloudflare.com/r2/pricing/), medir tamanho e operações. 4 cópias/dia × 7 dias × 250 MB ≈ 7 GB; com 500 MB ≈ 14 GB. Retenção e frequência dependem de RPO/RTO e custo. |
+
+Manter [Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/) e cache privado desabilitado como sugestão; confirmar configuração e preços quando a publicação for solicitada. Nenhuma contratação, conta, provisionamento, script novo, integração externa ou CI/CD deve ser executado pelo agente encarregado de concluir o MVP local.

@@ -20,7 +20,7 @@ O projeto tem um executável web. Go renderiza HTML no servidor, Sass compila o 
 | [scss/layout/](../internal/platform/web/scss/layout/) | Grade geral, área de conteúdo e classes de alinhamento .stack e .cluster. |
 | [scss/components/](../internal/platform/web/scss/components/) | Estilos separados por componente, incluindo botões, campos, cartões, métricas, navegação, selos e tabela de horários. |
 | [assets/](../internal/platform/web/assets/) | Arquivos servidos pelo Go. ui.css é gerado, theme.js controla as interações locais e htmx.min.js é a biblioteca vendorizada. |
-| [docs/](./) | [Guia visual](GUIA.md), [catálogo](COMPONENTES.md), [autenticação](AUTENTICACAO.md), [amostra](amostra.html) e [deploy futuro](DEPLOY.md). |
+| [docs/](./) | [Plano de execução](IMPLEMENTATION.md), [MVP](MVP.md), [testes](TESTING.md), [design system](DESIGN_SYSTEM.md), [Guia visual](GUIA.md), [catálogo](COMPONENTES.md), [autenticação](AUTENTICACAO.md), [amostra](amostra.html) e [deploy futuro](DEPLOY.md). |
 | [ops/](../ops/) | Exemplo opcional para coleta local de métricas pelo Prometheus. |
 
 Na raiz, README.md explica como rodar o sistema, AGENTS.md orienta contribuições, go.mod e go.sum fixam dependências Go. Dockerfile e compose.yaml permitem desenvolvimento local. Copie apenas os nomes de configuração de .env.example. Mantenha valores privados fora do Git.
@@ -67,7 +67,7 @@ O arquivo assets/ui.css é versionado. Para rodar Go ou Docker com os arquivos a
 ```bash
 sass --version
 go generate ./internal/platform/web
-go test -count=1 ./internal/platform/web -run 'TestLayoutContracts|TestDemo|TestPainel'
+go test -count=1 ./internal/platform/web -run 'TestLayoutContracts|TestDemo|TestDashboardWithoutDemoData'
 ```
 
 Para acompanhar mudanças de SCSS durante a edição, execute em outro terminal o comando abaixo.

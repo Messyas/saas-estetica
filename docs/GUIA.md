@@ -1,6 +1,6 @@
 # Engenharia de interface do CRM
 
-Proposta inicial • 19/12/2026 • Consulte [o catálogo](COMPONENTES.md) e abra [a amostra visual](amostra.html) no navegador.
+Proposta inicial • 19/12/2026 • O [contrato consolidado](DESIGN_SYSTEM.md) e os [requisitos do MVP](MVP.md) esclarecem a implementação futura. • Consulte [o catálogo](COMPONENTES.md) e abra [a amostra visual](amostra.html) no navegador.
 
 ## 1. O que aproveitar do material de referência
 
@@ -39,8 +39,8 @@ Estados desconhecidos ficam neutros. Mantenha o texto visível em todos os temas
 
 | Situação | Resposta e teste |
 |---|---|
-| GET /clientes direto, F5 ou restauração de histórico | Documento completo com título e main. Se HX-History-Restore-Request for true, priorizar documento completo. |
-| GET /clientes com HX-Request e alvo client-results | Apenas miolo da lista para innerHTML. Manter o campo de busca fora do alvo. Alvo imprevisto não escolhe template arbitrário. |
+| GET /clients direto, F5 ou restauração de histórico | Documento completo com título e main. Se HX-History-Restore-Request for true, priorizar documento completo. |
+| GET /clients com HX-Request e alvo client-results | Apenas miolo da lista para innerHTML. Manter o campo de busca fora do alvo. Alvo imprevisto não escolhe template arbitrário. |
 | Filtros | Usar formulário com botão, hx-trigger="input changed delay:300ms, submit" e hx-sync="this:replace". Testar resultados fora de ordem. Só persistir filtros não sensíveis na URL. Busca pessoal deve usar formulário POST protegido sem histórico de URL. |
 | Editar cliente | Link para página completa. Com JS, carregar formulário em diálogo nativo e chamar showModal() após inserção. Erro mantém valores e foco. Escape fecha e devolve foco à origem. |
 | POST válido | Gravar em transação. Sem HTMX, redirecionar com 303. Com HTMX, atualizar o alvo e usar hx-swap-oob para contagem e aviso se necessário. Fechar diálogo só após sucesso. |

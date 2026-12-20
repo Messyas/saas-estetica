@@ -2,6 +2,23 @@
 
 Aplicação Go com PostgreSQL, HTMX 2.0.8 local e HTML embutido. A demonstração em docs/amostra.html usa dados inventados. O servidor entrega login, agenda em estado vazio e conta. Agenda, clientes e faturamento são pontos de expansão. Cada conta pertence a uma clínica identificada por texto nesta etapa. Antes de adicionar dados de negócio, modelar clínica com ID próprio, membros, permissões e testes de isolamento.
 
+## Para assumir e terminar o projeto (humano ou IA)
+
+A base é funcional para autenticação e demonstração visual; **os módulos comerciais ainda precisam ser implementados**. A documentação abaixo é o contrato de trabalho, não uma lista de funcionalidades já entregues.
+
+| Documento | Finalidade |
+|---|---|
+| [IMPLEMENTATION.md](docs/IMPLEMENTATION.md) | Inventário real, arquitetura, modelo lógico, rotas e fases de entrega |
+| [MVP.md](docs/MVP.md) | Requisitos e regras de agenda, clientes, campanhas anuais, mensagens, alertas, faturamento, identidade e catálogo |
+| [TESTING.md](docs/TESTING.md) | TDD Red/Green/Refactor, testes unitários, integração, race, segurança, browser e critérios de aceite por requisito |
+| [DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | Identidade crimson, light/dark, tokens, componentes, wireframes por tela, UI responsiva e acessível |
+| [GUIA.md](docs/GUIA.md) e [COMPONENTES.md](docs/COMPONENTES.md) | Padrões HTMX e referências de código com links GitHub fixados por commit |
+| [AUTENTICACAO.md](docs/AUTENTICACAO.md) e [ERROR_HANDLING.md](docs/ERROR_HANDLING.md) | Segurança existente, limitações, erros tipados e logs seguros |
+| [ESTRUTURA.md](docs/ESTRUTURA.md) | Caminhos locais, Sass e geração da demo |
+| [DEPLOY.md](docs/DEPLOY.md) | Infraestrutura futura manual, sem execução nesta tarefa |
+
+**Prompt para delegar:** Leia AGENTS.md e todos os documentos acima. Faça primeiro a fase 0 de IMPLEMENTATION.md. Prossiga por fatias verticais usando os IDs de MVP.md e os testes de TESTING.md. Registre RED/GREEN reais, implemente fluxos completos com autorização, UI reutilizável e dados persistidos. Não substitua testes por mocks que ocultem regras, não declare módulos fake como prontos, não introduza dependências sem justificativa e não publique/deploy. Ao concluir cada fase, relate commit, testes, evidências e pendências.
+
 ## Estrutura e interface
 
 Consulte o [mapa das pastas e wireframes](docs/ESTRUTURA.md) e o [catálogo de componentes](docs/COMPONENTES.md). Os templates são HTML do Go e os estilos usam Sass/SCSS. O CSS já vem compilado. Ao editar SCSS, execute `go generate ./internal/platform/web` com Dart Sass no PATH e reconstrua o aplicativo.
@@ -54,14 +71,14 @@ Não há workflows ativos neste projeto. Para conferir o código antes de um com
 (
   set -eu
   : "${TEST_DATABASE_URL:?indique um banco PostgreSQL exclusivo para testes}"
-  gofmt -l cmd internal
+  test -z "$(gofmt -l cmd internal)"
   go mod verify
   go vet ./...
   go test -race -count=1 -shuffle=on -cover -v ./...
 )
 ```
 
-A primeira linha de verificação lista arquivos que precisam de formatação. Para corrigir, use `gofmt -w` apenas nos arquivos alterados.
+A verificação de formatação falha se houver arquivos fora do padrão; use gofmt -l cmd internal para listá-los. Para corrigir, use `gofmt -w` apenas nos arquivos alterados.
 
 ## Quando chegar a hora de publicar
 

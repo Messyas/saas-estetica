@@ -1,6 +1,12 @@
 # SaaS de estética • Instruções para agentes
 
-Leia [a estrutura](docs/ESTRUTURA.md), [o guia](docs/GUIA.md) e consulte [o catálogo](docs/COMPONENTES.md) antes de alterar a interface. O catálogo lista referências externas. Só considere implementado o que encontrar e verificar no repositório.
+**Antes de qualquer implementação**, leia [o plano de execução](docs/IMPLEMENTATION.md), [os requisitos do MVP](docs/MVP.md), [a matriz de testes](docs/TESTING.md), [o design system](docs/DESIGN_SYSTEM.md), [a estrutura](docs/ESTRUTURA.md), [o guia](docs/GUIA.md) e consulte [o catálogo](docs/COMPONENTES.md). O catálogo lista referências externas. Só considere implementado o que encontrar e verificar no repositório.
+
+## Delegação e fonte de verdade
+
+- Entregue uma fase vertical por vez na ordem de IMPLEMENTATION.md; primeiro execute baseline e isolamento de clínica. Não assuma que uma referência visual ou plano é funcionalidade existente.
+- Use os IDs de MVP.md, as condições de TESTING.md e o registro de evidências como portões de aceite. Se houver conflito entre exemplo antigo e contrato consolidado, MVP.md e IMPLEMENTATION.md definem comportamento, DESIGN_SYSTEM.md e GUIA.md seção 7 definem a UI. Registre decisões e peça esclarecimento se afetar dinheiro, segurança ou privacidade.
+- Requisitos propostos que ainda não foram implementados não são testes aprovados. Nenhuma fase termina com dados fictícios no ambiente autenticado, rota de fachada, erro silenciado, teste obrigatório pulado ou integração externa não autorizada.
 
 ## Antes de editar
 
