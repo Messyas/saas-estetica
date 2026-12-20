@@ -24,6 +24,7 @@ import (
 )
 
 type app struct {
+	mediaSlots   chan struct{}
 	care         care.Store
 	db           *sql.DB
 	store        identity.Store
@@ -52,6 +53,7 @@ func cursorKey() []byte {
 
 func New(db *sql.DB, log *slog.Logger, secure bool) http.Handler {
 	a := app{
+		mediaSlots:   make(chan struct{}, 2),
 		db:           db,
 		store:        identity.NewStore(db),
 		catalog:      catalog.NewStore(db),

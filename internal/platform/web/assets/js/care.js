@@ -57,28 +57,61 @@ if (add) {
   });
 }
 
-const pair = document.querySelector('.care-pair');
-if (pair) {
-  const choices = [...document.querySelectorAll('[data-compare]')];
-  for (const label of choices) {
-    label.hidden = false;
-    label.addEventListener('change', () => {
-      const selected = choices.filter(item => item.querySelector('input').checked);
-      for (const item of choices) {
-        item.querySelector('input').disabled = selected.length >= 2 && !selected.includes(item);
-      }
-      pair.replaceChildren();
-      if (selected.length === 2) {
-        for (const item of selected) {
-          const copy = item.closest('figure').cloneNode(true);
-          copy.querySelector('label').remove();
-          pair.append(copy);
+function bindGallery() {
+  const pair = document.querySelector('.care-pair');
+  if (pair) {
+    const choices = [...document.querySelectorAll('[data-compare]')];
+    for (const label of choices) {
+      label.hidden = false;
+      label.addEventListener('change', () => {
+        const selected = choices.filter(item => item.querySelector('input').checked);
+        for (const item of choices) {
+          item.querySelector('input').disabled = selected.length >= 2 && !selected.includes(item);
         }
-        pair.scrollIntoView({block: 'nearest'});
-      }
-    });
+        pair.replaceChildren();
+        if (selected.length === 2) {
+          for (const item of selected) {
+            const copy = item.closest('figure').cloneNode(true);
+            copy.querySelector('label').remove();
+            copy.querySelector('img').src = copy.querySelector('a').href;
+            pair.append(copy);
+          }
+          pair.scrollIntoView({block: 'nearest'});
+        }
+      });
+    }
   }
 }
+
+async function pollGallery() {
+  const gallery = document.querySelector('[data-gallery]');
+  const link = gallery?.querySelector('[data-refresh]');
+  if (!link || !location.search.includes('gallery=1')) return;
+  if (document.hidden || !gallery.closest('details')?.open ||
+      gallery.querySelector('input:checked, :focus')) {
+    setTimeout(pollGallery, 2500);
+    return;
+  }
+  try {
+    const response = await fetch(link.href, {
+      headers: {'X-Care-Gallery': '1'}, cache: 'no-store', redirect: 'error'
+    });
+    if (!response.ok) throw new Error('gallery_refresh_denied');
+    const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+    const next = doc.querySelector('[data-gallery]');
+    if (!next) throw new Error('gallery_response_invalid');
+    if (!gallery.querySelector('input:checked, :focus') &&
+        next.dataset.pending !== gallery.dataset.pending) {
+      gallery.replaceWith(next);
+      bindGallery();
+    }
+    setTimeout(pollGallery, 2500);
+  } catch {
+    link.textContent = 'Atualização interrompida. Recarregar galeria';
+  }
+}
+bindGallery();
+setTimeout(pollGallery, 1200);
 
 const form = document.querySelector('[data-signing]');
 if (form) {

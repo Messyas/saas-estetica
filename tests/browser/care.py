@@ -67,8 +67,9 @@ with sync_playwright() as pw:
     ])
     page.check("[name=authorized]")
     page.get_by_text("Adicionar à galeria").click()
-    page.locator("summary").filter(has_text="Antes e depois").click()
-    expect(page.locator(".care-gallery img")).to_have_count(2)
+    expect(page.locator("#care-gallery")).to_have_attribute("open", "")
+    expect(page.locator(".care-gallery img")).to_have_count(2, timeout=30000)
+    assert "thumb=1" in page.locator(".care-gallery img").first.get_attribute("src")
     for box in page.locator("[data-compare] input").all():
         box.check()
     expect(page.locator(".care-pair img")).to_have_count(2)

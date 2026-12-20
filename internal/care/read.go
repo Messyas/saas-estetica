@@ -21,7 +21,10 @@ type Member struct {
 	ID          int64
 	Email, Role string
 }
-type Asset struct{ ID, Phase, Caption, When string }
+type Asset struct {
+	ID, Phase, Caption, When string
+	Created                  time.Time
+}
 type Document struct{ ID, Body, Status, Signer, When string }
 type Page struct {
 	Access
@@ -36,6 +39,9 @@ type Page struct {
 	Assets           []Asset
 	Documents        []Document
 	Next, Older, Key string
+	Pending, Failed  int
+	PhotoNext        string
+	GalleryOpen      bool
 	ReadOnly         bool
 }
 
@@ -129,11 +135,7 @@ func (q scope) details(p *Page, before int64) error {
 	if p.Role == "viewer" {
 		return nil
 	}
-	rows, err = q.QueryContext(q.ctx, `SELECT id,phase,caption,to_char(created_at AT TIME ZONE $4,'DD/MM/YYYY') FROM care_assets WHERE clinic_id=$1 AND client_id=$2 AND case_id=$3 ORDER BY created_at DESC,id LIMIT 12`, q.Clinic, q.Client, p.ID, q.Zone)
-	if err != nil {
-		return err
-	}
-	p.Assets, err = rowsOf(rows, func(i *Asset) error { return rows.Scan(&i.ID, &i.Phase, &i.Caption, &i.When) })
+	err = q.gallery(p, time.Time{}, "")
 	if err != nil || p.Role != "owner" {
 		return err
 	}
@@ -143,4 +145,38 @@ func (q scope) details(p *Page, before int64) error {
 	}
 	p.Documents, err = rowsOf(rows, func(i *Document) error { return rows.Scan(&i.ID, &i.Body, &i.Status, &i.Signer, &i.When) })
 	return err
+}
+
+func (q scope) gallery(p *Page, stamp time.Time, last string) error {
+	if stamp.IsZero() {
+		stamp = time.Date(9999, 1, 1, 0, 0, 0, 0, time.UTC)
+	}
+	if err := q.QueryRowContext(q.ctx, `SELECT count(*) FILTER(WHERE state IN ('queued','processing')), count(*) FILTER(WHERE state='failed') FROM care_media_jobs WHERE clinic_id=$1 AND client_id=$2 AND case_id=$3 AND state<>'staged'`, q.Clinic, q.Client, p.ID).Scan(&p.Pending, &p.Failed); err != nil {
+		return err
+	}
+	rows, err := q.QueryContext(q.ctx, `SELECT id,phase,caption,created_at,to_char(created_at AT TIME ZONE $4,'DD/MM/YYYY') FROM care_assets WHERE clinic_id=$1 AND client_id=$2 AND case_id=$3 AND (created_at,id)<($5,$6) ORDER BY created_at DESC,id DESC LIMIT 13`, q.Clinic, q.Client, p.ID, q.Zone, stamp, last)
+	if err != nil {
+		return err
+	}
+	p.Assets, err = rowsOf(rows, func(i *Asset) error { return rows.Scan(&i.ID, &i.Phase, &i.Caption, &i.Created, &i.When) })
+
+	return err
+}
+
+func (s Store) Gallery(ctx context.Context, a Actor, id string, stamp time.Time, last string) (Page, error) {
+	p := Page{Client: a.Client}
+	p.ID = id
+	err := s.scoped(ctx, a, false, func(q scope) error {
+		if err := q.QueryRowContext(ctx, accessSQL, a.Clinic, a.Client, a.Account, id).Scan(&p.Role); err != nil {
+			return err
+		}
+		if p.Role == "viewer" {
+			return denied()
+		}
+		if err := q.gallery(&p, stamp, last); err != nil {
+			return err
+		}
+		return q.audit("gallery", id, 0)
+	})
+	return p, err
 }

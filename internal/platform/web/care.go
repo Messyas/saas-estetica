@@ -4,7 +4,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"io"
+
 	"net/http"
 	"net/url"
 	"strconv"
@@ -18,6 +18,9 @@ import (
 func careFailure(w http.ResponseWriter, err error) {
 	var fe *fault.Error
 	if errors.As(err, &fe) {
+		if fe.Status == http.StatusTooManyRequests {
+			w.Header().Set("Retry-After", "15")
+		}
 		respond(w, fe)
 		return
 	}
@@ -36,17 +39,9 @@ func number(s string) int64 {
 }
 func parseCare(w http.ResponseWriter, r *http.Request) (care.Command, error) {
 	var c care.Command
-	media := strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data")
-	if media {
-		r.Body = http.MaxBytesReader(w, r.Body, 12<<20)
-		if err := r.ParseMultipartForm(12 << 20); err != nil {
-			return c, fault.New("CARE_MEDIA_TOO_LARGE", "care.upload", 413, err)
-		}
-	} else {
-		r.Body = http.MaxBytesReader(w, r.Body, 65536)
-		if err := r.ParseForm(); err != nil {
-			return c, careInvalid()
-		}
+	r.Body = http.MaxBytesReader(w, r.Body, 65536)
+	if err := r.ParseForm(); err != nil {
+		return c, careInvalid()
 	}
 	f := r.PostForm
 	g := f.Get
@@ -80,31 +75,6 @@ func parseCare(w http.ResponseWriter, r *http.Request) (care.Command, error) {
 	if c.Action == "entry" {
 		c.Note = care.Note{Comment: g("comment"), Procedure: g("procedure"), Observation: g("observation"), Materials: g("materials"), Outcome: g("outcome"), Followup: g("followup"), Satisfaction: g("satisfaction"), Pain: g("pain"), Feedback: g("feedback")}
 	}
-	if c.Action == "media" {
-		if !media || g("authorized") != "yes" || len(r.MultipartForm.File["photos"]) > 4 {
-			return c, careInvalid()
-		}
-		c.Phase = g("phase")
-		c.Caption = g("caption")
-		for _, header := range r.MultipartForm.File["photos"] {
-			if header.Size > 5<<20 {
-				return c, fault.New("CARE_MEDIA_TOO_LARGE", "care.upload", 413, nil)
-			}
-			src, err := header.Open()
-			if err != nil {
-				return c, err
-			}
-			data, err := io.ReadAll(src)
-			if e := errors.Join(err, src.Close()); e != nil {
-				return c, e
-			}
-			photo, err := care.Normalize(data, false)
-			if err != nil {
-				return c, err
-			}
-			c.Images = append(c.Images, photo)
-		}
-	}
 	return c, nil
 }
 func (a *app) carePage(w http.ResponseWriter, r *http.Request) {
@@ -119,6 +89,15 @@ func (a *app) carePage(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	if r.Method == "POST" {
+		if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
+			id, err := a.submitMedia(w, r, actor)
+			if err != nil {
+				careFailure(w, err)
+				return
+			}
+			http.Redirect(w, r, r.URL.Path+"?case="+url.QueryEscape(id)+"&gallery=1#care-gallery", 303)
+			return
+		}
 		cmd, err := parseCare(w, r)
 		if err != nil {
 			careFailure(w, err)
@@ -146,15 +125,12 @@ func (a *app) carePage(w http.ResponseWriter, r *http.Request) {
 	id := f.Get("case")
 	if asset := r.PathValue("asset"); asset != "" {
 		ink := f.Get("type") == "signature"
-		data, err := a.care.Asset(ctx, actor, id, asset, ink)
+		data, mime, err := a.care.Asset(ctx, actor, id, asset, ink, f.Get("thumb") == "1")
 		if err != nil {
 			careFailure(w, err)
 			return
 		}
-		w.Header().Set("Content-Type", "image/jpeg")
-		if ink {
-			w.Header().Set("Content-Type", "image/png")
-		}
+		w.Header().Set("Content-Type", mime)
 		if _, err = w.Write(data); err != nil {
 			report(w, fault.New(fault.CodeResponseWriteFailed, "care.media", 503, err))
 		}
@@ -180,9 +156,47 @@ func (a *app) carePage(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	p, err := a.care.Read(ctx, actor, id, cursor.Time, cursor.Text, entry.ID)
+	photos := scope
+	photos.List = "care.photos"
+	photos.FilterHash += ":" + id
+	var p care.Page
+	fragment := r.Header.Get("X-Care-Gallery") == "1"
+	if fragment || f.Get("photos") != "" {
+		var pos pagination.Cursor
+		if f.Get("photos") != "" {
+			pos, err = a.pager.Decode(photos, f.Get("photos"))
+			if err != nil {
+				careFailure(w, err)
+				return
+			}
+		}
+		p, err = a.care.Gallery(ctx, actor, id, pos.Time, pos.Text)
+	} else {
+		p, err = a.care.Read(ctx, actor, id, cursor.Time, cursor.Text, entry.ID)
+	}
 	if err != nil {
 		careFailure(w, err)
+		return
+	}
+	if len(p.Assets) > 12 {
+		p.Assets = p.Assets[:12]
+		end := p.Assets[11]
+		photos.FilterHash = fmt.Sprint(actor.Client) + ":" + p.ID
+		p.PhotoNext, err = a.pager.Encode(photos, pagination.Cursor{Time: end.Created, Text: end.ID, ID: actor.Client})
+		if err != nil {
+			careFailure(w, err)
+			return
+		}
+	}
+	if fragment {
+		renderFragment(w, 200, "care-gallery", view{Care: &p})
+		return
+	}
+	if f.Get("photos") != "" {
+		v := a.baseClinicView(user)
+		v.Care = &p
+		v.CarePhotos = true
+		render(w, 200, v)
 		return
 	}
 	if len(p.Cards) > 25 {
@@ -203,6 +217,7 @@ func (a *app) carePage(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	p.GalleryOpen = f.Get("gallery") == "1"
 	p.Appointment = number(f.Get("appointment"))
 	p.ReadOnly = p.ReadOnly || f.Get("mode") == "read"
 	v := a.baseClinicView(user)
@@ -237,7 +252,7 @@ func (a *app) signing(w http.ResponseWriter, r *http.Request) {
 				careFailure(w, careInvalid())
 				return
 			}
-			d.Ink, err = care.Normalize(raw, true)
+			d.Ink, err = care.NormalizeInk(raw)
 			if err != nil {
 				careFailure(w, err)
 				return

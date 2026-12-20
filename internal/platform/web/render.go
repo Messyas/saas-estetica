@@ -48,6 +48,7 @@ var tmpl = template.Must(template.New("layout.html").Funcs(template.FuncMap{
 }).ParseFS(files, "templates/layout.html", "templates/components/*.html", "templates/pages/*.html", "templates/fragments/*.html"))
 
 type view struct {
+	CarePhotos                                bool
 	Care                                      *care.Page
 	CareEnabled                               bool
 	Signing                                   care.Document

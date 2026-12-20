@@ -101,7 +101,7 @@ type Command struct {
 	Target, Appointment, Version, Parent    int64
 	Concerns                                []Intake
 	Note                                    Note
-	Images                                  [][]byte
+	FileHashes                              [][]byte
 	Phase, Caption                          string
 }
 
@@ -180,8 +180,7 @@ func (s Store) Apply(ctx context.Context, a Actor, c Command) (string, error) {
      SELECT $1::bigint,$2,$3,account_id,$5 FROM memberships WHERE clinic_id=$1 AND account_id=$4 AND active
      ON CONFLICT(clinic_id,client_id,case_id,account_id) DO UPDATE SET access=excluded.access RETURNING account_id`, a.Clinic, a.Client, c.Case, c.Target, c.Role).Scan(&id)
 			}
-		case "media":
-			err = q.upload(c)
+
 		case "handoff":
 			secret, err = q.handoff(c)
 		default:

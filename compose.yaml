@@ -20,6 +20,8 @@ services:
       HTTP_ADDR: ":8080"
       METRICS_ADDR: ":9091"
       APP_ENV: local
+      CARE_MEDIA_WORKERS: ${CARE_MEDIA_WORKERS:-1}
+      GOMEMLIMIT: ${GOMEMLIMIT:-384MiB}
       CARE_LOCAL_MEMBERS: ${CARE_LOCAL_MEMBERS:-}
       MAILPIT_ADDR: mailpit:1025
       SMTP_FROM: ${SMTP_FROM:-no-reply@estudio.local}

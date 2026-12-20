@@ -1,5 +1,5 @@
 {{define "care-media"}}
-<details class="panel"><summary>Antes e depois · Galeria privada</summary>
+<details id="care-gallery" class="panel" {{if .GalleryOpen}}open{{end}}><summary>Antes e depois · Galeria privada</summary>
   <div class="stack">
     {{if not .ReadOnly}}
     <form method="post" action="/clients/{{.Client}}/care" class="form form--wide" enctype="multipart/form-data">
@@ -8,22 +8,13 @@
         <label class="field">Fase<select name="phase"><option value="before">Antes</option><option value="during">Durante</option><option value="after">Depois</option></select></label>
         <label class="field">Data de captura, região e ângulo<input name="caption" required maxlength="100"></label>
       </div>
-      <label class="field">Até quatro fotos fictícias · JPEG ou PNG<input type="file" name="photos" accept="image/jpeg,image/png" multiple required></label>
-      <small>5 MiB por arquivo, 12 MiB no total e até 12 megapixels. As imagens são convertidas para JPEG.</small>
       <label><input type="checkbox" name="authorized" value="yes" required> Confirmo o uso de imagens sintéticas para teste.</label>
+      <label class="field">Fotos fictícias · JPEG ou PNG<input type="file" name="photos" accept="image/jpeg,image/png" multiple required></label>
+      <small>Até 32 fotos de 16 MiB e 32 MP cada, com 128 MiB por envio. A conversão para AVIF limita o lado maior a 2560 px e descarta o arquivo de entrada.</small>
       <button class="button">Adicionar à galeria</button>
     </form>
     {{end}}
-    <small>Últimas 12 imagens · selecione duas para comparar</small>
-    <div class="care-gallery">
-      {{range .Assets}}
-      <figure><a target="_blank" rel="noopener" href="/clients/{{$.Client}}/care/media/{{.ID}}?case={{$.ID}}"><img loading="lazy" src="/clients/{{$.Client}}/care/media/{{.ID}}?case={{$.ID}}" alt="{{.Caption}}"></a>
-        <figcaption><strong>{{if eq .Phase "before"}}Antes{{else if eq .Phase "during"}}Durante{{else}}Depois{{end}}</strong> · {{.Caption}}</figcaption>
-        <label hidden data-compare><input type="checkbox"> Comparar</label>
-      </figure>
-      {{else}}<p>Sem imagens neste caso.</p>{{end}}
-    </div>
-    <div class="care-pair" aria-live="polite"></div>
+    {{template "care-gallery-body" .}}
   </div>
 </details>
 {{end}}
@@ -82,4 +73,32 @@
   </form>
   {{end}}
 </main></body></html>
+{{end}}
+
+{{define "care-gallery-page"}}
+<section class="care panel stack">
+ <h1>Galeria do caso</h1>
+ <a href="/clients/{{.Care.Client}}/care?case={{.Care.ID}}&amp;gallery=1#care-gallery">Voltar ao caso</a>
+ {{template "care-gallery" .}}
+</section>
+<script type="module" src="/assets/js/care.js"></script>
+{{end}}
+{{define "care-gallery"}}{{template "care-gallery-body" .Care}}{{end}}
+{{define "care-gallery-body"}}
+<div data-gallery data-pending="{{.Pending}}" class="stack stack--sm">
+ {{if .Pending}}<p role="status">Fotos em processamento · {{.Pending}} <a data-refresh href="/clients/{{.Client}}/care?case={{.ID}}&amp;gallery=1#care-gallery">Atualizar</a></p>{{end}}
+ {{if .Failed}}<p role="alert">Fotos não processadas nas últimas 24 horas · {{.Failed}}. Confira os arquivos e envie novamente.</p>{{end}}
+    <small>Selecione duas imagens para comparar</small>
+    <div class="care-gallery">
+      {{range .Assets}}
+      <figure><a target="_blank" rel="noopener" href="/clients/{{$.Client}}/care/media/{{.ID}}?case={{$.ID}}"><img loading="lazy" src="/clients/{{$.Client}}/care/media/{{.ID}}?case={{$.ID}}&amp;thumb=1" alt="{{.Caption}}"></a>
+        <figcaption><strong>{{if eq .Phase "before"}}Antes{{else if eq .Phase "during"}}Durante{{else}}Depois{{end}}</strong> · {{.Caption}}</figcaption>
+        <label hidden data-compare><input type="checkbox"> Comparar</label>
+      </figure>
+      {{else}}<p>Sem imagens neste caso.</p>{{end}}
+    </div>
+    <div class="care-pair" aria-live="polite"></div>
+
+ {{if .PhotoNext}}<a href="/clients/{{.Client}}/care?case={{.ID}}&amp;photos={{.PhotoNext}}">Fotos anteriores</a>{{end}}
+</div>
 {{end}}

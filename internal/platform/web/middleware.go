@@ -17,6 +17,7 @@ type recorder struct {
 	committed bool
 }
 
+func (w *recorder) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 func (w *recorder) WriteHeader(n int) {
 	if w.committed {
 		return

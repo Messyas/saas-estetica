@@ -10,7 +10,10 @@ import (
 	"strings"
 	"testing"
 
+	"context"
+	"estetica/internal/care"
 	"estetica/internal/identity"
+	"log/slog"
 )
 
 func TestCareJourney(t *testing.T) {
@@ -168,6 +171,10 @@ func TestCareBrowser(t *testing.T) {
 	if _, err := db.Exec("INSERT INTO clients(clinic_id,name) VALUES($1,'Lia Alves')", clinic); err != nil {
 		t.Fatal(err)
 	}
+	workerCtx, stop := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() { defer close(done); care.Store{DB: db, Members: "1:1"}.RunMedia(workerCtx, slog.Default()) }()
+	defer func() { stop(); <-done }()
 	server := httptest.NewServer(h)
 	defer server.Close()
 	cmd := exec.CommandContext(t.Context(), "python3", "../../../tests/browser/care.py", server.URL)

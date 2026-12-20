@@ -8,6 +8,7 @@ import (
 
 // Portuguese presentation strings. Technical codes and operations remain in English.
 var publicMessages = map[fault.Code]string{
+	"CARE_QUEUE_BUSY":                 "A fila de imagens está cheia. Tente novamente em alguns minutos.",
 	"CARE_INVALID_INPUT":              "Confira os campos e arquivos do atendimento.",
 	"CARE_VERSION_CONFLICT":           "O registro mudou. Volte à ficha e recarregue antes de salvar.",
 	"CARE_ACTION_DENIED":              "Seu acesso não permite esta ação.",

@@ -16,11 +16,13 @@ import (
 	"syscall"
 	"time"
 
+	"estetica/internal/care"
 	"estetica/internal/dashboard"
 	"estetica/internal/identity"
 	"estetica/internal/platform/database"
 	"estetica/internal/platform/fault"
 	"estetica/internal/platform/web"
+	"sync"
 
 	_ "github.com/lib/pq"
 )
@@ -124,6 +126,17 @@ func run(ctx context.Context, logger *slog.Logger, args []string, input io.Reade
 	}
 	workerCtx, workerCancel := context.WithCancel(ctx)
 	workerDone := startWorker(workerCtx, db, logger)
+	var media sync.WaitGroup
+	if members := os.Getenv("CARE_LOCAL_MEMBERS"); os.Getenv("APP_ENV") == "local" && members != "" {
+		store := care.Store{DB: db, Members: members}
+		workers, err := strconv.Atoi(os.Getenv("CARE_MEDIA_WORKERS"))
+		if err != nil || workers < 1 || workers > 4 {
+			workers = 1
+		}
+		for range workers {
+			media.Go(func() { store.RunMedia(workerCtx, logger) })
+		}
+	}
 	var result *fault.Error
 	select {
 	case <-ctx.Done():
@@ -131,6 +144,7 @@ func run(ctx context.Context, logger *slog.Logger, args []string, input io.Reade
 	}
 	workerCancel()
 	<-workerDone
+	media.Wait()
 	end, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	for _, srv := range servers {

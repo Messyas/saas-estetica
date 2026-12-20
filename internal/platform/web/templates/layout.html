@@ -17,7 +17,7 @@
     <main class="workspace" id="agenda">
       {{template "topbar" .}}
       <div class="workspace__body stack"{{if or .TeamNew .TeamRolesPage .ClientNew .AppointmentNew .SaleNew}} hx-disable{{end}}>
-        {{if .Care}}{{template "care" .Care}}{{else if .AdminClinics}}{{template "admin-clinics" .}}
+        {{if .CarePhotos}}{{template "care-gallery-page" .}}{{else if .Care}}{{template "care" .Care}}{{else if .AdminClinics}}{{template "admin-clinics" .}}
         {{else if .Admin}}{{template "admin" .}}
         {{else if .DevProposal}}{{template "dev-proposals" .}}
         {{else if .DevComponents}}{{template "dev-components" .}}

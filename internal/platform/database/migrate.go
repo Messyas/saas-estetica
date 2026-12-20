@@ -28,6 +28,7 @@ var versions = []string{
 	"0010_performance_indexes.sql",
 	"0011_campaign_resume_cursor.sql",
 	"0012_care.sql",
+	"0013_media_queue.sql",
 }
 
 func Migrate(ctx context.Context, db *sql.DB) (result error) {

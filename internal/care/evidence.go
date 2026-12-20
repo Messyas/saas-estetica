@@ -7,18 +7,18 @@ import (
 	"database/sql"
 	"estetica/internal/platform/fault"
 	"image"
-	"image/jpeg"
+
 	"image/png"
 	"strings"
 )
 
-// Normalize raster data and discard metadata before storage. Originals are never retained.
-func Normalize(data []byte, ink bool) ([]byte, error) {
+// NormalizeInk accepts only the fixed-size signature canvas and preserves it losslessly.
+func NormalizeInk(data []byte) ([]byte, error) {
 	cfg, kind, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil || cfg.Width < 1 || cfg.Height < 1 || cfg.Width > 6000 || cfg.Height > 6000 || cfg.Width*cfg.Height > 12000000 {
 		return nil, invalid()
 	}
-	if ink && (kind != "png" || cfg.Width != 600 || cfg.Height != 200) {
+	if kind != "png" || cfg.Width != 600 || cfg.Height != 200 {
 		return nil, invalid()
 	}
 	img, _, err := image.Decode(bytes.NewReader(data))
@@ -26,23 +26,20 @@ func Normalize(data []byte, ink bool) ([]byte, error) {
 		return nil, invalid()
 	}
 	var out bytes.Buffer
-	if ink {
-		marks := 0
-		for y := 0; y < 200; y++ {
-			for x := 0; x < 600; x++ {
-				r, g, b, a := img.At(x, y).RGBA()
-				if a > 50000 && r+g+b < 100000 {
-					marks++
-				}
+	marks := 0
+	for y := 0; y < 200; y++ {
+		for x := 0; x < 600; x++ {
+			r, g, b, a := img.At(x, y).RGBA()
+			if a > 50000 && r+g+b < 100000 {
+				marks++
 			}
 		}
-		if marks < 30 || marks > 60000 {
-			return nil, invalid()
-		}
-		err = png.Encode(&out, img)
-	} else {
-		err = jpeg.Encode(&out, img, &jpeg.Options{Quality: 88})
 	}
+	if marks < 30 || marks > 60000 {
+		return nil, invalid()
+	}
+	err = png.Encode(&out, img)
+
 	if err != nil {
 		return nil, err
 	}
@@ -51,19 +48,8 @@ func Normalize(data []byte, ink bool) ([]byte, error) {
 	}
 	return out.Bytes(), nil
 }
-func (q scope) upload(c Command) error {
-	if len(c.Images) == 0 || len(c.Images) > 4 || len(c.Caption) > 300 || c.Caption == "" || (c.Phase != "before" && c.Phase != "after" && c.Phase != "during") {
-		return invalid()
-	}
-	for _, data := range c.Images {
-		_, err := q.ExecContext(q.ctx, `INSERT INTO care_assets(id,clinic_id,client_id,case_id,author_id,phase,caption,photo) VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, rand.Text(), q.Clinic, q.Client, c.Case, q.Account, c.Phase, c.Caption, data)
-		if err != nil {
-			return err
-		}
-	}
-	return nil
-}
-func (s Store) Asset(ctx context.Context, a Actor, id, asset string, ink bool) ([]byte, error) {
+func (s Store) Asset(ctx context.Context, a Actor, id, asset string, ink, thumb bool) ([]byte, string, error) {
+	var mime string
 	var data []byte
 	err := s.scoped(ctx, a, false, func(q scope) error {
 		var role string
@@ -73,16 +59,19 @@ func (s Store) Asset(ctx context.Context, a Actor, id, asset string, ink bool) (
 		if role == "viewer" || ink && role != "owner" {
 			return denied()
 		}
-		query := "SELECT photo FROM care_assets WHERE clinic_id=$1 AND client_id=$2 AND case_id=$3 AND id=$4"
-		if ink {
-			query = "SELECT ink FROM care_documents WHERE clinic_id=$1 AND client_id=$2 AND case_id=$3 AND id=$4 AND decision='accepted'"
+		query := "SELECT photo,mime FROM care_assets WHERE clinic_id=$1 AND client_id=$2 AND case_id=$3 AND id=$4"
+		if thumb {
+			query = "SELECT coalesce(thumbnail,photo),CASE WHEN thumbnail IS NULL THEN mime ELSE 'image/webp' END FROM care_assets WHERE clinic_id=$1 AND client_id=$2 AND case_id=$3 AND id=$4"
 		}
-		if err := q.QueryRowContext(ctx, query, a.Clinic, a.Client, id, asset).Scan(&data); err != nil {
+		if ink {
+			query = "SELECT ink,'image/png' FROM care_documents WHERE clinic_id=$1 AND client_id=$2 AND case_id=$3 AND id=$4 AND decision='accepted'"
+		}
+		if err := q.QueryRowContext(ctx, query, a.Clinic, a.Client, id, asset).Scan(&data, &mime); err != nil {
 			return err
 		}
 		return q.audit("read_asset", id, 0)
 	})
-	return data, err
+	return data, mime, err
 }
 
 func (q scope) handoff(c Command) (string, error) {

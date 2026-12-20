@@ -18,7 +18,7 @@ docker compose exec db psql -U postgres -d studio -c "SELECT m.clinic_id, m.acco
 - Registrar duas queixas e selecionar tratamento prévio em uma delas. Com JavaScript, adicionar até 12 queixas e até 12 tratamentos por queixa. Sem JavaScript, o formulário oferece três blocos e um tratamento por bloco. Datas e duração relatadas são livres. Registrar dor zero ou deixar sem avaliação.
 - Selecionar o caso, atualizar o plano, incluir evolução com satisfação de 1 a 5 e registrar adendo. Notas anteriores permanecem no histórico. O plano tem controle de versão. Alterar o plano invalida termo pendente. O acompanhamento do mesmo caso usa novas evoluções.
 - Em Equipe do caso, a responsável pode conceder leitura ou colaboração e depois revogar. Abrir outra sessão para testar. A pessoa convidada precisa estar na lista local e na clínica. A leitora não recebe fotos ou termos. A colaboradora lê imagens e adiciona evolução. A responsável administra fotos, documentos e acesso. O botão Somente leitura é uma visualização adicional.
-- Incluir imagens fictícias em Antes, Durante ou Depois. JPEG e PNG são convertidos em JPEG. Até quatro arquivos por envio, 5 MiB por arquivo, 12 MiB de requisição e 12 megapixels por imagem. Selecionar dois itens para comparar. A tela lista as 12 imagens mais recentes do caso.
+- Incluir fotos fictícias em Antes, Durante ou Depois. Enviar até 32 JPEG ou PNG, 16 MiB e 32 MP por foto, 128 MiB por requisição. Aguardar a conversão ou clicar em Atualizar. A galeria mostra 12 itens por página e permite comparar dois na mesma página. O AVIF é uma cópia com perdas e o original é descartado após processamento. Consulte [formatos, fila e benchmark](CARE_MEDIA.md).
 - Revisar o nome, texto do termo e plano. Fechar as demais abas e usar um dispositivo de teste dedicado. Passar para assinatura encerra a sessão profissional atual no servidor. A tela isolada recebe uma credencial de uso único por até dez minutos. A cliente fictícia pode assinar com caneta, dedo ou mouse, recusar ou cancelar. Assinar exige JavaScript. Confirmar a decisão entrando novamente na conta. A tela lista os dez documentos mais recentes.
 - O sistema não remove conteúdo já exibido em outras abas ou aplicativos do dispositivo. A simulação não autentica a identidade civil, não certifica o documento e não substitui validação jurídica ou profissional.
 
@@ -36,9 +36,9 @@ Com PostgreSQL descartável em `TEST_DATABASE_URL`, executar a partir da raiz. A
 
 ```sh
 go vet ./...
-go test -race -count=1 -shuffle=on ./...
-RUN_BROWSER=1 go test -count=1 -v ./internal/platform/web -run '^TestCare'
-go build ./...
+go test -tags nodynamic -race -count=1 -shuffle=on ./...
+RUN_BROWSER=1 go test -tags nodynamic -count=1 -v ./internal/platform/web -run '^TestCare'
+go build -tags nodynamic ./...
 ```
 
 O teste inicial encontrou 404 na rota ausente. O teste de histórico falhou enquanto o segundo tratamento não persistia. A jornada de navegador também revelou campos repetidos indevidamente pelo fallback HTML. Os testes cobrem isolamento, revogação, escrita concorrente do plano, decisão única, recusa, expiração e assinatura simulada. Não representam aprovação das fases clínicas completas.
