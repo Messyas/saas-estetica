@@ -110,11 +110,15 @@ func run(ctx context.Context, logger *slog.Logger, args []string, input io.Reade
 			}
 		}()
 	}
+	workerCtx, workerCancel := context.WithCancel(ctx)
+	workerDone := startWorker(workerCtx, db, logger)
 	var result *fault.Error
 	select {
 	case <-ctx.Done():
 	case result = <-serverErrors:
 	}
+	workerCancel()
+	<-workerDone
 	end, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	for _, srv := range servers {

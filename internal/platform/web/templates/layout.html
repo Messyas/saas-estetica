@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"historyCacheSize":0,"historyRestoreAsHxRequest":false}'>
-  <title>Estúdio · {{if .Admin}}Administração da plataforma{{else if .Team}}Equipe{{else if .Catalog}}Catálogo{{else if .ClientDetail}}Ficha do cliente{{else if .Clients}}Clientes{{else if .AppointmentDetail}}Atendimento{{else if .SaleDetail}}Detalhe da venda{{else if .Billing}}Financeiro{{else if .CampaignDetail}}Campanha{{else if .Campaigns}}Campanhas{{else if .Templates}}Modelos{{else if .Account}}Minha conta{{else if .Clinic}}Agenda{{else}}Acesso{{end}}</title>
+  <title>Estúdio · {{if .Admin}}Administração da plataforma{{else if .Team}}Equipe{{else if .Catalog}}Catálogo{{else if .ClientDetail}}Ficha do cliente{{else if .Clients}}Clientes{{else if .AppointmentDetail}}Atendimento{{else if .SaleDetail}}Detalhe da venda{{else if .Billing}}Financeiro{{else if .CampaignDetail}}Campanha{{else if .Campaigns}}Campanhas{{else if .Templates}}Modelos{{else if .Alerts}}Alertas{{else if .Notifications}}E-mails{{else if .Account}}Minha conta{{else if .Clinic}}Agenda{{else}}Acesso{{end}}</title>
   <link rel="stylesheet" href="/assets/ui.css">
   <script src="/assets/theme.js"></script>
   {{if not .Demo}}<script defer src="/assets/htmx.min.js"></script>{{end}}
@@ -26,6 +26,8 @@
         {{else if .CampaignDetail}}{{template "campaign-detail" .}}
         {{else if .Campaigns}}{{template "campaigns" .}}
         {{else if .Templates}}{{template "templates" .}}
+        {{else if .Alerts}}{{template "alerts" .}}
+        {{else if .Notifications}}{{template "notifications" .}}
         {{else if .Account}}{{template "account" .}}
         {{else if .Clinic}}{{template "agenda" .}}
         {{else if .Recover}}{{template "recover" .}}

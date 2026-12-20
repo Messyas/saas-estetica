@@ -58,6 +58,8 @@ var publicMessages = map[fault.Code]string{
 	fault.CodeInvalidTemplateVariable: "O modelo contém variável desconhecida ou obrigatória ausente.",
 	fault.CodeMissingContactPhone:     "Cliente sem telefone internacional válido para WhatsApp.",
 	fault.CodeTemplateTooLong:         "O texto do modelo ultrapassa o limite permitido.",
+	fault.CodeAlertNotFound:           "Alerta não encontrado.",
+	fault.CodeOutboxAmbiguous:         "Envio com resultado ambíguo. Revise manualmente antes de reenviar.",
 }
 
 func publicMessage(code fault.Code, status int) string {

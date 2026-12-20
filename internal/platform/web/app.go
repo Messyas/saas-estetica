@@ -10,6 +10,7 @@ import (
 	"os"
 	"time"
 
+	"estetica/internal/alerts"
 	"estetica/internal/appointments"
 	"estetica/internal/billing"
 	"estetica/internal/campaigns"
@@ -29,6 +30,7 @@ type app struct {
 	billing      billing.Store
 	campaigns    campaigns.Store
 	messaging    messaging.Store
+	alerts       alerts.Store
 	pager        pagination.Codec
 	secure       bool
 	slots        chan bool
@@ -54,6 +56,7 @@ func New(db *sql.DB, log *slog.Logger, secure bool) http.Handler {
 		billing:      billing.NewStore(db, time.Now),
 		campaigns:    campaigns.NewStore(db, time.Now),
 		messaging:    messaging.NewStore(db, time.Now),
+		alerts:       alerts.NewStore(db, time.Now),
 		pager:        pagination.NewCodec(cursorKey(), time.Now),
 		secure:       secure,
 		slots:        make(chan bool, 4),
@@ -123,6 +126,12 @@ func New(db *sql.DB, log *slog.Logger, secure bool) http.Handler {
 	m.HandleFunc("POST /templates/{id}/edit", a.templateEdit)
 	m.HandleFunc("POST /contacts/{task_id}/open-whatsapp", a.contactOpenWhatsApp)
 	m.HandleFunc("POST /contacts/{task_id}/mark-sent", a.contactMarkSent)
+	m.HandleFunc("GET /alerts", a.alertsPage)
+	m.HandleFunc("POST /alerts/{id}/snooze", a.alertSnooze)
+	m.HandleFunc("POST /alerts/{id}/resolve", a.alertResolve)
+	m.HandleFunc("GET /notifications", a.notificationsPage)
+	m.HandleFunc("POST /notifications/rules", a.notificationRuleUpsert)
+	m.HandleFunc("POST /outbox/{id}/resolve-unknown", a.outboxResolveUnknown)
 	m.HandleFunc("GET /admin/dashboard", a.adminDashboard)
 	m.HandleFunc("GET /second-factor", func(w http.ResponseWriter, r *http.Request) { render(w, 200, view{Challenge: true}) })
 	m.HandleFunc("POST /second-factor", a.security)

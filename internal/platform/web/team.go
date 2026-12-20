@@ -1,10 +1,12 @@
 package web
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"net/http"
 	"strconv"
+	"time"
 
 	"estetica/internal/identity"
 	"estetica/internal/platform/fault"
@@ -19,18 +21,27 @@ func parseFormRoles(r *http.Request) identity.Roles {
 }
 
 func (a *app) baseClinicView(account identity.AccountSummary) view {
+	alertCount := 0
+	if account.ClinicID > 0 {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		if n, err := a.alerts.CountOpen(ctx, account.ClinicID); err == nil {
+			alertCount = n
+		}
+		cancel()
+	}
 	return view{
-		Mail:      mailbox() != "",
-		Google:    googleConfig() != nil,
-		Ready:     vault() != nil,
-		ClinicID:  account.ClinicID,
-		Clinic:    account.Clinic,
-		Email:     account.Email,
-		Verified:  account.Verified,
-		MFA:       account.MFA,
-		Linked:    account.Linked,
-		Roles:     account.Roles,
-		HasClinic: account.MembershipActive,
+		Mail:           mailbox() != "",
+		Google:         googleConfig() != nil,
+		Ready:          vault() != nil,
+		ClinicID:       account.ClinicID,
+		Clinic:         account.Clinic,
+		Email:          account.Email,
+		Verified:       account.Verified,
+		MFA:            account.MFA,
+		Linked:         account.Linked,
+		Roles:          account.Roles,
+		HasClinic:      account.MembershipActive,
+		OpenAlertCount: alertCount,
 	}
 }
 

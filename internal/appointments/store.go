@@ -198,7 +198,7 @@ func (s Store) Transition(ctx context.Context, clinicID, actorID, id int64, toSt
 	}
 	if _, err := tx.ExecContext(
 		ctx,
-		`UPDATE appointments SET status=$3, came_at=$4, updated_at=$5 WHERE clinic_id=$1 AND id=$2`,
+		`UPDATE appointments SET status=$3, came_at=$4, version=version+1, updated_at=$5 WHERE clinic_id=$1 AND id=$2`,
 		clinicID, id, toStatus, newCame, now,
 	); err != nil {
 		return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
@@ -295,7 +295,7 @@ func (s Store) Reschedule(ctx context.Context, clinicID, actorID, origID, newPro
 	}
 
 	now := s.now().UTC()
-	if _, err := tx.ExecContext(ctx, `UPDATE appointments SET status='rescheduled', updated_at=$3 WHERE clinic_id=$1 AND id=$2`, clinicID, origID, now); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE appointments SET status='rescheduled', version=version+1, updated_at=$3 WHERE clinic_id=$1 AND id=$2`, clinicID, origID, now); err != nil {
 		return 0, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
 	}
 	var newID int64

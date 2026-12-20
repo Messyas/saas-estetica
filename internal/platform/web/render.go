@@ -6,6 +6,7 @@ import (
 	"html/template"
 	"net/http"
 
+	"estetica/internal/alerts"
 	"estetica/internal/billing"
 	"estetica/internal/campaigns"
 	"estetica/internal/catalog"
@@ -37,6 +38,7 @@ type view struct {
 	AppointmentDetail                     bool
 	Billing, SaleDetail                   bool
 	Campaigns, CampaignDetail, Templates  bool
+	Alerts, Notifications                 bool
 	ClientSearchPOST                      bool
 	HasClinic                             bool
 	Roles                                 identity.Roles
@@ -78,6 +80,12 @@ type view struct {
 	CampaignTransitions                   []string
 	MessageTemplates                      []messaging.Template
 	WhatsAppPreview                       *WhatsAppPreview
+	OpenAlertCount                        int
+	AlertPage                             alerts.Page
+	AlertStatus                           string
+	AlertRule                             string
+	NotificationRules                     []messaging.NotificationRule
+	OutboxJobs                            []messaging.OutboxJob
 	Demo                                  bool
 	Rows                                  [][4]string
 }
