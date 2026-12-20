@@ -1,5 +1,7 @@
 # UI Engineering & Component Adaptation Reference
 
+**Implementation contract** · [INTERACOES.md](INTERACOES.md) defines the next iteration. Treat reference behaviors below as targets until verified in a browser.
+
 This document maps the internal component library of `saas-estetica` to the public visual and behavioral references studied during refactoring, documenting licenses, keyboard/focus contracts, states, and our lightweight Go + `html/template` + HTMX + SCSS + vanilla JS adaptation.
 
 No proprietary interfaces, brand assets, or copyrighted designs are copied verbatim. External references guide interaction ergonomics, accessibility (WAI-ARIA APG / WCAG 2.2 AA), and visual hierarchy.
@@ -30,6 +32,6 @@ No proprietary interfaces, brand assets, or copyrighted designs are copied verba
 
 ## Limitations & Deferred P2 Components
 
-- **No JS build pipeline:** Vanilla ES module-free script (`assets/ui.js`) stays compact so total initial compressed JS (including HTMX `2.0.8`) remains `<= 30 KiB`.
+- **Local JavaScript encouraged.** Split by behavior where helpful. Native ES modules are welcome. Keep initial JS including HTMX within 30 KiB gzip, measure lazy modules separately and avoid a heavy runtime.
 - **Native `<dialog>` instead of JS focus-trap library:** Modern evergreen browsers provide native modal focus trapping, top-layer stacking, and Escape handling with zero runtime weight.
 - **Deferred P2 components:** `CommandPalette`, `DateRangePicker`, and full calendar drag-and-drop are intentionally omitted until concrete workflow demand justifies their complexity; accessible button navigation (`Hoje / Anterior / Próximo`) and server filters cover the MVP.

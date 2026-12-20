@@ -1,5 +1,7 @@
 # Estratégia de testes, TDD e critérios de liberação local
 
+**Próxima rodada** · [Cenários de aceitação e exemplos Playwright](INTERACOES.md). A experiência principal usa JS. Para o fallback HTML, concluir operações e verificar persistência. Um GET 200 cobre apenas abertura.
+
 Esta é a especificação de testes da implementação futura, não um relatório de aprovação. Use os IDs do [MVP](MVP.md) para rastrear cada comportamento. A matriz complementar DASH-01/ADM-01/PERF-01 em [DASHBOARDS.md](DASHBOARDS.md) é obrigatória para ambos os painéis, incluindo isolamento global, projeções, concorrência, query-count e carga. [TABLES.md](TABLES.md) acrescenta testes obrigatórios TABLE-01/PAGE-01/LAZY-01 para todas as listagens. Os testes da base continuam obrigatórios. Testes Go com nomes, comentários e falhas em inglês; fixtures de interface pt-BR permitidas.
 
 ## 1. Método para trabalhar com IA sem deriva

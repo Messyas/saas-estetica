@@ -1,5 +1,7 @@
 # Design system: contrato para implementação
 
+**Interações** · [Contrato e exemplos](INTERACOES.md). JavaScript local é parte do design system. Para cada componente, especifique estados, teclado, foco, cancelamento, histórico e comportamento após trocas HTMX. O caminho HTML de contingência pode usar uma página dedicada.
+
 Referência visual, não cópia de interface proprietária: [case Otther / AbacatePay](https://otther.co/works/abacate-pay), [amostra Estúdio](amostra.html), [GUIA](GUIA.md) (seção 7 tem precedência sobre propostas antigas) e [catálogo de componentes com código e licenças](COMPONENTES.md). O design moderno deve resultar de hierarquia, composição, consistência e acessibilidade, não de animação ou cards decorativos. O produto é próprio.
 
 ## 1. Fundamentos e fontes de verdade

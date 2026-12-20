@@ -1,5 +1,7 @@
 # Refactoring Status — Production-Grade SaaS Audit
 
+**Historical report** · Review of `61cab86` reopened financial replay, client selection, accessibility, filter preservation and dashboard refresh. See [acceptance criteria](INTERACOES.md). Earlier IMPLEMENTED labels and GET smoke tests do not certify these journeys.
+
 Baseline HEAD: `c28dbb2` (`Wire automatic appointment notification hooks and add campaign edit form`)  
 Branch: `main` (tracking `origin/main`)  
 Stack preserved: Go `1.27.5` · PostgreSQL 17 · `net/http` · `html/template` · HTMX `2.0.8` · Dart Sass `2.2.0` · Vanilla JS

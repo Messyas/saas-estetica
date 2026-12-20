@@ -1,5 +1,7 @@
 # Estúdio • base do SaaS em Go
 
+**Próxima entrega de interface** · [Guia de implementação com exemplos](docs/INTERACOES.md) · [Prompt para continuar](docs/PROMPT_CONTINUACAO.md)
+
 Aplicação Go com PostgreSQL, HTMX 2.0.8 local e HTML embutido. A demonstração em docs/amostra.html usa dados inventados. O servidor entrega login, agenda em estado vazio e conta. Agenda, clientes e faturamento são pontos de expansão. Cada conta pertence a uma clínica identificada por texto nesta etapa. Antes de adicionar dados de negócio, modelar clínica com ID próprio, membros, permissões e testes de isolamento.
 
 ## Para assumir e terminar o projeto (humano ou IA)

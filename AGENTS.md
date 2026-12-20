@@ -1,5 +1,7 @@
 # SaaS de estética • Instruções para agentes
 
+**Decisão de produto para UI** — Leia [INTERACOES.md](docs/INTERACOES.md) antes de alterar a interface. JavaScript local é permitido e esperado para entregar fluidez de SPA com Go, HTMX e SCSS. Evite frameworks pesados. A meta é qualidade de interação dentro do orçamento de bytes. Teste o caminho com JS como experiência principal.
+
 **Antes de qualquer implementação**, leia [a arquitetura](docs/ARCHITECTURE.md), [o plano de execução](docs/IMPLEMENTATION.md), [os requisitos do MVP](docs/MVP.md), [a matriz de testes](docs/TESTING.md), [o design system](docs/DESIGN_SYSTEM.md), [os dashboards e desempenho](docs/DASHBOARDS.md), [as tabelas e paginação](docs/TABLES.md), [a estrutura](docs/ESTRUTURA.md), [o guia](docs/GUIA.md) e consulte [o catálogo](docs/COMPONENTES.md). O catálogo lista referências externas. Só considere implementado o que encontrar e verificar no repositório.
 
 ## Delegação e fonte de verdade
@@ -23,8 +25,8 @@
 
 ## Contrato do MVP
 
-- Um processo web Go, net/http, html/template, embed, HTMX 2.x local, Sass/SCSS modular compilado em CSS próprio e JavaScript local mínimo. PostgreSQL. Next.js e shadcn são referências visuais. Não instalar React, Node, Tailwind, templ ou uma biblioteca inteira para reproduzir um componente. Mudanças de stack exigem decisão explícita registrada no guia.
-- Fonte de verdade no servidor. HTML semântico primeiro. Links navegam, botões executam ações. Cada interação importante deve ter uma alternativa sem JavaScript.
+- Um processo web Go, net/http, html/template, embed, HTMX 2.x local, Sass/SCSS modular compilado em CSS próprio e JavaScript local modular. PostgreSQL. Next.js e shadcn são referências visuais. Não instalar React, Node, Tailwind, templ ou uma biblioteca inteira para reproduzir um componente. Mudanças de stack exigem decisão explícita registrada no guia.
+- Fonte de verdade no servidor. HTML semântico primeiro. Links navegam, botões executam ações. Preserve navegação e operações essenciais por HTML quando JS falhar. Recursos de conveniência como autocomplete, overlays e atalhos podem depender de JS.
 - Autenticar e autorizar por clínica e função em toda leitura e escrita, inclusive fragmentos. Nunca confiar em HX-Request, campos ocultos ou IDs enviados pelo cliente para conceder acesso. Dados fictícios em exemplos e capturas.
 - Preservar invariantes de agenda, campanhas e faturamento descritas no guia. Nunca disparar mensagens reais, publicar, provisionar infraestrutura ou executar migrações destrutivas como parte de uma tarefa visual.
 - Aplicar tokens e componentes compartilhados. Não introduzir valores visuais isolados, scripts remotos, HTML cru de usuários ou estilos por cliente. Registrar novas variantes e sua finalidade no catálogo.
@@ -75,7 +77,7 @@ Priorizar desenvolvimento e testes locais. Manter deploy apenas em docs/DEPLOY.m
 ## Production refactoring guardrails
 
 - Pagination cursors must remain opaque AES-256-GCM AEAD tokens (`internal/platform/pagination`); never place plaintext PII in URLs or rely on HMAC alone for confidentiality.
-- Every financial POST form (`sales`, `payments`, `adjustments`, `package_uses`) must emit and enforce `idempotency_key` with canonical `request_hash` (`409 IDEMPOTENCY_CONFLICT` on mismatched payload). Verified by `TestFinancialFormsRequireIdempotencyKey`.
+- Every financial POST form (`sales`, `payments`, `adjustments`, `package_uses`) must emit and enforce `idempotency_key` with canonical `request_hash` (`409 IDEMPOTENCY_CONFLICT` on mismatched payload). Verify missing keys, replays and conflicts through the real HTTP handlers.
 - Background clinic workers must advance via persistent `worker_cursors` and never cap active clinics with a static `LIMIT 50`; campaign materialization must batch beyond any UI preview limit and track completion via `materialized_at`.
-- Client selectors in scheduling and billing must use the server-side `client-combobox` (`/clients/lookup`) with a bounded 25-row `<noscript>` fallback; never preload thousands of clients into initial HTML.
-- Keep compressed asset budgets: `ui.css <= 20 KiB` gzip and total initial JS (`theme.js` + `ui.js` + `htmx.min.js`) `<= 30 KiB` gzip.
+- Client selectors in scheduling and billing must use the server-side `client-combobox` (`/clients/lookup`) with a bounded server-rendered fallback (25 rows per page, one successful `client_id` control); never preload thousands of clients into initial HTML.
+- Keep compressed asset budgets: `ui.css <= 20 KiB` gzip and total initial JS (HTMX, theme, UI and every other initially loaded script) `<= 30 KiB` gzip.
