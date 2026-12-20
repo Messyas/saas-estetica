@@ -4,12 +4,26 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"net/url"
 	"os"
+	"sync"
 	"testing"
 
 	"estetica/internal/platform/fault"
 	_ "github.com/lib/pq"
 )
+
+func withSearchPath(t *testing.T, rawDSN, schema string) string {
+	t.Helper()
+	u, err := url.Parse(rawDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := u.Query()
+	q.Set("search_path", schema)
+	u.RawQuery = q.Encode()
+	return u.String()
+}
 
 func TestMigrationBaseline(t *testing.T) {
 	dsn := os.Getenv("TEST_DATABASE_URL")
@@ -32,14 +46,18 @@ func TestMigrationBaseline(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
+			exec("DROP SCHEMA IF EXISTS " + schema + " CASCADE")
 			exec("CREATE SCHEMA " + schema)
 			defer exec("DROP SCHEMA " + schema + " CASCADE")
 			exec("SET search_path=" + schema)
 			switch name {
 			case "legacy":
-				// Earliest schema before auth additions. The existing account must survive.
+				// Earliest schema before auth additions and tenancy.
+				// Two accounts share the exact same clinic text and must get distinct clinic IDs.
 				exec("CREATE TABLE accounts(id bigserial PRIMARY KEY,clinic text NOT NULL,email text UNIQUE NOT NULL,salt bytea NOT NULL,hash bytea NOT NULL)")
-				exec("INSERT INTO accounts(clinic,email,salt,hash) VALUES('fixture','test@example.test','x','y')")
+				exec("INSERT INTO accounts(clinic,email,salt,hash) VALUES('Clínica Igual','a@example.test','x','y'),('Clínica Igual','b@example.test','x','y')")
+				exec("CREATE TABLE sessions(token bytea PRIMARY KEY,account bigint REFERENCES accounts ON DELETE CASCADE,expires timestamptz NOT NULL)")
+				exec("INSERT INTO sessions(token,account,expires) SELECT 'tok1', id, now()+interval '1 hour' FROM accounts WHERE email='a@example.test'")
 			case "invalid":
 				exec("CREATE TABLE accounts(unexpected text)")
 			}
@@ -61,16 +79,92 @@ func TestMigrationBaseline(t *testing.T) {
 			if err = Migrate(ctx, db); err != nil {
 				t.Fatal(err)
 			}
-			var n int
-			if err = db.QueryRow("SELECT count(*) FROM schema_migrations WHERE version='0001_auth.sql'").Scan(&n); err != nil || n != 1 {
-				t.Fatal("migration ledger is not idempotent")
+			for _, version := range []string{"0001_auth.sql", "0002_tenancy_and_roles.sql"} {
+				var n int
+				if err = db.QueryRow("SELECT count(*) FROM schema_migrations WHERE version=$1", version).Scan(&n); err != nil || n != 1 {
+					t.Fatalf("migration ledger %s is not idempotent: count=%d err=%v", version, n, err)
+				}
+			}
+			if name == "fresh" {
+				for _, tbl := range []string{"clinics", "memberships", "platform_roles", "audit_events"} {
+					var exists bool
+					if err = db.QueryRow("SELECT to_regclass($1) IS NOT NULL", tbl).Scan(&exists); err != nil || !exists {
+						t.Fatalf("expected table %s to exist, err=%v", tbl, err)
+					}
+				}
+				var colExists bool
+				if err = db.QueryRow("SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='sessions' AND column_name='clinic_id')").Scan(&colExists); err != nil || !colExists {
+					t.Fatalf("expected sessions.clinic_id column to exist, err=%v", err)
+				}
 			}
 			if name == "legacy" {
 				var verified bool
-				if err = db.QueryRow("SELECT email_verified FROM accounts WHERE email='test@example.test'").Scan(&verified); err != nil || verified {
+				if err = db.QueryRow("SELECT email_verified FROM accounts WHERE email='a@example.test'").Scan(&verified); err != nil || verified {
 					t.Fatal("legacy account was not preserved")
+				}
+				var clinicCount int
+				if err = db.QueryRow("SELECT count(*) FROM clinics WHERE name='Clínica Igual'").Scan(&clinicCount); err != nil || clinicCount != 2 {
+					t.Fatalf("expected 2 distinct clinics with same name, got %d err=%v", clinicCount, err)
+				}
+				var clinicA, clinicB, sessionClinic int64
+				var ownerA, ownerB, activeA, activeB bool
+				if err = db.QueryRow("SELECT m.clinic_id, m.role_owner, m.active FROM memberships m JOIN accounts a ON a.id=m.account_id WHERE a.email='a@example.test'").Scan(&clinicA, &ownerA, &activeA); err != nil {
+					t.Fatalf("missing membership for account a: %v", err)
+				}
+				if err = db.QueryRow("SELECT m.clinic_id, m.role_owner, m.active FROM memberships m JOIN accounts a ON a.id=m.account_id WHERE a.email='b@example.test'").Scan(&clinicB, &ownerB, &activeB); err != nil {
+					t.Fatalf("missing membership for account b: %v", err)
+				}
+				if clinicA == clinicB || !ownerA || !ownerB || !activeA || !activeB {
+					t.Fatalf("unexpected legacy memberships: a=(%d,%v,%v) b=(%d,%v,%v)", clinicA, ownerA, activeA, clinicB, ownerB, activeB)
+				}
+				if err = db.QueryRow("SELECT clinic_id FROM sessions WHERE token='tok1'").Scan(&sessionClinic); err != nil || sessionClinic != clinicA {
+					t.Fatalf("expected session clinic_id=%d, got %d err=%v", clinicA, sessionClinic, err)
 				}
 			}
 		})
 	}
+
+	t.Run("concurrent", func(t *testing.T) {
+		schema := "studio_migration_concurrent"
+		if _, err := db.ExecContext(ctx, "DROP SCHEMA IF EXISTS "+schema+" CASCADE"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.ExecContext(ctx, "CREATE SCHEMA "+schema); err != nil {
+			t.Fatal(err)
+		}
+		defer db.ExecContext(ctx, "DROP SCHEMA "+schema+" CASCADE")
+
+		pool, err := sql.Open("postgres", withSearchPath(t, dsn, schema))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer pool.Close()
+		pool.SetMaxOpenConns(2)
+
+		start := make(chan struct{})
+		errs := make(chan error, 2)
+		var wg sync.WaitGroup
+		for range 2 {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				<-start
+				errs <- Migrate(ctx, pool)
+			}()
+		}
+		close(start)
+		wg.Wait()
+		close(errs)
+		for err := range errs {
+			if err != nil {
+				t.Fatalf("concurrent migration failed: %v", err)
+			}
+		}
+		for _, version := range []string{"0001_auth.sql", "0002_tenancy_and_roles.sql"} {
+			var n int
+			if err := pool.QueryRow("SELECT count(*) FROM schema_migrations WHERE version=$1", version).Scan(&n); err != nil || n != 1 {
+				t.Fatalf("expected exactly 1 ledger entry for %s, got %d err=%v", version, n, err)
+			}
+		}
+	})
 }

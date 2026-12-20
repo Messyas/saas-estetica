@@ -15,7 +15,7 @@ import (
 var migrations embed.FS
 
 // Migration source names are ordered and immutable after release.
-var versions = []string{"0001_auth.sql"}
+var versions = []string{"0001_auth.sql", "0002_tenancy_and_roles.sql"}
 
 func Migrate(ctx context.Context, db *sql.DB) (result error) {
 	const op = "database.migrate"

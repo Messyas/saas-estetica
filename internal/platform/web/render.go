@@ -6,6 +6,7 @@ import (
 	"html/template"
 	"net/http"
 
+	"estetica/internal/identity"
 	"estetica/internal/platform/fault"
 )
 
@@ -21,8 +22,13 @@ type view struct {
 	Secret                                string
 	Continue                              string
 	Codes                                 []string
+	ClinicID                              int64
 	Clinic, Email, Error                  string
-	Account                               bool
+	Account, Team, Admin, AdminFinance    bool
+	HasClinic                             bool
+	Roles                                 identity.Roles
+	Clinics                               []identity.ClinicMembership
+	Members                               []identity.Member
 	Demo                                  bool
 	Rows                                  [][4]string
 }

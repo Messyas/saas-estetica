@@ -4,6 +4,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"estetica/internal/identity"
 )
 
 func TestDashboardWithoutDemoData(t *testing.T) {
@@ -32,6 +34,8 @@ func TestLayoutContracts(t *testing.T) {
 		{"code", view{Challenge: true}, []string{`action="/second-factor"`}},
 		{"recovery", view{Recover: true}, []string{`action="/recover/confirm"`, `name="confirm"`}},
 		{"demo", view{Demo: true, Clinic: "Demo"}, []string{`href="#schedule"`, `id="schedule"`}},
+		{"team", view{Clinic: "Clínica <A>", Team: true, Roles: identity.Roles{Owner: true}, Members: []identity.Member{{AccountID: 7, Email: "membro@example.test", Roles: identity.Roles{Operator: true}, Active: true}}}, []string{"Equipe", "Clínica &lt;A&gt;", `action="/team/7/roles"`, `action="/team/7/disable"`, `action="/team"`}},
+		{"admin", view{Admin: true, AdminFinance: false, HasClinic: true, Email: "admin@example.test", MFA: true}, []string{"Administração da plataforma", "Restrita", `href="/"`}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := httptest.NewRecorder()

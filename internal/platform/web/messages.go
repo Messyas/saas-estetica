@@ -28,6 +28,13 @@ var publicMessages = map[fault.Code]string{
 	fault.CodeCrossOriginDenied:       "Solicitação de origem não permitida.",
 	fault.CodeResourceNotFound:        "Página não encontrada.",
 	fault.CodeMethodNotAllowed:        "Método não permitido.",
+	fault.CodeClinicNotSelected:       "Nenhuma clínica ativa selecionada.",
+	fault.CodeForbidden:               "Você não tem permissão para realizar esta operação.",
+	fault.CodeInvalidRole:             "Selecione ao menos um papel válido.",
+	fault.CodeInvalidTimezone:         "Fuso horário inválido.",
+	fault.CodeLastOwnerProtected:      "A clínica precisa manter pelo menos uma proprietária ativa.",
+	fault.CodeMembershipInactive:      "Seu vínculo com esta clínica não está ativo.",
+	fault.CodeMFARequired:             "A verificação em duas etapas é obrigatória para acessar esta área.",
 }
 
 func publicMessage(code fault.Code, status int) string {

@@ -7,16 +7,16 @@ O projeto tem um executável web. Go renderiza HTML no servidor, Sass compila o 
 | Caminho | O que fica aqui |
 |---|---|
 | [cmd/](../cmd/) | Pontos de entrada dos executáveis. |
-| [cmd/web/](../cmd/web/) | Inicialização HTTP, TLS, conexão com PostgreSQL, criação de conta e teste de negociação TLS. |
-| [internal/](../internal/) | Código Go de uso interno. Novos módulos de negócio podem entrar aqui quando houver uma funcionalidade concreta. |
-| [internal/identity/](../internal/identity/) | Política de senha, criação de conta, Store/Tx e consultas tipadas de autenticação, MFA, OAuth e e-mail. Sem dependência HTTP/UI. |
+| [cmd/web/](../cmd/web/) | Inicialização HTTP, TLS, conexão com PostgreSQL, CLI (`create-user`, `add-member`, `grant-admin`, `grant-admin-finance`, `revoke-admin`) e testes de TLS e CLI. |
+| [internal/](../internal/) | Código Go de uso interno. Inclui o guardrail arquitetural em `architecture_test.go`. |
+| [internal/identity/](../internal/identity/) | Política de senha, criação de conta, clínicas, membros (`owner`, `operator`, `finance`), papéis globais (`platform_roles`), auditoria, Store/Tx e consultas tipadas de autenticação, MFA, OAuth e e-mail. Sem dependência HTTP/UI. |
 | [internal/platform/](../internal/platform/) | Infraestrutura compartilhada: database, web e fault. |
-| [internal/platform/database/](../internal/platform/database/) | Runner de migrations, ledger e arquivos SQL em migrations/, incluindo baseline 0001_auth.sql. |
+| [internal/platform/database/](../internal/platform/database/) | Runner de migrations, ledger e arquivos SQL em migrations/, incluindo `0001_auth.sql` e `0002_tenancy_and_roles.sql`. |
 | [internal/platform/fault/](../internal/platform/fault/) | Códigos de erro tipados, contexto de operação e registro seguro de causas. Veja [ERROR_HANDLING.md](ERROR_HANDLING.md). |
-| [internal/platform/web/](../internal/platform/web/) | Rotas e composição em app.go, render/geração de CSS em render.go, proteção HTTP em middleware.go, métricas em metrics.go; handlers auth, panel, security, google e mail. Sem SQL direto. |
+| [internal/platform/web/](../internal/platform/web/) | Rotas e composição em app.go, render/geração de CSS em render.go, proteção HTTP em middleware.go, métricas em metrics.go, guards em authz.go; handlers auth, panel, team, admin, security, google e mail. Sem SQL direto. |
 | [templates/](../internal/platform/web/templates/) | Documento HTML único em layout.html. Seleciona a tela, mantém #shell e carrega os arquivos estáticos. |
-| [templates/components/](../internal/platform/web/templates/components/) | Partes nomeadas de HTML. Reutilize navigation, topbar, credentials, otp, password-pair, schedule e badge. |
-| [templates/pages/](../internal/platform/web/templates/pages/) | Composição das telas. agenda.html contém a agenda, account.html reúne os ajustes e access.html cobre entrada, recuperação e fatores de acesso. |
+| [templates/components/](../internal/platform/web/templates/components/) | Partes nomeadas de HTML. Reutilize navigation, admin-navigation, topbar, credentials, otp, password-pair, schedule e badge. |
+| [templates/pages/](../internal/platform/web/templates/pages/) | Composição das telas. `agenda.html` contém a agenda, `account.html` reúne os ajustes e troca de clínica, `team.html` gerencia membros/papéis, `admin.html` exibe o escopo global da plataforma e `access.html` cobre entrada, recuperação e fatores de acesso. |
 | [scss/](../internal/platform/web/scss/) | Fontes dos estilos. ui.scss organiza os módulos com @use e controla sua ordem. |
 | [scss/base/](../internal/platform/web/scss/base/) | Variáveis de tema, espaçamentos, pontos de quebra, tipografia e padrões globais. |
 | [scss/layout/](../internal/platform/web/scss/layout/) | Grade geral, área de conteúdo e classes de alinhamento .stack e .cluster. |

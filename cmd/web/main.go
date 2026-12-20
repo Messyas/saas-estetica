@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -64,22 +65,7 @@ func run(ctx context.Context, logger *slog.Logger, args []string, input io.Reade
 		return fault.New(fault.CodeSchemaMigrationFailed, "startup.migrate", 500, err)
 	}
 	if len(args) > 0 {
-		if len(args) != 3 || args[0] != "create-user" {
-			return fault.New(fault.CodeInvalidCommandArguments, "cli.create_user", 400, nil)
-		}
-		scanner := bufio.NewScanner(input)
-		if !scanner.Scan() {
-			return fault.New(fault.CodePasswordInputRequired, "cli.read_password", 400, scanner.Err())
-		}
-		if err = identity.NewStore(db).Create(ctx, args[1], args[2], scanner.Text()); err != nil {
-			var issue *fault.Error
-			if errors.As(err, &issue) {
-				return issue
-			}
-			return fault.New(fault.CodeAccountCreateFailed, "cli.create_user", 500, err)
-		}
-		logger.Info("account_created")
-		return nil
+		return runCLI(ctx, logger, identity.NewStore(db), args, input)
 	}
 	cert, key := os.Getenv("TLS_CERT_FILE"), os.Getenv("TLS_KEY_FILE")
 	if (cert == "") != (key == "") {
@@ -144,4 +130,101 @@ func run(ctx context.Context, logger *slog.Logger, args []string, input io.Reade
 		}
 	}
 	return result
+}
+
+func asFault(err error, code fault.Code, op string, status int) *fault.Error {
+	var issue *fault.Error
+	if errors.As(err, &issue) {
+		return issue
+	}
+	return fault.New(code, op, status, err)
+}
+
+func runCLI(ctx context.Context, logger *slog.Logger, store identity.Store, args []string, input io.Reader) *fault.Error {
+	switch args[0] {
+	case "create-user":
+		if len(args) != 3 {
+			return fault.New(fault.CodeInvalidCommandArguments, "cli.create_user", 400, nil)
+		}
+		scanner := bufio.NewScanner(input)
+		if !scanner.Scan() {
+			return fault.New(fault.CodePasswordInputRequired, "cli.read_password", 400, scanner.Err())
+		}
+		if err := store.Create(ctx, args[1], args[2], scanner.Text()); err != nil {
+			return asFault(err, fault.CodeAccountCreateFailed, "cli.create_user", 500)
+		}
+		logger.Info("account_created")
+		return nil
+
+	case "grant-admin", "grant-admin-finance":
+		if len(args) != 2 {
+			return fault.New(fault.CodeInvalidCommandArguments, "cli.grant_admin", 400, nil)
+		}
+		id, err := store.AccountByEmail(ctx, args[1])
+		if errors.Is(err, sql.ErrNoRows) {
+			return fault.New(fault.CodeResourceNotFound, "cli.grant_admin", 404, nil)
+		}
+		if err != nil {
+			return fault.New(fault.CodeDatabaseQueryFailed, "cli.grant_admin", 503, err)
+		}
+		finance := args[0] == "grant-admin-finance"
+		if err := store.GrantPlatformRole(ctx, id, true, finance); err != nil {
+			return asFault(err, fault.CodeSecurityUpdateFailed, "cli.grant_admin", 500)
+		}
+		logger.Info("platform_role_granted", "finance_read", finance)
+		return nil
+
+	case "revoke-admin":
+		if len(args) != 2 {
+			return fault.New(fault.CodeInvalidCommandArguments, "cli.revoke_admin", 400, nil)
+		}
+		id, err := store.AccountByEmail(ctx, args[1])
+		if errors.Is(err, sql.ErrNoRows) {
+			return fault.New(fault.CodeResourceNotFound, "cli.revoke_admin", 404, nil)
+		}
+		if err != nil {
+			return fault.New(fault.CodeDatabaseQueryFailed, "cli.revoke_admin", 503, err)
+		}
+		if err := store.RevokePlatformRole(ctx, id); err != nil {
+			return asFault(err, fault.CodeSecurityUpdateFailed, "cli.revoke_admin", 500)
+		}
+		logger.Info("platform_role_revoked")
+		return nil
+
+	case "add-member":
+		if len(args) != 4 {
+			return fault.New(fault.CodeInvalidCommandArguments, "cli.add_member", 400, nil)
+		}
+		clinicID, err := strconv.ParseInt(args[1], 10, 64)
+		if err != nil || clinicID <= 0 {
+			return fault.New(fault.CodeInvalidCommandArguments, "cli.add_member", 400, err)
+		}
+		roles, err := identity.ParseRoles(args[3])
+		if err != nil {
+			return asFault(err, fault.CodeInvalidRole, "cli.add_member", 400)
+		}
+		accountID, err := store.AccountByEmail(ctx, args[2])
+		if err == nil {
+			if err := store.AddExistingMember(ctx, clinicID, accountID, 0, roles); err != nil {
+				return asFault(err, fault.CodeSecurityUpdateFailed, "cli.add_member", 500)
+			}
+			logger.Info("member_linked")
+			return nil
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return fault.New(fault.CodeDatabaseQueryFailed, "cli.add_member", 503, err)
+		}
+		scanner := bufio.NewScanner(input)
+		if !scanner.Scan() {
+			return fault.New(fault.CodePasswordInputRequired, "cli.read_password", 400, scanner.Err())
+		}
+		if _, err := store.CreateMember(ctx, clinicID, 0, args[2], scanner.Text(), roles); err != nil {
+			return asFault(err, fault.CodeAccountCreateFailed, "cli.add_member", 500)
+		}
+		logger.Info("member_created")
+		return nil
+
+	default:
+		return fault.New(fault.CodeInvalidCommandArguments, "cli.dispatch", 400, nil)
+	}
 }

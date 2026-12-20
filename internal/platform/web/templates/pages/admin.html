@@ -1,0 +1,18 @@
+{{define "admin"}}
+<div>
+  <small>Escopo global</small>
+  <h1>Administração da plataforma</h1>
+</div>
+<section class="panel stack" aria-labelledby="admin-scope-heading">
+  <h2 id="admin-scope-heading">Acesso e segurança</h2>
+  <p>Sessão autenticada com segundo fator obrigatório para <bdi>{{.Email}}</bdi>.</p>
+  <p>Leitura financeira agregada: <span class="badge" data-state="{{if .AdminFinance}}confirmed{{else}}waiting{{end}}">{{if .AdminFinance}}Autorizada{{else}}Restrita{{end}}</span></p>
+</section>
+<section class="panel stack" aria-labelledby="admin-status-heading">
+  <h2 id="admin-status-heading">Indicadores globais</h2>
+  <div class="empty stack">
+    <h3>Painel consolidado aguardando projeções</h3>
+    <p>Os indicadores agregados sem dados pessoais serão conectados após as fases de domínio e projeções incrementais.</p>
+  </div>
+</section>
+{{end}}

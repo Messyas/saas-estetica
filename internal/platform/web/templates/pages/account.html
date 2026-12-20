@@ -2,7 +2,7 @@
 <h1>Minha conta</h1>
 <section class="panel stack">
   <h2>Dados de acesso</h2>
-  <p>{{.Email}} · {{.Clinic}}</p>
+  <p><bdi>{{.Email}}</bdi>{{if .Clinic}} · <bdi>{{.Clinic}}</bdi>{{end}}</p>
   {{if .Verified}}
     <p>E-mail confirmado</p>
   {{else if .Mail}}
@@ -15,6 +15,21 @@
     </form>
   {{end}}
 </section>
+{{if gt (len .Clinics) 1}}
+<section class="panel stack" aria-labelledby="active-clinic-heading">
+  <h2 id="active-clinic-heading">Clínica ativa</h2>
+  <form class="form" method="post" action="/account/clinic">
+    <label class="field">Selecionar clínica
+      <select name="clinic_id">
+        {{range .Clinics}}
+          <option value="{{.ClinicID}}" {{if eq .ClinicID $.ClinicID}}selected{{end}}>{{.ClinicName}} (#{{.ClinicID}})</option>
+        {{end}}
+      </select>
+    </label>
+    <button class="button" type="submit">Trocar clínica</button>
+  </form>
+</section>
+{{end}}
 <section class="panel stack">
   <h2>Segurança</h2>
   <p>Verificação em duas etapas · {{if .MFA}}Ativa{{else}}Inativa{{end}}</p>

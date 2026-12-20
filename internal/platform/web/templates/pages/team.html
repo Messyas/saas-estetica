@@ -1,0 +1,57 @@
+{{define "team"}}
+<div>
+  <small>Configuração</small>
+  <h1>Equipe</h1>
+</div>
+{{template "feedback" .}}
+<section class="panel stack" aria-labelledby="members-heading">
+  <h2 id="members-heading">Membros da clínica</h2>
+  {{if .Members}}
+    <div class="stack">
+      {{range .Members}}
+        <article class="panel stack">
+          <div class="cluster">
+            <bdi>{{.Email}}</bdi>
+            <span class="badge" data-state="{{if .Active}}confirmed{{else}}cancelled{{end}}">
+              {{if .Active}}Ativo{{else}}Inativo{{end}}
+            </span>
+          </div>
+          <form class="form" method="post" action="/team/{{.AccountID}}/roles">
+            <div class="cluster">
+              <label><input type="checkbox" name="role_owner" {{if .Roles.Owner}}checked{{end}}> Proprietária</label>
+              <label><input type="checkbox" name="role_operator" {{if .Roles.Operator}}checked{{end}}> Operação</label>
+              <label><input type="checkbox" name="role_finance" {{if .Roles.Finance}}checked{{end}}> Financeiro</label>
+            </div>
+            <button class="button" type="submit">Salvar papéis</button>
+          </form>
+          <form method="post" action="/team/{{.AccountID}}/{{if .Active}}disable{{else}}enable{{end}}">
+            <button class="button button--quiet" type="submit">{{if .Active}}Desativar membro{{else}}Reativar membro{{end}}</button>
+          </form>
+        </article>
+      {{end}}
+    </div>
+  {{else}}
+    <div class="empty stack">
+      <h3>Nenhum membro cadastrado</h3>
+      <p>Adicione profissionais e configure os papéis permitidos para esta clínica.</p>
+    </div>
+  {{end}}
+</section>
+<section class="panel stack" aria-labelledby="new-member-heading">
+  <details class="disclosure">
+    <summary id="new-member-heading">Adicionar membro</summary>
+    <form class="form" method="post" action="/team">
+      {{template "email"}}
+      <label class="field">Senha inicial · pelo menos 15 caracteres
+        <input type="password" name="password" autocomplete="new-password" minlength="15" required>
+      </label>
+      <div class="cluster">
+        <label><input type="checkbox" name="role_owner"> Proprietária</label>
+        <label><input type="checkbox" name="role_operator" checked> Operação</label>
+        <label><input type="checkbox" name="role_finance"> Financeiro</label>
+      </div>
+      <button class="button button--primary" type="submit">Criar membro</button>
+    </form>
+  </details>
+</section>
+{{end}}
