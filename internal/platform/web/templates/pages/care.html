@@ -34,7 +34,7 @@
     <a class="button button--quiet" href="/clients/{{.Client}}">Voltar ao cadastro</a>
   </header>
   <p class="notice">Use somente informações fictícias. Sem validade clínica ou jurídica.</p>
-  {{if and .Active (not .ReadOnly)}}
+  {{if and (eq .Section "intake") .Active (not .ReadOnly)}}
     <details class="panel" {{if not .Cards}}open{{end}}>
       <summary>Nova anamnese {{if .Appointment}}· Reserva #{{.Appointment}}{{end}}</summary>
       <form class="form form--wide" action="{{$base}}" method="post" autocomplete="off">
@@ -49,20 +49,31 @@
       </form>
     </details>
   {{end}}
+  {{$read := ""}}{{if .ReadOnly}}{{$read = "&mode=read"}}{{end}}
   {{if .ID}}
   <div class="care-layout">
     <nav class="panel stack stack--sm" aria-label="Casos">
       <h2>Casos</h2>
-      {{range .Cards}}<a class="care-link" href="{{$base}}?case={{.ID}}" {{if eq .ID $.ID}}aria-current="page"{{end}}><strong>{{.Title}}</strong><small>{{.Category}}</small></a>{{end}}
-      {{if .Next}}<a href="{{$base}}?next={{.Next}}">Mais casos</a>{{end}}
-      <a href="{{$base}}">Mais recentes</a>
+      {{range .Cards}}<a class="care-link" href="{{$base}}?case={{.ID}}{{$read}}" {{if eq .ID $.ID}}aria-current="page"{{end}}><strong>{{.Title}}</strong><small>{{.Category}}</small></a>{{end}}
+      {{if .Next}}<a href="{{$base}}?next={{.Next}}{{$read}}">Mais casos</a>{{end}}
+      <a href="{{$base}}{{if .ReadOnly}}?mode=read{{end}}">Mais recentes</a>
     </nav>
     <div class="stack">
       <section class="panel stack">
         <div class="page-header"><div><small>{{.Card.Category}}</small><h2>{{.Card.Title}}</h2></div>
-          {{if .ReadOnly}}<span class="badge">Somente leitura</span>{{if and .Active (ne .Role "viewer")}}<a href="{{$base}}?case={{.ID}}">Voltar à edição</a>{{end}}
-          {{else}}<a class="button button--quiet button--sm" href="{{$base}}?case={{.ID}}&amp;mode=read">Somente leitura</a>{{end}}
+          {{if .ReadOnly}}<span class="badge">Somente leitura</span>{{if and .Active (ne .Role "viewer")}}<a href="{{$base}}?case={{.ID}}&amp;section={{.Section}}">Voltar à edição</a>{{end}}
+          {{else}}<a class="button button--quiet button--sm" href="{{$base}}?case={{.ID}}&amp;section={{.Section}}&amp;mode=read">Somente leitura</a>{{end}}
         </div>
+        <nav aria-label="Seções do caso" class="cluster segmented">
+          <a class="segmented__item" href="{{$base}}?case={{.ID}}{{$read}}" {{if eq .Section "intake"}}aria-current="page"{{end}}>Anamnese</a>
+          <a class="segmented__item" href="{{$base}}?case={{.ID}}&amp;section=entries{{$read}}" {{if eq .Section "entries"}}aria-current="page"{{end}}>Prontuário</a>
+          {{if ne .Role "viewer"}}<a class="segmented__item" href="{{$base}}?case={{.ID}}&amp;gallery=1{{$read}}" {{if eq .Section "gallery"}}aria-current="page"{{end}}>Antes e depois</a>{{end}}
+          {{if eq .Role "owner"}}
+            <a class="segmented__item" href="{{$base}}?case={{.ID}}&amp;section=documents{{$read}}" {{if eq .Section "documents"}}aria-current="page"{{end}}>Documentos</a>
+            <a class="segmented__item" href="{{$base}}?case={{.ID}}&amp;section=team{{$read}}" {{if eq .Section "team"}}aria-current="page"{{end}}>Equipe do caso</a>
+          {{end}}
+        </nav>
+        {{if eq .Section "intake"}}
         <div class="form-grid">
           <div><small>Início ou duração</small><p>{{or .Onset "Não informado"}}</p></div>
           <div><small>Dor inicial</small><p>{{if .Pain}}{{.Pain}} / 10{{else}}Não avaliada{{end}}</p></div>
@@ -81,7 +92,9 @@
             </form>
           </details>
         {{end}}
+        {{end}}
       </section>
+      {{if eq .Section "entries"}}
       {{if not .ReadOnly}}
       <details class="panel">
         <summary>Registrar evolução</summary>
@@ -123,10 +136,11 @@
             </form></details>{{end}}
           </article>
         {{else}}<p>A primeira evolução aparecerá aqui.</p>{{end}}
-        {{if .Older}}<a href="{{$base}}?case={{.ID}}&amp;older={{.Older}}">Registros anteriores</a>{{end}}
+        {{if .Older}}<a href="{{$base}}?case={{.ID}}&amp;older={{.Older}}{{$read}}">Registros anteriores</a>{{end}}
       </section>
-      {{if ne .Role "viewer"}}{{template "care-media" .}}{{end}}
-      {{if eq .Role "owner"}}{{template "care-owner" .}}{{end}}
+      {{else if eq .Section "gallery"}}{{template "care-media" .}}
+      {{else if eq .Section "team"}}{{template "care-team" .}}
+      {{else if eq .Section "documents"}}{{template "care-documents" .}}{{end}}
     </div>
   </div>
   {{else}}<p>Nenhum caso disponível para você.</p>{{end}}

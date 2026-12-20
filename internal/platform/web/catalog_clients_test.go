@@ -270,20 +270,26 @@ func TestClientsPaginationSearchLazyAndAuthzHTTP(t *testing.T) {
 		t.Fatal("PII search query leaked into JSON logs")
 	}
 
-	// LAZY-01 detail fragment works via HTMX, rejects foreign clinic and anon.
-	detW := webReq(h, "GET", "/clients/"+strconv.FormatInt(clientID, 10)+"/detail", nil, cA, true)
+	// LAZY-01: only the explicit profile section may render notes and editing controls.
+	for _, suffix := range []string{"", "/detail"} {
+		summary := webReq(h, "GET", "/clients/"+strconv.FormatInt(clientID, 10)+suffix, nil, cA, suffix != "")
+		if summary.Code != 200 || strings.Contains(summary.Body.String(), "NOTA_LAZY_UNICA_123") || strings.Contains(summary.Body.String(), "Editar cliente") {
+			t.Fatal("profile data in client overview")
+		}
+	}
+	detW := webReq(h, "GET", "/clients/"+strconv.FormatInt(clientID, 10)+"/detail?section=profile", nil, cA, true)
 	if detW.Code != 200 || !strings.Contains(detW.Body.String(), "NOTA_LAZY_UNICA_123") || strings.Contains(detW.Body.String(), `id="shell"`) {
 		t.Fatalf("expected lazy fragment without #shell, status=%d", detW.Code)
 	}
-	if w := webReq(h, "GET", "/clients/"+strconv.FormatInt(clientID, 10)+"/detail", nil, cB, true); w.Code != 404 {
+	if w := webReq(h, "GET", "/clients/"+strconv.FormatInt(clientID, 10)+"/detail?section=profile", nil, cB, true); w.Code != 404 {
 		t.Fatalf("expected 404 foreign client detail, got %d", w.Code)
 	}
-	if w := webReq(h, "GET", "/clients/"+strconv.FormatInt(clientID, 10)+"/detail", nil, nil, true); w.Code != 401 || w.Header().Get("HX-Redirect") != "/login" {
+	if w := webReq(h, "GET", "/clients/"+strconv.FormatInt(clientID, 10)+"/detail?section=profile", nil, nil, true); w.Code != 401 || w.Header().Get("HX-Redirect") != "/login" {
 		t.Fatalf("expected 401 HX-Redirect for anon detail, got %d", w.Code)
 	}
 
 	// Full-page fallback without JS.
-	fullW := webReq(h, "GET", "/clients/"+strconv.FormatInt(clientID, 10), nil, cA, false)
+	fullW := webReq(h, "GET", "/clients/"+strconv.FormatInt(clientID, 10)+"?section=profile", nil, cA, false)
 	if fullW.Code != 200 || !strings.Contains(fullW.Body.String(), "NOTA_LAZY_UNICA_123") || strings.Count(fullW.Body.String(), `id="shell"`) != 1 {
 		t.Fatalf("expected full client page fallback, status=%d", fullW.Code)
 	}

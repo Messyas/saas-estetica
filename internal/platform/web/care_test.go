@@ -84,14 +84,27 @@ func TestCareJourney(t *testing.T) {
 	note.Set("satisfaction", "5")
 	check(a, note, 303)
 	check(a, note, 303)
+	if strings.Contains(check(b, nil, 200), "private comment") {
+		t.Fatal("entry loaded on intake")
+	}
+
+	path = "/clients/1/care?case=" + id + "&section=documents"
+	check(b, nil, 403)
+	path = "/clients/1/care?case=" + id + "&gallery=1"
+	check(b, nil, 403)
+	path = "/clients/1/care?case=" + id + "&section=entries"
 	if !strings.Contains(check(b, nil, 200), "private comment") {
 		t.Fatal("shared entry missing")
 	}
+	path = "/clients/1/care"
 	share.Set("role", "revoke")
 	check(a, share, 303)
 	if strings.Contains(check(b, nil, 200), "private comment") {
 		t.Fatal("revocation failed")
 	}
+	path = "/clients/1/care?case=" + id + "&section=entries"
+	check(b, nil, 404)
+	path = "/clients/1/care"
 	check(b, note, 404)
 	check(login("c"), nil, 404)
 	if _, err := db.Exec("UPDATE care_entries SET kind='plan'"); err == nil {

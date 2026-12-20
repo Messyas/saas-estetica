@@ -89,8 +89,8 @@ func TestClientsMonthlyTrackingHTTPAndRoleGating(t *testing.T) {
 		t.Fatalf("operator client detail leaked sales: code=%d", opDet.Code)
 	}
 	ownDet := webReq(h, "GET", "/clients/"+strconv.FormatInt(clientID, 10), nil, cA, false)
-	if ownDet.Code != 200 || !strings.Contains(ownDet.Body.String(), "R$ 250,00") {
-		t.Fatalf("owner client detail missing sales: code=%d", ownDet.Code)
+	if ownDet.Code != 200 || strings.Contains(ownDet.Body.String(), "R$ 250,00") {
+		t.Fatalf("overview loaded sales: code=%d", ownDet.Code)
 	}
 
 	// Future month hides realized figures.
@@ -151,6 +151,27 @@ func TestClientsMonthlyTrackingHTTPAndRoleGating(t *testing.T) {
 			t.Fatal(r.Code)
 		}
 	}
+	for _, suffix := range []string{"", "/detail"} {
+		base := path + suffix + "?section="
+		for section, text := range map[string]string{"overview": "Próxima visita", "profile": "Editar cliente", "visits": "Histórico recente", "finance": "R$ 250,00", "packages": "Nenhum pacote", "communication": "Canal preferido"} {
+			resp := webReq(h, "GET", base+section, nil, cA, suffix != "")
+			html := resp.Body.String()
+			if resp.Code != 200 || !strings.Contains(html, text) || strings.Contains(html, "private-concern") || strings.Contains(html, "R$ 250,00") != (section == "finance") || strings.Contains(html, "Histórico recente") != (section == "visits") || strings.Contains(html, "Editar cliente") != (section == "profile") {
+				t.Fatalf("wrong section %s%s: %d", section, suffix, resp.Code)
+			}
+			if r := webReq(h, "GET", base+section, nil, cB, false); r.Code != 404 {
+				t.Fatalf("cross-clinic %s: %d", section, r.Code)
+			}
+		}
+		for _, section := range []string{"finance", "packages"} {
+			if r := webReq(h, "GET", base+section, nil, cOp, false); r.Code != 403 {
+				t.Fatalf("operator accessed %s: %d", section, r.Code)
+			}
+		}
+		if r := webReq(h, "GET", base+"unknown", nil, cA, false); r.Code != 400 {
+			t.Fatal(r.Code)
+		}
+	}
 	target := "/appointments/new?client_id=" + strconv.FormatInt(clientID, 10)
 	if r := webReq(h, "GET", target, nil, cOp, false); r.Code != 200 || !strings.Contains(r.Body.String(), `selected>Maria Buyer</option>`) {
 		t.Fatalf("missing selected client: %d", r.Code)
@@ -163,6 +184,9 @@ func TestClientsMonthlyTrackingHTTPAndRoleGating(t *testing.T) {
 	}
 	if r := webReq(h, "GET", path+"/detail", nil, fin, false); (r.Code != 200 && r.Code != 303 && r.Code != 403) || strings.Contains(r.Body.String(), "Parcela vencida") || strings.Contains(r.Body.String(), "R$ 250,00") {
 		t.Fatal("finance data after revocation")
+	}
+	if r := webReq(h, "GET", path+"/detail?section=finance", nil, fin, true); r.Code != 403 && r.Code != 401 {
+		t.Fatalf("access after revocation: %d", r.Code)
 	}
 	if err := clStore.SetActive(ctx, sumA.ClinicID, sumA.AccountID, clientID, false); err != nil {
 		t.Fatal(err)

@@ -93,6 +93,10 @@ type view struct {
 	Client                                    clients.Detail
 	ClientForm                                clients.Input
 	ClientNameError                           string
+	ClientSection                             string
+	ClientSections                            []clientSection
+	ClientSheet                               bool
+	ClientPackages                            []billing.Entitlement
 	NextVisit                                 AgendaRow
 	OverdueSaleID                             int64
 	ReturnPending                             bool

@@ -117,6 +117,12 @@ func (a *app) carePage(w http.ResponseWriter, r *http.Request) {
 		location := r.URL.Path
 		if cmd.Case != "" {
 			location += "?case=" + url.QueryEscape(cmd.Case)
+			if cmd.Action == "entry" {
+				location += "&section=entries"
+			}
+			if cmd.Action == "share" {
+				location += "&section=team"
+			}
 		}
 		http.Redirect(w, r, location, 303)
 		return
@@ -172,7 +178,16 @@ func (a *app) carePage(w http.ResponseWriter, r *http.Request) {
 		}
 		p, err = a.care.Gallery(ctx, actor, id, pos.Time, pos.Text)
 	} else {
-		p, err = a.care.Read(ctx, actor, id, cursor.Time, cursor.Text, entry.ID)
+		section := f.Get("section")
+		if section == "" {
+			section = "intake"
+		}
+		if f.Get("gallery") == "1" {
+			section = "gallery"
+		} else if entry.ID != 0 {
+			section = "entries"
+		}
+		p, err = a.care.Read(ctx, actor, id, section, cursor.Time, cursor.Text, entry.ID)
 	}
 	if err != nil {
 		careFailure(w, err)
@@ -217,7 +232,6 @@ func (a *app) carePage(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	p.GalleryOpen = f.Get("gallery") == "1"
 	p.Appointment = number(f.Get("appointment"))
 	p.ReadOnly = p.ReadOnly || f.Get("mode") == "read"
 	v := a.baseClinicView(user)

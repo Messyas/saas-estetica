@@ -46,6 +46,11 @@ export function focusDialogContent(dialog) {
     invalid.focus();
     return;
   }
+  const current = dialog.querySelector('[data-client-sections] [aria-current="page"]');
+  if (current) {
+    current.focus();
+    return;
+  }
   const target = dialog.querySelector('[autofocus], [data-dialog-body] input:not([type="hidden"]):not([disabled]), [data-dialog-body] select:not([disabled]), [data-dialog-body] textarea:not([disabled]), [data-dialog-body] button:not([disabled])');
   if (target) target.focus();
 }
@@ -143,6 +148,17 @@ export function bindDialogEvents() {
       if (dialog && !dialog.open) captureOpener(dialog, elt);
     }
   });
+
+  // Replacing the sheet body discards the edit form, just like closing it.
+  document.addEventListener('click', event => {
+    const link = event.target.closest?.('[data-discard-section] a');
+    const dialog = link?.closest('dialog');
+    if (!dialog || !dirtyDialogs.has(dialog) || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (!window.confirm(link.closest('[data-discard-section]').dataset.discardSection)) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }, true);
 
   // Track dirty form state inside overlays.
   for (const evName of ['input', 'change']) {

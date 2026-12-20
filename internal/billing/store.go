@@ -670,13 +670,22 @@ VALUES($1,$2,$3,$4,$5,$6,$7)`,
 }
 
 func (s Store) ListClientPackages(ctx context.Context, clinicID, clientID int64) ([]Entitlement, error) {
+	return s.clientPackages(ctx, clinicID, clientID, nil)
+}
+
+func (s Store) RecentPackages(ctx context.Context, clinicID, clientID int64) ([]Entitlement, error) {
+	limit := 10
+	return s.clientPackages(ctx, clinicID, clientID, &limit)
+}
+
+func (s Store) clientPackages(ctx context.Context, clinicID, clientID int64, limit *int) ([]Entitlement, error) {
 	rows, err := s.db.QueryContext(
 		ctx,
 		`SELECT id, sale_id, client_id, package_name, total_sessions, remaining_sessions
 		 FROM package_entitlements
 		 WHERE clinic_id=$1 AND client_id=$2
-		 ORDER BY id DESC`,
-		clinicID, clientID,
+		 ORDER BY id DESC LIMIT $3`,
+		clinicID, clientID, limit,
 	)
 	if err != nil {
 		return nil, err

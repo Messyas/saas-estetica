@@ -41,7 +41,7 @@ type Page struct {
 	Next, Older, Key string
 	Pending, Failed  int
 	PhotoNext        string
-	GalleryOpen      bool
+	Section          string
 	ReadOnly         bool
 }
 
@@ -57,8 +57,13 @@ func rowsOf[T any](rows *sql.Rows, scan func(*T) error) ([]T, error) {
 	}
 	return items, rows.Err()
 }
-func (s Store) Read(ctx context.Context, a Actor, id string, after time.Time, last string, before int64) (Page, error) {
-	p := Page{Client: a.Client, Key: rand.Text()}
+func (s Store) Read(ctx context.Context, a Actor, id, section string, after time.Time, last string, before int64) (Page, error) {
+	switch section {
+	case "intake", "entries", "documents", "gallery", "team":
+	default:
+		return Page{}, invalid()
+	}
+	p := Page{Client: a.Client, Key: rand.Text(), Section: section}
 	err := s.scoped(ctx, a, false, func(q scope) error {
 		p.Access = q.Access
 		if after.IsZero() {
@@ -84,23 +89,36 @@ func (s Store) Read(ctx context.Context, a Actor, id string, after time.Time, la
 			}
 			p.ID = id
 			p.ReadOnly = p.Role == "viewer" || !p.Active
-			if err = q.QueryRowContext(ctx, `SELECT prior_status,title,category,onset,history,report,coalesce(pain::text,''),plan,version FROM care_cases WHERE clinic_id=$1 AND client_id=$2 AND id=$3`, a.Clinic, a.Client, id).Scan(&p.PriorStatus, &p.Card.Title, &p.Card.Category, &p.Onset, &p.History, &p.Report, &p.Pain, &p.Plan, &p.Version); err != nil {
-				return err
+			if (section == "documents" || section == "team") && p.Role != "owner" || section == "gallery" && p.Role == "viewer" {
+				return denied()
 			}
-			if p.PriorStatus == "yes" {
-				rows, err = q.QueryContext(ctx, "SELECT treatment,period,result FROM care_prior_treatments WHERE clinic_id=$1 AND client_id=$2 AND case_id=$3 ORDER BY position", a.Clinic, a.Client, id)
-				if err != nil {
-					return err
-				}
-				p.Prior, err = rowsOf(rows, func(t *PriorTreatment) error { return rows.Scan(&t.Treatment, &t.Period, &t.Result) })
-				if err != nil {
+			if section != "intake" {
+				if err = q.QueryRowContext(ctx, `SELECT title,category,version FROM care_cases WHERE clinic_id=$1 AND client_id=$2 AND id=$3`, a.Clinic, a.Client, id).Scan(&p.Card.Title, &p.Card.Category, &p.Version); err != nil {
 					return err
 				}
 			}
-			if err = q.details(&p, before); err != nil {
-				return err
-			}
-			if p.Role == "owner" {
+			switch section {
+			case "intake":
+				if err = q.QueryRowContext(ctx, `SELECT prior_status,title,category,onset,history,report,coalesce(pain::text,''),plan,version FROM care_cases WHERE clinic_id=$1 AND client_id=$2 AND id=$3`, a.Clinic, a.Client, id).Scan(&p.PriorStatus, &p.Card.Title, &p.Card.Category, &p.Onset, &p.History, &p.Report, &p.Pain, &p.Plan, &p.Version); err != nil {
+					return err
+				}
+				if p.PriorStatus == "yes" {
+					rows, err = q.QueryContext(ctx, "SELECT treatment,period,result FROM care_prior_treatments WHERE clinic_id=$1 AND client_id=$2 AND case_id=$3 ORDER BY position", a.Clinic, a.Client, id)
+					if err != nil {
+						return err
+					}
+					p.Prior, err = rowsOf(rows, func(t *PriorTreatment) error { return rows.Scan(&t.Treatment, &t.Period, &t.Result) })
+					if err != nil {
+						return err
+					}
+				}
+			case "entries":
+				err = q.entries(&p, before)
+			case "documents":
+				err = q.documents(&p)
+			case "gallery":
+				err = q.gallery(&p, time.Time{}, "")
+			case "team":
 				rows, err = q.QueryContext(ctx, `SELECT m.account_id,u.email,coalesce(a.access,'') FROM memberships m JOIN accounts u ON u.id=m.account_id
      LEFT JOIN care_assignments a ON a.clinic_id=m.clinic_id AND a.client_id=$2 AND a.case_id=$3 AND a.account_id=m.account_id
      WHERE m.clinic_id=$1 AND m.account_id<>$4 AND m.active AND concat(m.clinic_id,':',m.account_id)=ANY(string_to_array($5,',')) ORDER BY u.email LIMIT 100`, a.Clinic, a.Client, id, a.Account, s.Members)
@@ -112,12 +130,18 @@ func (s Store) Read(ctx context.Context, a Actor, id string, after time.Time, la
 					return err
 				}
 			}
+
+			if err != nil {
+				return err
+			}
+		} else if section != "intake" {
+			return missing()
 		}
 		return q.audit("read", id, 0)
 	})
 	return p, err
 }
-func (q scope) details(p *Page, before int64) error {
+func (q scope) entries(p *Page, before int64) error {
 	rows, err := q.QueryContext(q.ctx, `SELECT e.id,coalesce(e.parent_id,0),u.email,to_char(e.created_at AT TIME ZONE $4,'DD/MM/YYYY HH24:MI'),e.kind,e.content FROM care_entries e JOIN accounts u ON u.id=e.author_id WHERE e.clinic_id=$1 AND e.client_id=$2 AND e.case_id=$3 AND ($5::bigint=0 OR e.id<$5) ORDER BY e.id DESC LIMIT 26`, q.Clinic, q.Client, p.ID, q.Zone, before)
 	if err != nil {
 		return err
@@ -129,17 +153,11 @@ func (q scope) details(p *Page, before int64) error {
 		}
 		return json.Unmarshal(raw, &e.Note)
 	})
-	if err != nil {
-		return err
-	}
-	if p.Role == "viewer" {
-		return nil
-	}
-	err = q.gallery(p, time.Time{}, "")
-	if err != nil || p.Role != "owner" {
-		return err
-	}
-	rows, err = q.QueryContext(q.ctx, `SELECT id,body,coalesce(decision,CASE WHEN expires<=now() THEN 'expired' ELSE 'pending' END),coalesce(signer,''),to_char(coalesce(decided_at,created_at) AT TIME ZONE $4,'DD/MM/YYYY HH24:MI') FROM care_documents WHERE clinic_id=$1 AND client_id=$2 AND case_id=$3 ORDER BY created_at DESC LIMIT 10`, q.Clinic, q.Client, p.ID, q.Zone)
+	return err
+}
+
+func (q scope) documents(p *Page) error {
+	rows, err := q.QueryContext(q.ctx, `SELECT id,body,coalesce(decision,CASE WHEN expires<=now() THEN 'expired' ELSE 'pending' END),coalesce(signer,''),to_char(coalesce(decided_at,created_at) AT TIME ZONE $4,'DD/MM/YYYY HH24:MI') FROM care_documents WHERE clinic_id=$1 AND client_id=$2 AND case_id=$3 ORDER BY created_at DESC LIMIT 10`, q.Clinic, q.Client, p.ID, q.Zone)
 	if err != nil {
 		return err
 	}

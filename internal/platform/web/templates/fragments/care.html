@@ -1,5 +1,5 @@
 {{define "care-media"}}
-<details id="care-gallery" class="panel" {{if .GalleryOpen}}open{{end}}><summary>Antes e depois · Galeria privada</summary>
+<details id="care-gallery" class="panel" open><summary>Antes e depois · Galeria privada</summary>
   <div class="stack">
     {{if not .ReadOnly}}
     <form method="post" action="/clients/{{.Client}}/care" class="form form--wide" enctype="multipart/form-data">
@@ -19,8 +19,8 @@
 </details>
 {{end}}
 
-{{define "care-owner"}}
-<details class="panel"><summary>Equipe do caso</summary>
+{{define "care-team"}}
+<section class="panel stack"><h2>Equipe do caso</h2>
   {{range .Members}}
     <form class="cluster" method="post" action="/clients/{{$.Client}}/care">
       {{template "case-key" $}}<input type="hidden" name="action" value="share"><input type="hidden" name="target" value="{{.ID}}">
@@ -31,15 +31,18 @@
       {{if not $.ReadOnly}}<button class="button">Atualizar acesso</button>{{end}}
     </form>
   {{else}}<p>Nenhuma outra pessoa habilitada nesta clínica.</p>{{end}}
-</details>
-<details class="panel"><summary>Documentos e assinatura</summary>
+</section>
+{{end}}
+
+{{define "care-documents"}}
+<section class="panel stack"><h2>Documentos e assinatura</h2>
   {{range .Documents}}
     <article class="care-item"><small>{{.When}}</small>
       <strong>{{if eq .Status "accepted"}}Aceito por {{.Signer}}{{else if eq .Status "declined"}}Recusado{{else if eq .Status "pending"}}Pendente{{else if eq .Status "expired"}}Expirado{{else if eq .Status "superseded"}}Substituído{{else}}Cancelado{{end}}</strong>
       <p class="care-text">{{.Body}}</p>
       {{if eq .Status "accepted"}}<img class="care-signature" loading="lazy" alt="Assinatura de teste" src="/clients/{{$.Client}}/care/media/{{.ID}}?case={{$.ID}}&amp;type=signature">{{end}}
     </article>
-  {{end}}
+  {{else}}<p>Nenhum documento registrado.</p>{{end}}
   {{if not .ReadOnly}}
   <form class="form form--wide" method="post" action="/clients/{{.Client}}/care">
     {{template "case-key" .}}<input type="hidden" name="action" value="handoff">
@@ -48,7 +51,7 @@
     <button class="button button--primary">Passar para assinatura</button>
   </form>
   {{end}}
-</details>
+</section>
 {{end}}
 
 {{define "signing"}}

@@ -1,5 +1,5 @@
 {{define "client-detail-card"}}
-<div data-dialog-title="{{.Client.Name}}" class="stack">
+<div data-dialog-title="{{.Client.Name}}" data-discard-section="Descartar as alterações no cadastro e mudar de seção?" class="stack">
   <div class="cluster">
     <h2 id="client-card-heading"><bdi>{{.Client.Name}}</bdi></h2>
     <span class="badge" data-state="{{if .Client.Active}}confirmed{{else}}cancelled{{end}}">{{if .Client.Active}}Ativo{{else}}Arquivado{{end}}</span>
@@ -7,6 +7,14 @@
   </div>
   {{if .Error}}<p role="alert" class="notice notice--danger">{{.Error}}</p>{{end}}
   {{if .Notice}}<p role="status" class="notice notice--positive">{{.Notice}}</p>{{end}}
+  <nav data-client-sections class="cluster segmented" aria-label="Seções da ficha" {{if .ClientSheet}}hx-target="#sheet-dialog [data-dialog-body]" hx-swap="innerHTML" hx-sync="this:replace"{{end}}>
+    {{range .ClientSections}}
+      <a class="segmented__item" href="/clients/{{$.Client.ID}}?section={{.Key}}"
+         {{if eq $.ClientSection .Key}}aria-current="page"{{end}}
+         {{if $.ClientSheet}}hx-get="/clients/{{$.Client.ID}}/detail?section={{.Key}}"{{end}}>{{.Label}}</a>
+    {{end}}
+  </nav>
+  {{if eq .ClientSection "overview"}}
   <section class="panel stack stack--sm" aria-label="Visão geral">
     <h3>Próxima visita</h3>
     {{if not .Client.Active}}<p class="notice">Cadastro arquivado. Consulte o histórico antes de retomar o atendimento.</p>{{end}}
@@ -19,6 +27,8 @@
     {{if .OverdueSaleID}}<p><a href="/sales/{{.OverdueSaleID}}">Parcela vencida · Ver venda</a></p>{{end}}
     {{if and .Client.Active .Roles.CanOperate}}<div class="cluster"><a class="button button--sm button--quiet" href="/appointments/new?client_id={{.Client.ID}}">Agendar visita</a></div>{{end}}
   </section>
+  {{else if eq .ClientSection "profile"}}
+  <h3>Dados pessoais</h3>
   <p>Telefone: {{if .Client.PhoneE164}}{{.Client.PhoneE164}}{{else}}—{{end}} · E-mail: {{if .Client.Email}}{{.Client.Email}}{{else}}—{{end}}</p>
   <p>Canal preferido: {{if eq .Client.PreferredChannel "whatsapp"}}WhatsApp{{else if eq .Client.PreferredChannel "email"}}E-mail{{else}}Nenhum{{end}} · Profissional: {{if .Client.OwnerProfessionalName}}<bdi>{{.Client.OwnerProfessionalName}}</bdi>{{else}}—{{end}}</p>
   <p>Retorno previsto: {{if .Client.ReturnDueOn}}{{.Client.ReturnDueOn}}{{else}}—{{end}}</p>
@@ -29,51 +39,6 @@
       {{range .Duplicates}}
         <a href="/clients/{{.ID}}"><bdi>{{.Name}}</bdi> (#{{.ID}})</a>
       {{end}}
-    </div>
-  {{end}}
-  {{if .ClientAppointments}}
-    <div class="stack">
-      <h3>Histórico recente de agendamentos</h3>
-      <div class="data-table-wrap">
-        <table class="data-table">
-          <thead>
-            <tr><th scope="col">Data</th><th scope="col">Horário</th><th scope="col">Serviço</th><th scope="col">Profissional</th><th scope="col">Status</th></tr>
-          </thead>
-          <tbody>
-            {{range .ClientAppointments}}
-              <tr>
-                <td data-label="Data">{{.DateLabel}}</td>
-                <td data-label="Horário">{{.TimeLabel}}</td>
-                <td data-label="Serviço"><bdi>{{.ServiceName}}</bdi></td>
-                <td data-label="Profissional"><bdi>{{.ProfessionalName}}</bdi></td>
-                <td data-label="Status"><a class="badge" data-state="{{.Status}}" href="/appointments/{{.ID}}">{{stateLabel .Status}}</a></td>
-              </tr>
-            {{end}}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  {{end}}
-  {{if and (or .Roles.Owner .Roles.Finance) .ClientSales}}
-    <div class="stack">
-      <h3>Vendas recentes</h3>
-      <div class="data-table-wrap">
-        <table class="data-table">
-          <thead>
-            <tr><th scope="col">Venda</th><th scope="col">Profissional</th><th scope="col" class="data-table__num">Líquido</th><th scope="col">Status</th></tr>
-          </thead>
-          <tbody>
-            {{range .ClientSales}}
-              <tr>
-                <td data-label="Venda"><a href="/sales/{{.ID}}">#{{.ID}}</a></td>
-                <td data-label="Profissional"><bdi>{{.ProfessionalName}}</bdi></td>
-                <td data-label="Líquido" class="data-table__num">{{moneyBRL .NetCents}}</td>
-                <td data-label="Status">{{.Status}}</td>
-              </tr>
-            {{end}}
-          </tbody>
-        </table>
-      </div>
     </div>
   {{end}}
   {{if or .Roles.Owner .Roles.Operator}}
@@ -138,6 +103,68 @@
       <button class="button button--quiet" type="submit">{{if .Client.Active}}Arquivar cliente{{else}}Restaurar cliente{{end}}</button>
     </form>
   {{end}}
+  {{else if eq .ClientSection "visits"}}
+  {{if .ClientAppointments}}
+    <div class="stack">
+      <h3>Histórico recente de agendamentos</h3>
+      <div class="data-table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th scope="col">Data</th><th scope="col">Horário</th><th scope="col">Serviço</th><th scope="col">Profissional</th><th scope="col">Status</th></tr>
+          </thead>
+          <tbody>
+            {{range .ClientAppointments}}
+              <tr>
+                <td data-label="Data">{{.DateLabel}}</td>
+                <td data-label="Horário">{{.TimeLabel}}</td>
+                <td data-label="Serviço"><bdi>{{.ServiceName}}</bdi></td>
+                <td data-label="Profissional"><bdi>{{.ProfessionalName}}</bdi></td>
+                <td data-label="Status"><a class="badge" data-state="{{.Status}}" href="/appointments/{{.ID}}">{{stateLabel .Status}}</a></td>
+              </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {{else}}<p>Nenhum agendamento registrado.</p>{{end}}
+  {{else if eq .ClientSection "finance"}}
+  {{if and (or .Roles.Owner .Roles.Finance) .ClientSales}}
+    <div class="stack">
+      <h3>Vendas recentes</h3>
+      <div class="data-table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th scope="col">Venda</th><th scope="col">Profissional</th><th scope="col" class="data-table__num">Líquido</th><th scope="col">Status</th></tr>
+          </thead>
+          <tbody>
+            {{range .ClientSales}}
+              <tr>
+                <td data-label="Venda"><a href="/sales/{{.ID}}">#{{.ID}}</a></td>
+                <td data-label="Profissional"><bdi>{{.ProfessionalName}}</bdi></td>
+                <td data-label="Líquido" class="data-table__num">{{moneyBRL .NetCents}}</td>
+                <td data-label="Status">{{.Status}}</td>
+              </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {{else}}<p>Nenhuma venda registrada.</p>{{end}}
+  {{else if eq .ClientSection "packages"}}
+    <h3>Pacotes recentes</h3>
+    {{range .ClientPackages}}
+      <article class="panel stack stack--sm">
+        <strong><bdi>{{.PackageName}}</bdi></strong>
+        <p>Sessões restantes: {{.RemainingSessions}} de {{.TotalSessions}}</p>
+        <a href="/sales/{{.SaleID}}">Ver venda #{{.SaleID}}</a>
+      </article>
+    {{else}}<p>Nenhum pacote registrado.</p>{{end}}
+  {{else if eq .ClientSection "communication"}}
+    <h3>Preferências de comunicação</h3>
+    <p>Canal preferido: {{if eq .Client.PreferredChannel "whatsapp"}}WhatsApp{{else if eq .Client.PreferredChannel "email"}}E-mail{{else}}Nenhum{{end}}</p>
+    <p>Marketing: {{if .Client.MarketingOptOut}}contato recusado{{else if .Client.MarketingConsent}}consentimento registrado{{else}}sem autorização registrada{{end}}.</p>
+    {{if .Roles.CanOperate}}<a href="/clients/{{.Client.ID}}?section=profile">Editar preferências no cadastro</a>{{end}}
+  {{end}}
 </div>
 {{end}}
 
@@ -148,7 +175,7 @@
     <h1>Ficha do cliente</h1>
   </div>
 </div>
-<section class="panel stack">
+<section class="panel stack" hx-disable>
   {{template "client-detail-card" .}}
 </section>
 {{end}}

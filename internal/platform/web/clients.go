@@ -416,63 +416,82 @@ func (a *app) clientsCreate(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/clients", http.StatusSeeOther)
 }
 
+type clientSection struct{ Key, Label string }
+
 func (a *app) buildClientDetailView(r *http.Request, account identity.AccountSummary, id int64) (view, error) {
-	detail, err := a.clients.GetDetail(r.Context(), account.ClinicID, id)
-	if err != nil {
-		return view{}, err
+	section := "profile"
+	if r.Method == http.MethodGet {
+		section = r.URL.Query().Get("section")
+		if section == "" {
+			section = "overview"
+		}
 	}
-	profs, err := a.catalog.ListProfessionals(r.Context(), account.ClinicID, true)
-	if err != nil {
-		return view{}, err
+	ctx := r.Context()
+	clinic := account.ClinicID
+	v := a.baseClinicView(account)
+	v.ClientDetail = true
+	v.ClientSection = section
+	v.ClientSheet = r.Header.Get("HX-Request") == "true"
+	v.CareEnabled = a.care.Enabled(clinic, account.AccountID)
+	v.ClientSections = []clientSection{{"overview", "Resumo"}, {"profile", "Cadastro"}, {"visits", "Agendamentos"}, {"communication", "Comunicação"}}
+	if account.Roles.CanAccessFinance() {
+		v.ClientSections = append(v.ClientSections, clientSection{"finance", "Financeiro"}, clientSection{"packages", "Pacotes"})
+	} else if section == "finance" || section == "packages" {
+		return view{}, fault.New(fault.CodeForbidden, "clients.section", 403, nil)
 	}
-	dups, err := a.clients.FindPotentialDuplicates(r.Context(), account.ClinicID, detail.PhoneE164, detail.Email, id)
+	var err error
+	switch section {
+	case "profile", "communication":
+		v.Client, err = a.clients.GetDetail(ctx, clinic, id)
+	case "overview", "visits", "finance", "packages":
+		v.Client, err = a.clients.Header(ctx, clinic, id)
+	default:
+		return view{}, fault.New(fault.CodeInvalidForm, "clients.section", 400, nil)
+	}
 	if err != nil {
 		return view{}, err
 	}
 	loc := dashboard.LoadLocation(account.Timezone)
-	var apRows []AgendaRow
-	aps, err := a.appointments.ListByClient(r.Context(), account.ClinicID, id, 10)
-	if err != nil {
-		return view{}, err
-	}
-	for _, ap := range aps {
-		apRows = append(apRows, AgendaRow{
-			ID:               ap.ID,
-			DateLabel:        ap.StartAt.In(loc).Format("02/01/2006"),
-			TimeLabel:        ap.StartAt.In(loc).Format("15:04") + "–" + ap.EndAt.In(loc).Format("15:04"),
-			ClientName:       ap.ClientName,
-			ServiceName:      ap.ServiceName,
-			ProfessionalName: ap.ProfessionalName,
-			Status:           ap.Status,
-		})
-	}
-	v := a.baseClinicView(account)
-	v.ClientDetail = true
-	v.Client = detail
-	v.CareEnabled = a.care.Enabled(account.ClinicID, account.AccountID)
-	v.Professionals = profs
-	v.Duplicates = dups
-	v.ClientAppointments = apRows
-	now := time.Now().In(loc)
-	next, err := a.appointments.NextByClient(r.Context(), account.ClinicID, id, now)
-	if err != nil {
-		return view{}, err
-	}
-	if next.ID != 0 {
-		v.NextVisit = AgendaRow{ID: next.ID, DateLabel: next.StartAt.In(loc).Format("02/01/2006"), TimeLabel: next.StartAt.In(loc).Format("15:04"), ServiceName: next.ServiceName, ProfessionalName: next.ProfessionalName}
-	}
-	v.ReturnPending = detail.Active && detail.ReturnDueOn != "" && detail.ReturnDueOn <= now.Format(time.DateOnly) && next.ID == 0 && account.Roles.CanOperate()
-	if account.Roles.CanAccessFinance() {
-		v.ClientSales, err = a.billing.ListByClient(r.Context(), account.ClinicID, id, 10)
-		if err != nil {
-			return view{}, err
+	switch section {
+	case "overview":
+		now := time.Now().In(loc)
+		next, e := a.appointments.NextByClient(ctx, clinic, id, now)
+		if e != nil {
+			return view{}, e
 		}
-		v.OverdueSaleID, err = a.billing.FirstOverdueSale(r.Context(), account.ClinicID, id, now)
-		if err != nil {
-			return view{}, err
+		if next.ID != 0 {
+			local := next.StartAt.In(loc)
+			v.NextVisit = AgendaRow{ID: next.ID, DateLabel: local.Format("02/01/2006"), TimeLabel: local.Format("15:04"), ServiceName: next.ServiceName, ProfessionalName: next.ProfessionalName}
 		}
+		v.ReturnPending = v.Client.Active && v.Client.ReturnDueOn != "" && v.Client.ReturnDueOn <= now.Format(time.DateOnly) && next.ID == 0 && account.Roles.CanOperate()
+		if account.Roles.CanAccessFinance() {
+			v.OverdueSaleID, err = a.billing.FirstOverdueSale(ctx, clinic, id, now)
+		}
+	case "profile":
+		if account.Roles.CanOperate() {
+			v.Professionals, err = a.catalog.ListProfessionals(ctx, clinic, true)
+			if err == nil {
+				v.Duplicates, err = a.clients.FindPotentialDuplicates(ctx, clinic, v.Client.PhoneE164, v.Client.Email, id)
+			}
+		}
+	case "visits":
+		aps, e := a.appointments.ListByClient(ctx, clinic, id, 10)
+		if e != nil {
+			return view{}, e
+		}
+		for _, ap := range aps {
+			v.ClientAppointments = append(v.ClientAppointments, AgendaRow{
+				ID: ap.ID, DateLabel: ap.StartAt.In(loc).Format("02/01/2006"),
+				TimeLabel:   ap.StartAt.In(loc).Format("15:04") + "–" + ap.EndAt.In(loc).Format("15:04"),
+				ServiceName: ap.ServiceName, ProfessionalName: ap.ProfessionalName, Status: ap.Status,
+			})
+		}
+	case "finance":
+		v.ClientSales, err = a.billing.ListByClient(ctx, clinic, id, 10)
+	case "packages":
+		v.ClientPackages, err = a.billing.RecentPackages(ctx, clinic, id)
 	}
-	return v, nil
+	return v, err
 }
 
 func (a *app) clientDetailView(w http.ResponseWriter, r *http.Request, fragment bool) {
@@ -495,6 +514,7 @@ func (a *app) clientDetailView(w http.ResponseWriter, r *http.Request, fragment 
 		unavailable(w, fault.CodeDatabaseQueryFailed, "clients.detail", err)
 		return
 	}
+	v.ClientSheet = fragment
 	if fragment {
 		renderFragment(w, http.StatusOK, "client-detail-card", v)
 		return
@@ -583,7 +603,7 @@ func (a *app) clientEdit(w http.ResponseWriter, r *http.Request) {
 		renderFragment(w, http.StatusOK, "client-detail-with-results-oob", v)
 		return
 	}
-	http.Redirect(w, r, "/clients/"+strconv.FormatInt(id, 10), http.StatusSeeOther)
+	http.Redirect(w, r, "/clients/"+strconv.FormatInt(id, 10)+"?section=profile", http.StatusSeeOther)
 }
 
 func (a *app) clientToggleActive(w http.ResponseWriter, r *http.Request, active bool) {
