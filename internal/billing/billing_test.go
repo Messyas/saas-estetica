@@ -419,3 +419,119 @@ func TestBillingCursorPaginationAndIsolation(t *testing.T) {
 		t.Fatalf("clinic B leaked sales: %+v err=%v", other, err)
 	}
 }
+
+func TestIdempotencyConflictAndConcurrentReplay(t *testing.T) {
+	fx := openBillingFixture(t, "studio_billing_idem")
+	ctx := context.Background()
+	now := time.Date(2026, 12, 19, 15, 0, 0, 0, time.UTC)
+
+	// 1. Concurrent sale creation with identical key produces exactly 1 sale.
+	in := CreateSaleInput{
+		ClientID: fx.clientA, ProfessionalID: fx.profA,
+		Items:        []SaleItemInput{{CatalogItemID: fx.svcA, Quantity: 1}},
+		Installments: 2, FirstDueOn: "2026-12-20", ConfirmedAt: now,
+		IdempotencyKey: "sale-concurrent-key",
+	}
+	start := make(chan struct{})
+	type result struct {
+		id  int64
+		err error
+	}
+	results := make(chan result, 2)
+	var wg sync.WaitGroup
+	for range 2 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			id, err := fx.store.CreateAndConfirmSale(ctx, fx.clinicA, fx.actorA, in)
+			results <- result{id: id, err: err}
+		}()
+	}
+	close(start)
+	wg.Wait()
+	close(results)
+	var saleID int64
+	for r := range results {
+		if r.err != nil {
+			t.Fatalf("concurrent idempotent sale failed: %v", r.err)
+		}
+		if saleID == 0 {
+			saleID = r.id
+		} else if saleID != r.id {
+			t.Fatalf("concurrent idempotent sale created distinct IDs: %d vs %d", saleID, r.id)
+		}
+	}
+
+	// 2. Reusing same key with different payload returns IDEMPOTENCY_CONFLICT (409).
+	conflictSale := in
+	conflictSale.DiscountCents = 100
+	_, err := fx.store.CreateAndConfirmSale(ctx, fx.clinicA, fx.actorA, conflictSale)
+	var fe *fault.Error
+	if !errors.As(err, &fe) || fe.Code != fault.CodeIdempotencyConflict || fe.Status != 409 {
+		t.Fatalf("expected sale IDEMPOTENCY_CONFLICT (409), got %v", err)
+	}
+
+	det, err := fx.store.GetDetail(ctx, fx.clinicA, saleID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	instID := det.Installments[0].ID
+
+	// 3. Payment replay succeeds; different amount with same key returns IDEMPOTENCY_CONFLICT.
+	payID1, err := fx.store.RecordPayment(ctx, fx.clinicA, fx.actorA, instID, 1000, "pix", now, "pay-idem-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	payID2, err := fx.store.RecordPayment(ctx, fx.clinicA, fx.actorA, instID, 1000, "pix", now.Add(time.Minute), "pay-idem-1")
+	if err != nil || payID2 != payID1 {
+		t.Fatalf("expected payment replay id=%d, got id=%d err=%v", payID1, payID2, err)
+	}
+	_, err = fx.store.RecordPayment(ctx, fx.clinicA, fx.actorA, instID, 2000, "pix", now, "pay-idem-1")
+	if !errors.As(err, &fe) || fe.Code != fault.CodeIdempotencyConflict {
+		t.Fatalf("expected payment IDEMPOTENCY_CONFLICT, got %v", err)
+	}
+
+	// 4. Return replay succeeds; different amount with same key returns IDEMPOTENCY_CONFLICT.
+	if err := fx.store.RecordReturn(ctx, fx.clinicA, fx.actorA, saleID, 1000, now, "Ajuste", "ret-idem-1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := fx.store.RecordReturn(ctx, fx.clinicA, fx.actorA, saleID, 1000, now.Add(time.Minute), "Ajuste", "ret-idem-1"); err != nil {
+		t.Fatalf("expected return replay to succeed, got %v", err)
+	}
+	err = fx.store.RecordReturn(ctx, fx.clinicA, fx.actorA, saleID, 1500, now, "Ajuste", "ret-idem-1")
+	if !errors.As(err, &fe) || fe.Code != fault.CodeIdempotencyConflict {
+		t.Fatalf("expected return IDEMPOTENCY_CONFLICT, got %v", err)
+	}
+
+	// 5. Package consume replay succeeds; different entitlement with same key returns IDEMPOTENCY_CONFLICT.
+	pkgID, err := fx.catStore.CreateItem(ctx, fx.clinicA, fx.actorA, catalog.ItemInput{
+		Kind: catalog.KindPackage, Name: "Pacote 2 Sessões", PriceCents: 20000, SessionCount: 2,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pkgSale, err := fx.store.CreateAndConfirmSale(ctx, fx.clinicA, fx.actorA, CreateSaleInput{
+		ClientID: fx.clientA, ProfessionalID: fx.profA,
+		Items:        []SaleItemInput{{CatalogItemID: pkgID, Quantity: 1}},
+		Installments: 1, FirstDueOn: "2026-12-20", ConfirmedAt: now,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pkgDet, err := fx.store.GetDetail(ctx, fx.clinicA, pkgSale)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entID := pkgDet.Entitlements[0].ID
+	if err := fx.store.ConsumePackageSession(ctx, fx.clinicA, fx.actorA, entID, 0, now, "pkg-idem-1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := fx.store.ConsumePackageSession(ctx, fx.clinicA, fx.actorA, entID, 0, now.Add(time.Minute), "pkg-idem-1"); err != nil {
+		t.Fatalf("expected package consume replay to succeed, got %v", err)
+	}
+	err = fx.store.ConsumePackageSession(ctx, fx.clinicA, fx.actorA, entID, 999, now, "pkg-idem-1")
+	if !errors.As(err, &fe) || fe.Code != fault.CodeIdempotencyConflict {
+		t.Fatalf("expected package IDEMPOTENCY_CONFLICT, got %v", err)
+	}
+}

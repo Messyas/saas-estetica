@@ -84,6 +84,7 @@
     <details class="disclosure">
       <summary id="new-sale-heading">Registrar venda</summary>
       <form class="form" method="post" action="/sales">
+        <input type="hidden" name="idempotency_key" value="{{.SaleIdempotencyKey}}">
         <label class="field">Cliente
           <select name="client_id" required>
             {{range .AgendaClients}}

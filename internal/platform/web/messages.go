@@ -53,6 +53,7 @@ var publicMessages = map[fault.Code]string{
 	fault.CodePaymentExceedsBalance:   "O valor informado excede o saldo em aberto da parcela.",
 	fault.CodeSaleNotConfirmable:      "Esta venda não pode ser confirmada no estado atual.",
 	fault.CodeSaleNotConfirmed:        "A venda precisa estar confirmada para registrar pagamentos ou ajustes.",
+	fault.CodeIdempotencyConflict:     "Esta solicitação já foi registrada com dados diferentes. Atualize a página antes de tentar novamente.",
 	fault.CodeClientNotEligible:       "Este cliente não é mais elegível para esta campanha.",
 	fault.CodeInvalidCampaignState:    "Esta transição de estado da campanha não é permitida.",
 	fault.CodeInvalidTemplateVariable: "O modelo contém variável desconhecida ou obrigatória ausente.",

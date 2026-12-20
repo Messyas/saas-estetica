@@ -55,6 +55,7 @@
             <td>
               {{if gt .OpenCents 0}}
                 <form class="form" method="post" action="/installments/{{.ID}}/payments">
+                  <input type="hidden" name="idempotency_key" value="{{index $.PaymentIdempotencyKeys .ID}}">
                   <div class="cluster">
                     <input name="amount" placeholder="200,00" required>
                     <select name="method">
@@ -96,6 +97,7 @@
   <details class="disclosure">
     <summary>Registrar devolução / cancelamento</summary>
     <form class="form" method="post" action="/sales/{{.Sale.ID}}/adjustments">
+      <input type="hidden" name="idempotency_key" value="{{.AdjustIdempotencyKey}}">
       <label class="field">Valor da devolução (R$)
         <input name="amount" required>
       </label>

@@ -1,6 +1,8 @@
 package pagination
 
 import (
+	"bytes"
+	"encoding/base64"
 	"errors"
 	"strings"
 	"testing"
@@ -63,12 +65,30 @@ func TestCodecRoundTripAndValidation(t *testing.T) {
 	// Text + ID cursor round-trip.
 	nameScope := scope
 	nameScope.Sort = "name"
-	tokenText, err := codec.Encode(nameScope, Cursor{Text: "Ana Clara", ID: 99})
+	secretName := "Maria Silva Private"
+	tokenText, err := codec.Encode(nameScope, Cursor{Text: secretName, ID: 99})
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Cursor must be opaque: plaintext PII must never appear in the token or decoded bytes.
+	if strings.Contains(tokenText, "Maria") || strings.Contains(tokenText, ".") {
+		t.Fatalf("cursor token leaked structure or plaintext: %q", tokenText)
+	}
+	rawBytes, err := base64.RawURLEncoding.DecodeString(tokenText)
+	if err != nil {
+		t.Fatalf("cursor is not valid base64url: %v", err)
+	}
+	if bytes.Contains(rawBytes, []byte("Maria")) || bytes.Contains(rawBytes, []byte("Silva")) || bytes.Contains(rawBytes, []byte("clients")) {
+		t.Fatalf("cursor decoded bytes leaked plaintext fields: %q", string(rawBytes))
+	}
+	// Single-bit flip in ciphertext/tag must fail decryption.
+	flipped := append([]byte(nil), rawBytes...)
+	flipped[len(flipped)-1] ^= 0x01
+	if _, err := codec.Decode(nameScope, base64.RawURLEncoding.EncodeToString(flipped)); err == nil {
+		t.Fatal("expected single-bit tampered cursor to be rejected")
+	}
 	gotText, err := codec.Decode(nameScope, tokenText)
-	if err != nil || gotText.Text != "Ana Clara" || gotText.ID != 99 {
+	if err != nil || gotText.Text != secretName || gotText.ID != 99 {
 		t.Fatalf("text cursor round-trip mismatch: %+v err=%v", gotText, err)
 	}
 

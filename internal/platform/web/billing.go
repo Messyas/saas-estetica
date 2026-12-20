@@ -1,6 +1,8 @@
 package web
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"net/http"
 	"strconv"
@@ -15,6 +17,14 @@ import (
 	"estetica/internal/platform/fault"
 	"estetica/internal/platform/pagination"
 )
+
+func newIdempotencyKey() (string, error) {
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(b), nil
+}
 
 func (a *app) billingPage(w http.ResponseWriter, r *http.Request) {
 	account, ok := a.requireClinicRole(w, r, "billing.view", identity.Roles.CanAccessFinance)
@@ -90,6 +100,11 @@ func (a *app) billingPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	saleKey, err := newIdempotencyKey()
+	if err != nil {
+		unavailable(w, fault.CodeDatabaseQueryFailed, "billing.idempotency_key", err)
+		return
+	}
 	v := a.baseClinicView(account)
 	v.Billing = true
 	v.BillingIndicators = ind
@@ -98,6 +113,7 @@ func (a *app) billingPage(w http.ResponseWriter, r *http.Request) {
 	v.Professionals = profs
 	v.CatalogItems = items
 	v.AgendaClients = clientPage.Items
+	v.SaleIdempotencyKey = saleKey
 	render(w, http.StatusOK, v)
 }
 
@@ -206,9 +222,27 @@ func (a *app) saleDetailView(w http.ResponseWriter, r *http.Request, fragment bo
 		unavailable(w, fault.CodeDatabaseQueryFailed, "billing.sale_detail", err)
 		return
 	}
+	adjustKey, err := newIdempotencyKey()
+	if err != nil {
+		unavailable(w, fault.CodeDatabaseQueryFailed, "billing.idempotency_key", err)
+		return
+	}
+	payKeys := make(map[int64]string, len(det.Installments))
+	for _, inst := range det.Installments {
+		if inst.OpenCents() > 0 {
+			k, err := newIdempotencyKey()
+			if err != nil {
+				unavailable(w, fault.CodeDatabaseQueryFailed, "billing.idempotency_key", err)
+				return
+			}
+			payKeys[inst.ID] = k
+		}
+	}
 	v := a.baseClinicView(account)
 	v.SaleDetail = true
 	v.Sale = det
+	v.AdjustIdempotencyKey = adjustKey
+	v.PaymentIdempotencyKeys = payKeys
 	if fragment {
 		renderFragment(w, http.StatusOK, "sale-detail-card", v)
 		return

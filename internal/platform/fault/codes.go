@@ -20,6 +20,7 @@ const (
 	CodeDatabaseUnavailable          Code = "DATABASE_UNAVAILABLE"
 	CodeDatabaseURLRequired          Code = "DATABASE_URL_REQUIRED"
 	CodeForbidden                    Code = "FORBIDDEN"
+	CodeIdempotencyConflict          Code = "IDEMPOTENCY_CONFLICT"
 	CodeInactiveReference            Code = "INACTIVE_REFERENCE"
 	CodeInsufficientCredits          Code = "INSUFFICIENT_CREDITS"
 	CodeInvalidCommandArguments      Code = "INVALID_COMMAND_ARGUMENTS"

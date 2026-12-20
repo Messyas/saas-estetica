@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"estetica/internal/alerts"
@@ -20,9 +21,17 @@ func (unconfiguredSender) Send(_ context.Context, _ messaging.OutgoingEmail) err
 	return &messaging.SendError{Kind: messaging.SendErrTransient, Code: "smtp_not_configured"}
 }
 
+const defaultLocalSMTPFrom = "no-reply@estudio.local"
+
 func configuredSender() messaging.Sender {
-	addr := os.Getenv("SMTP_ADDR")
-	from := os.Getenv("SMTP_FROM")
+	addr := strings.TrimSpace(os.Getenv("SMTP_ADDR"))
+	from := strings.TrimSpace(os.Getenv("SMTP_FROM"))
+	if addr == "" && os.Getenv("APP_ENV") == "local" {
+		addr = strings.TrimSpace(os.Getenv("MAILPIT_ADDR"))
+		if addr != "" && from == "" {
+			from = defaultLocalSMTPFrom
+		}
+	}
 	if addr == "" || from == "" {
 		return unconfiguredSender{}
 	}

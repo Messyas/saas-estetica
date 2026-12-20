@@ -72,6 +72,9 @@ type view struct {
 	SalePage                              billing.Page
 	SaleFilter                            billing.Filter
 	Sale                                  billing.SaleDetail
+	SaleIdempotencyKey                    string
+	AdjustIdempotencyKey                  string
+	PaymentIdempotencyKeys                map[int64]string
 	CampaignYear                          int
 	CampaignList                          []campaigns.Campaign
 	Campaign                              campaigns.Campaign

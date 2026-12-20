@@ -1,12 +1,16 @@
-// Package pagination implements scoped, HMAC-signed keyset cursor pagination.
+// Package pagination implements opaque, authenticated (AES-256-GCM) keyset cursor pagination.
 package pagination
 
 import (
-	"crypto/hmac"
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
+	"io"
 	"slices"
 	"sort"
 	"strconv"
@@ -45,16 +49,10 @@ type Scope struct {
 }
 
 type payload struct {
-	Version    int       `json:"v"`
-	List       string    `json:"l"`
-	ClinicID   int64     `json:"c"`
-	RoleScope  string    `json:"r"`
-	FilterHash string    `json:"f"`
-	Sort       string    `json:"s"`
-	Time       time.Time `json:"t,omitempty"`
-	Text       string    `json:"x,omitempty"`
-	ID         int64     `json:"i"`
-	ExpiresAt  int64     `json:"e"`
+	Time      time.Time `json:"t,omitempty"`
+	Text      string    `json:"x,omitempty"`
+	ID        int64     `json:"i"`
+	ExpiresAt int64     `json:"e"`
 }
 
 type Codec struct {
@@ -120,65 +118,76 @@ func FilterHash(filters map[string]string) string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-func (c Codec) sign(encoded string) []byte {
-	m := hmac.New(sha256.New, c.key)
-	m.Write([]byte(encoded))
-	return m.Sum(nil)
+func (c Codec) aead() (cipher.AEAD, error) {
+	material := make([]byte, 0, len("cursor-aead-v2:")+len(c.key))
+	material = append(material, "cursor-aead-v2:"...)
+	material = append(material, c.key...)
+	derived := sha256.Sum256(material)
+	block, err := aes.NewCipher(derived[:])
+	if err != nil {
+		return nil, err
+	}
+	return cipher.NewGCM(block)
+}
+
+func scopeAAD(scope Scope) []byte {
+	return []byte(fmt.Sprintf("v2|%s|%d|%s|%s|%s",
+		scope.List, scope.ClinicID, scope.RoleScope, scope.Sort, scope.FilterHash))
 }
 
 func (c Codec) Encode(scope Scope, cur Cursor) (string, error) {
+	const op = "pagination.encode"
 	p := payload{
-		Version:    1,
-		List:       scope.List,
-		ClinicID:   scope.ClinicID,
-		RoleScope:  scope.RoleScope,
-		FilterHash: scope.FilterHash,
-		Sort:       scope.Sort,
-		Time:       cur.Time.UTC(),
-		Text:       cur.Text,
-		ID:         cur.ID,
-		ExpiresAt:  c.now().UTC().Add(c.ttl).Unix(),
+		Time:      cur.Time.UTC(),
+		Text:      cur.Text,
+		ID:        cur.ID,
+		ExpiresAt: c.now().UTC().Add(c.ttl).Unix(),
 	}
 	raw, err := json.Marshal(p)
 	if err != nil {
-		return "", fault.New(fault.CodeInvalidCursor, "pagination.encode", 500, err)
+		return "", fault.New(fault.CodeInvalidCursor, op, 500, err)
 	}
-	enc := base64.RawURLEncoding.EncodeToString(raw)
-	sig := base64.RawURLEncoding.EncodeToString(c.sign(enc))
-	token := enc + "." + sig
+	gcm, err := c.aead()
+	if err != nil {
+		return "", fault.New(fault.CodeInvalidCursor, op, 500, err)
+	}
+	nonce := make([]byte, gcm.NonceSize())
+	if _, err := io.ReadFull(rand.Reader, nonce); err != nil {
+		return "", fault.New(fault.CodeInvalidCursor, op, 500, err)
+	}
+	sealed := gcm.Seal(nonce, nonce, raw, scopeAAD(scope))
+	token := base64.RawURLEncoding.EncodeToString(sealed)
 	if len(token) > MaxCursorBytes {
-		return "", fault.New(fault.CodeInvalidCursor, "pagination.encode", 400, nil)
+		return "", fault.New(fault.CodeInvalidCursor, op, 400, nil)
 	}
 	return token, nil
 }
 
 func (c Codec) Decode(scope Scope, token string) (Cursor, error) {
 	const op = "pagination.decode"
-	if token == "" || len(token) > MaxCursorBytes {
+	if token == "" || len(token) > MaxCursorBytes || strings.Contains(token, ".") {
 		return Cursor{}, fault.New(fault.CodeInvalidCursor, op, 400, nil)
 	}
-	enc, sigEnc, ok := strings.Cut(token, ".")
-	if !ok || enc == "" || sigEnc == "" || strings.Contains(sigEnc, ".") {
-		return Cursor{}, fault.New(fault.CodeInvalidCursor, op, 400, nil)
-	}
-	gotSig, err := base64.RawURLEncoding.DecodeString(sigEnc)
+	sealed, err := base64.RawURLEncoding.DecodeString(token)
 	if err != nil {
 		return Cursor{}, fault.New(fault.CodeInvalidCursor, op, 400, err)
 	}
-	wantSig := c.sign(enc)
-	if !hmac.Equal(gotSig, wantSig) {
+	gcm, err := c.aead()
+	if err != nil {
+		return Cursor{}, fault.New(fault.CodeInvalidCursor, op, 500, err)
+	}
+	nonceSize := gcm.NonceSize()
+	if len(sealed) < nonceSize+gcm.Overhead() {
 		return Cursor{}, fault.New(fault.CodeInvalidCursor, op, 400, nil)
 	}
-	raw, err := base64.RawURLEncoding.DecodeString(enc)
+	nonce, ciphertext := sealed[:nonceSize], sealed[nonceSize:]
+	raw, err := gcm.Open(nil, nonce, ciphertext, scopeAAD(scope))
 	if err != nil {
-		return Cursor{}, fault.New(fault.CodeInvalidCursor, op, 400, err)
+		return Cursor{}, fault.New(fault.CodeInvalidCursor, op, 400, nil)
 	}
 	var p payload
 	if err := json.Unmarshal(raw, &p); err != nil {
 		return Cursor{}, fault.New(fault.CodeInvalidCursor, op, 400, err)
-	}
-	if p.Version != 1 || p.List != scope.List || p.ClinicID != scope.ClinicID || p.RoleScope != scope.RoleScope || p.FilterHash != scope.FilterHash || p.Sort != scope.Sort {
-		return Cursor{}, fault.New(fault.CodeInvalidCursor, op, 400, nil)
 	}
 	if c.now().UTC().Unix() > p.ExpiresAt {
 		return Cursor{}, fault.New(fault.CodeCursorExpired, op, 400, nil)

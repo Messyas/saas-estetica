@@ -2,7 +2,9 @@ package billing
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"math"
@@ -14,7 +16,42 @@ import (
 	"estetica/internal/dashboard"
 	"estetica/internal/platform/fault"
 	"estetica/internal/platform/pagination"
+	"github.com/lib/pq"
 )
+
+func hashSaleRequest(in CreateSaleInput) string {
+	h := sha256.New()
+	fmt.Fprintf(h, "sale|%d|%d|%d|%d|%d|%d|%s|%s|",
+		in.ClientID, in.ProfessionalID, in.AppointmentID, in.SourceCampaignID,
+		in.DiscountCents, in.Installments, strings.TrimSpace(in.FirstDueOn), strings.TrimSpace(in.Notes))
+	for _, it := range in.Items {
+		fmt.Fprintf(h, "%d:%d,", it.CatalogItemID, it.Quantity)
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+func hashPaymentRequest(installmentID, amountCents int64, method string) string {
+	h := sha256.New()
+	fmt.Fprintf(h, "pay|%d|%d|%s", installmentID, amountCents, strings.TrimSpace(method))
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+func hashReturnRequest(saleID, amountCents int64, reason string) string {
+	h := sha256.New()
+	fmt.Fprintf(h, "ret|%d|%d|%s", saleID, amountCents, strings.TrimSpace(reason))
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+func hashPackageUseRequest(entitlementID, appointmentID int64) string {
+	h := sha256.New()
+	fmt.Fprintf(h, "pkg|%d|%d", entitlementID, appointmentID)
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+func isUniqueViolation(err error) bool {
+	var pqErr *pq.Error
+	return errors.As(err, &pqErr) && pqErr.Code == "23505"
+}
 
 type Store struct {
 	db  *sql.DB
@@ -52,6 +89,10 @@ func (s Store) CreateAndConfirmSale(ctx context.Context, clinicID, actorID int64
 	}
 	confirmedAt = confirmedAt.UTC()
 	idemKey := strings.TrimSpace(in.IdempotencyKey)
+	reqHash := ""
+	if idemKey != "" {
+		reqHash = hashSaleRequest(in)
+	}
 
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -61,8 +102,12 @@ func (s Store) CreateAndConfirmSale(ctx context.Context, clinicID, actorID int64
 
 	if idemKey != "" {
 		var existing int64
-		err := tx.QueryRowContext(ctx, `SELECT id FROM sales WHERE clinic_id=$1 AND idempotency_key=$2`, clinicID, idemKey).Scan(&existing)
+		var existingHash string
+		err := tx.QueryRowContext(ctx, `SELECT id, request_hash FROM sales WHERE clinic_id=$1 AND idempotency_key=$2`, clinicID, idemKey).Scan(&existing, &existingHash)
 		if err == nil {
+			if existingHash != "" && existingHash != reqHash {
+				return 0, fault.New(fault.CodeIdempotencyConflict, op, 409, nil)
+			}
 			return existing, nil
 		}
 		if !errors.Is(err, sql.ErrNoRows) {
@@ -185,11 +230,22 @@ func (s Store) CreateAndConfirmSale(ctx context.Context, clinicID, actorID int64
 	var saleID int64
 	if err := tx.QueryRowContext(
 		ctx,
-		`INSERT INTO sales(clinic_id, client_id, professional_id, appointment_id, source_campaign_id, status, gross_cents, discount_cents, net_cents, currency, confirmed_at, idempotency_key, notes)
-VALUES($1,$2,$3,$4,$5,'confirmed',$6,$7,$8,'BRL',$9,$10,$11)
+		`INSERT INTO sales(clinic_id, client_id, professional_id, appointment_id, source_campaign_id, status, gross_cents, discount_cents, net_cents, currency, confirmed_at, idempotency_key, request_hash, notes)
+VALUES($1,$2,$3,$4,$5,'confirmed',$6,$7,$8,'BRL',$9,$10,$11,$12)
 RETURNING id`,
-		clinicID, in.ClientID, in.ProfessionalID, appt, campaign, gross, in.DiscountCents, net, confirmedAt, idemKey, notes,
+		clinicID, in.ClientID, in.ProfessionalID, appt, campaign, gross, in.DiscountCents, net, confirmedAt, idemKey, reqHash, notes,
 	).Scan(&saleID); err != nil {
+		if idemKey != "" && isUniqueViolation(err) {
+			_ = tx.Rollback()
+			var existing int64
+			var existingHash string
+			if rerr := s.db.QueryRowContext(ctx, `SELECT id, request_hash FROM sales WHERE clinic_id=$1 AND idempotency_key=$2`, clinicID, idemKey).Scan(&existing, &existingHash); rerr == nil {
+				if existingHash != "" && existingHash != reqHash {
+					return 0, fault.New(fault.CodeIdempotencyConflict, op, 409, nil)
+				}
+				return existing, nil
+			}
+		}
 		return 0, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
 	}
 
@@ -257,6 +313,10 @@ func (s Store) RecordPayment(ctx context.Context, clinicID, actorID, installment
 	}
 	receivedAt = receivedAt.UTC()
 	idemKey := strings.TrimSpace(idempotencyKey)
+	reqHash := ""
+	if idemKey != "" {
+		reqHash = hashPaymentRequest(installmentID, amountCents, method)
+	}
 
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -266,8 +326,12 @@ func (s Store) RecordPayment(ctx context.Context, clinicID, actorID, installment
 
 	if idemKey != "" {
 		var existing int64
-		err := tx.QueryRowContext(ctx, `SELECT id FROM payments WHERE clinic_id=$1 AND idempotency_key=$2`, clinicID, idemKey).Scan(&existing)
+		var existingHash string
+		err := tx.QueryRowContext(ctx, `SELECT id, request_hash FROM payments WHERE clinic_id=$1 AND idempotency_key=$2`, clinicID, idemKey).Scan(&existing, &existingHash)
 		if err == nil {
+			if existingHash != "" && existingHash != reqHash {
+				return 0, fault.New(fault.CodeIdempotencyConflict, op, 409, nil)
+			}
 			return existing, nil
 		}
 		if !errors.Is(err, sql.ErrNoRows) {
@@ -316,11 +380,22 @@ func (s Store) RecordPayment(ctx context.Context, clinicID, actorID, installment
 	var paymentID int64
 	if err := tx.QueryRowContext(
 		ctx,
-		`INSERT INTO payments(clinic_id, sale_id, installment_id, amount_cents, method, received_at, actor_account_id, idempotency_key)
-VALUES($1,$2,$3,$4,$5,$6,$7,$8)
+		`INSERT INTO payments(clinic_id, sale_id, installment_id, amount_cents, method, received_at, actor_account_id, idempotency_key, request_hash)
+VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)
 RETURNING id`,
-		clinicID, saleID, installmentID, amountCents, method, receivedAt, actor, idemKey,
+		clinicID, saleID, installmentID, amountCents, method, receivedAt, actor, idemKey, reqHash,
 	).Scan(&paymentID); err != nil {
+		if idemKey != "" && isUniqueViolation(err) {
+			_ = tx.Rollback()
+			var existing int64
+			var existingHash string
+			if rerr := s.db.QueryRowContext(ctx, `SELECT id, request_hash FROM payments WHERE clinic_id=$1 AND idempotency_key=$2`, clinicID, idemKey).Scan(&existing, &existingHash); rerr == nil {
+				if existingHash != "" && existingHash != reqHash {
+					return 0, fault.New(fault.CodeIdempotencyConflict, op, 409, nil)
+				}
+				return existing, nil
+			}
+		}
 		return 0, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO audit_events(clinic_id, actor_account_id, action, resource_type, resource_id) VALUES($1,$2,'payment.recorded','payment',$3)`, clinicID, actor, paymentID); err != nil {
@@ -352,6 +427,10 @@ func (s Store) RecordReturn(ctx context.Context, clinicID, actorID, saleID, amou
 		return fault.New(fault.CodeInvalidForm, op, 400, nil)
 	}
 	idemKey := strings.TrimSpace(idempotencyKey)
+	reqHash := ""
+	if idemKey != "" {
+		reqHash = hashReturnRequest(saleID, amountCents, reason)
+	}
 
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -360,13 +439,16 @@ func (s Store) RecordReturn(ctx context.Context, clinicID, actorID, saleID, amou
 	defer func() { _ = tx.Rollback() }()
 
 	if idemKey != "" {
-		var exists bool
-		err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM financial_adjustments WHERE clinic_id=$1 AND idempotency_key=$2 AND kind='return')`, clinicID, idemKey).Scan(&exists)
-		if err != nil {
-			return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
-		}
-		if exists {
+		var existingHash string
+		err := tx.QueryRowContext(ctx, `SELECT request_hash FROM financial_adjustments WHERE clinic_id=$1 AND idempotency_key=$2 AND kind='return'`, clinicID, idemKey).Scan(&existingHash)
+		if err == nil {
+			if existingHash != "" && existingHash != reqHash {
+				return fault.New(fault.CodeIdempotencyConflict, op, 409, nil)
+			}
 			return nil
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
 		}
 	}
 
@@ -456,19 +538,29 @@ func (s Store) RecordReturn(ctx context.Context, clinicID, actorID, saleID, amou
 	}
 	if _, err := tx.ExecContext(
 		ctx,
-		`INSERT INTO financial_adjustments(clinic_id, sale_id, kind, amount_cents, effective_at, reason, actor_account_id, idempotency_key)
-VALUES($1,$2,'return',$3,$4,$5,$6,$7)`,
-		clinicID, saleID, amountCents, effectiveAt, reason, actor, idemKey,
+		`INSERT INTO financial_adjustments(clinic_id, sale_id, kind, amount_cents, effective_at, reason, actor_account_id, idempotency_key, request_hash)
+VALUES($1,$2,'return',$3,$4,$5,$6,$7,$8)`,
+		clinicID, saleID, amountCents, effectiveAt, reason, actor, idemKey, reqHash,
 	); err != nil {
+		if idemKey != "" && isUniqueViolation(err) {
+			_ = tx.Rollback()
+			var existingHash string
+			if rerr := s.db.QueryRowContext(ctx, `SELECT request_hash FROM financial_adjustments WHERE clinic_id=$1 AND idempotency_key=$2 AND kind='return'`, clinicID, idemKey).Scan(&existingHash); rerr == nil {
+				if existingHash != "" && existingHash != reqHash {
+					return fault.New(fault.CodeIdempotencyConflict, op, 409, nil)
+				}
+				return nil
+			}
+		}
 		return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
 	}
 	// Any return exceeding the open unpaid balance must be recorded as an explicit refund.
 	if remainingToCancel > 0 {
 		if _, err := tx.ExecContext(
 			ctx,
-			`INSERT INTO financial_adjustments(clinic_id, sale_id, kind, amount_cents, effective_at, reason, actor_account_id, idempotency_key)
-VALUES($1,$2,'refund',$3,$4,$5,$6,$7)`,
-			clinicID, saleID, remainingToCancel, effectiveAt, reason, actor, idemKey,
+			`INSERT INTO financial_adjustments(clinic_id, sale_id, kind, amount_cents, effective_at, reason, actor_account_id, idempotency_key, request_hash)
+VALUES($1,$2,'refund',$3,$4,$5,$6,$7,$8)`,
+			clinicID, saleID, remainingToCancel, effectiveAt, reason, actor, idemKey, reqHash,
 		); err != nil {
 			return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
 		}
@@ -495,6 +587,10 @@ func (s Store) ConsumePackageSession(ctx context.Context, clinicID, actorID, ent
 	}
 	usedAt = usedAt.UTC()
 	idemKey := strings.TrimSpace(idempotencyKey)
+	reqHash := ""
+	if idemKey != "" {
+		reqHash = hashPackageUseRequest(entitlementID, appointmentID)
+	}
 
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -503,13 +599,16 @@ func (s Store) ConsumePackageSession(ctx context.Context, clinicID, actorID, ent
 	defer func() { _ = tx.Rollback() }()
 
 	if idemKey != "" {
-		var exists bool
-		err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM package_uses WHERE clinic_id=$1 AND idempotency_key=$2)`, clinicID, idemKey).Scan(&exists)
-		if err != nil {
-			return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
-		}
-		if exists {
+		var existingHash string
+		err := tx.QueryRowContext(ctx, `SELECT request_hash FROM package_uses WHERE clinic_id=$1 AND idempotency_key=$2`, clinicID, idemKey).Scan(&existingHash)
+		if err == nil {
+			if existingHash != "" && existingHash != reqHash {
+				return fault.New(fault.CodeIdempotencyConflict, op, 409, nil)
+			}
 			return nil
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
 		}
 	}
 
@@ -541,10 +640,20 @@ func (s Store) ConsumePackageSession(ctx context.Context, clinicID, actorID, ent
 	}
 	if _, err := tx.ExecContext(
 		ctx,
-		`INSERT INTO package_uses(clinic_id, entitlement_id, appointment_id, actor_account_id, used_at, idempotency_key)
-VALUES($1,$2,$3,$4,$5,$6)`,
-		clinicID, entitlementID, appt, actor, usedAt, idemKey,
+		`INSERT INTO package_uses(clinic_id, entitlement_id, appointment_id, actor_account_id, used_at, idempotency_key, request_hash)
+VALUES($1,$2,$3,$4,$5,$6,$7)`,
+		clinicID, entitlementID, appt, actor, usedAt, idemKey, reqHash,
 	); err != nil {
+		if idemKey != "" && isUniqueViolation(err) {
+			_ = tx.Rollback()
+			var existingHash string
+			if rerr := s.db.QueryRowContext(ctx, `SELECT request_hash FROM package_uses WHERE clinic_id=$1 AND idempotency_key=$2`, clinicID, idemKey).Scan(&existingHash); rerr == nil {
+				if existingHash != "" && existingHash != reqHash {
+					return fault.New(fault.CodeIdempotencyConflict, op, 409, nil)
+				}
+				return nil
+			}
+		}
 		return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO audit_events(clinic_id, actor_account_id, action, resource_type, resource_id) VALUES($1,$2,'package.consumed','package_entitlement',$3)`, clinicID, actor, entitlementID); err != nil {
@@ -618,6 +727,9 @@ func (s Store) GetDetail(ctx context.Context, clinicID, saleID int64) (SaleDetai
 		}
 		d.Items = append(d.Items, it)
 	}
+	if err := itemRows.Err(); err != nil {
+		return SaleDetail{}, fault.New(fault.CodeDatabaseQueryFailed, "billing.get_detail", 503, err)
+	}
 
 	instRows, err := s.db.QueryContext(ctx, `SELECT id, sequence_no, due_on::text, amount_cents, paid_cents, cancelled_cents FROM installments WHERE clinic_id=$1 AND sale_id=$2 ORDER BY sequence_no`, clinicID, saleID)
 	if err != nil {
@@ -630,6 +742,9 @@ func (s Store) GetDetail(ctx context.Context, clinicID, saleID int64) (SaleDetai
 			return SaleDetail{}, fault.New(fault.CodeDatabaseQueryFailed, "billing.get_detail", 503, err)
 		}
 		d.Installments = append(d.Installments, in)
+	}
+	if err := instRows.Err(); err != nil {
+		return SaleDetail{}, fault.New(fault.CodeDatabaseQueryFailed, "billing.get_detail", 503, err)
 	}
 
 	payRows, err := s.db.QueryContext(ctx, `SELECT id, installment_id, amount_cents, method, received_at FROM payments WHERE clinic_id=$1 AND sale_id=$2 ORDER BY received_at, id`, clinicID, saleID)
@@ -644,6 +759,9 @@ func (s Store) GetDetail(ctx context.Context, clinicID, saleID int64) (SaleDetai
 		}
 		d.Payments = append(d.Payments, p)
 	}
+	if err := payRows.Err(); err != nil {
+		return SaleDetail{}, fault.New(fault.CodeDatabaseQueryFailed, "billing.get_detail", 503, err)
+	}
 
 	adjRows, err := s.db.QueryContext(ctx, `SELECT id, kind, amount_cents, effective_at, reason FROM financial_adjustments WHERE clinic_id=$1 AND sale_id=$2 ORDER BY effective_at, id`, clinicID, saleID)
 	if err != nil {
@@ -657,6 +775,9 @@ func (s Store) GetDetail(ctx context.Context, clinicID, saleID int64) (SaleDetai
 		}
 		d.Adjustments = append(d.Adjustments, a)
 	}
+	if err := adjRows.Err(); err != nil {
+		return SaleDetail{}, fault.New(fault.CodeDatabaseQueryFailed, "billing.get_detail", 503, err)
+	}
 
 	entRows, err := s.db.QueryContext(ctx, `SELECT id, sale_id, client_id, package_name, total_sessions, remaining_sessions FROM package_entitlements WHERE clinic_id=$1 AND sale_id=$2 ORDER BY id`, clinicID, saleID)
 	if err != nil {
@@ -669,6 +790,9 @@ func (s Store) GetDetail(ctx context.Context, clinicID, saleID int64) (SaleDetai
 			return SaleDetail{}, fault.New(fault.CodeDatabaseQueryFailed, "billing.get_detail", 503, err)
 		}
 		d.Entitlements = append(d.Entitlements, e)
+	}
+	if err := entRows.Err(); err != nil {
+		return SaleDetail{}, fault.New(fault.CodeDatabaseQueryFailed, "billing.get_detail", 503, err)
 	}
 	return d, nil
 }
