@@ -128,3 +128,28 @@ go test -tags nodynamic -count=1 -v -run '^TestTimelineScale$' ./internal/client
 RUN_BROWSER=1 go test -tags nodynamic -count=1 -timeout=5m -v ./internal/platform/web -run '^(TestBrowserAcceptance|TestCareBrowser)$'
 CGO_ENABLED=0 go build -tags nodynamic -trimpath -o /tmp/tlweb ./cmd/web
 ```
+
+## Visitas e saldos
+
+20/12/2026 · [Código e testes](https://github.com/Messyas/saas-estetica/commit/4b57e8068bdfac683ee02ca470986df90be54005) · Go 1.27.5, PostgreSQL 17 descartável, Chromium e dados fictícios.
+
+| ID | Resultado local | Evidência e limites |
+|---|---|---|
+| R01.4 | PASS | TestClientsMonthlyTrackingHTTPAndRoleGating, TestOverviewLocalMonthAndReturn e TestBillingHTTPFlowsRoleAndClinicIsolation. O resumo autorizado usa uma consulta financeira. Cobre troca de mês em Manaus, devolução com reembolso, vencido, saldo zero, revogação e resposta HTMX para operação sem permissão financeira. |
+| R02.3 e R03.1 | PASS | TestCaseVisitProgress exercita abertura contextual, vínculo, reenvio e recusa de outra cliente, reserva cancelada ou anterior à chegada. Também valida lote, validade e referência à visita na evolução. Ver [roteiro](CARE_LOCAL.md). |
+| R02.4 | PASS | TestCareJourney disputa a versão do plano. TestCaseVisitProgress verifica proposta preservada no 409, bloqueio de UPDATE, motivo obrigatório e repetição sem duplicação. TestCareBrowser registra adendo em largura de 390 px. A evolução é final ao salvar. Rascunhos não fazem parte deste resultado. |
+| R02.6 | PASS | TestCaseVisitProgress verifica a mudança de uma para duas visitas concluídas, meta de três e satisfação sem exibir o texto da nota na anamnese. TestCareBrowser salva frequência e data previstas. Não cria agenda automática. |
+| R03.3 | PARTIAL | TestPackageVisitGuard reproduziu dois débitos simultâneos com chaves distintas e vínculos inválidos. Após a correção apenas um débito passa. Falta a escolha integrada de encerramento e a prova de concorrência entre alternativas. |
+| R03.4 | PASS | TestMandatoryPackageAccountingExample valida venda de R$ 600, entradas de R$ 200 em cada mês e consumo em abril. A ficha mostra quatro sessões, R$ 200 em aberto e zero em compras de abril até a venda de R$ 50. |
+
+O teste de volume gerou 5.000 vendas antigas e uma atual. Média local de 5,60 ms em 20 chamadas de Overview após aquecimento, sem detector de corrida. É uma medição da consulta com leitura do resultado. Não mede latência HTTP, percentis de produção ou carga simultânea.
+
+A suíte com detector de corrida passou nos 16 pacotes. Os dois testes de navegador passaram, com 18 verificações automatizadas do axe nos estados percorridos. A cobertura inclui caminhos HTML sem JavaScript, plano, histórico, adendo e assinatura simulada. A bateria automatizada não substitui uma auditoria manual de acessibilidade. Nenhum deploy ou envio externo foi executado.
+
+```sh
+go vet ./...
+go test -tags nodynamic -race -count=1 -shuffle=on ./...
+go test -tags nodynamic -count=1 -v -run 'TestOverviewLocalMonthAndReturn|TestClientsMonthlyTrackingHTTPAndRoleGating' ./internal/billing ./internal/platform/web
+RUN_BROWSER=1 go test -tags nodynamic -count=1 -timeout=6m -v ./internal/platform/web -run '^(TestBrowserAcceptance|TestCareBrowser)$'
+CGO_ENABLED=0 go build -tags nodynamic -trimpath -o /tmp/studio ./cmd/web
+```

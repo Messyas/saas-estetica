@@ -52,7 +52,7 @@ A página /clients/{id} e o fragmento /clients/{id}/detail usam o mesmo parâmet
 
 | Seção | Conteúdo solicitado | Acesso |
 |---|---|---|
-| overview ou ausência | Próxima visita e pendências por papel. Sem formulário, histórico ou vendas recentes. | Membro ativo |
+| overview ou ausência | Próxima visita, canal, autorização de contato e pendências por papel. Sem formulário, histórico ou vendas recentes. | Membro ativo |
 | timeline | [Histórico](TABLES.md#histórico-da-cliente) com 25 eventos por página e filtros de origem | Membro ativo. Vendas, pagamentos, ajustes e pacotes apenas com acesso financeiro. |
 | profile | Cadastro, observações e retorno. Edição, alertas de duplicidade e opções de profissionais para operação. | Membro ativo, escrita por operação |
 | visits | Dez agendamentos mais recentes por início e ID | Membro ativo |
@@ -60,7 +60,7 @@ A página /clients/{id} e o fragmento /clients/{id}/detail usam o mesmo parâmet
 | finance | Dez vendas mais recentes | Financeiro ou responsável da clínica |
 | packages | Dez pacotes mais recentes e saldo de sessões | Financeiro ou responsável da clínica |
 
-Parâmetro desconhecido resulta em 400. Subseção financeira sem papel resulta em 403. O resumo consulta a pendência de pagamento somente com permissão. Para navegar pelos eventos além das listas recentes, abra Histórico. O valor de um evento financeiro é o valor daquele registro, sem recalcular o saldo. A entrada de [atendimento](CARE_LOCAL.md) é independente e só aparece quando o módulo está habilitado para a conta. Não adicionar respostas da anamnese à ficha comercial.
+Parâmetro desconhecido resulta em 400. Subseção financeira sem papel resulta em 403. O resumo financeiro exige permissão antes da consulta. Compras incluem vendas confirmadas no mês local da clínica até agora, descontadas as devoluções vinculadas a essas vendas. O reembolso correspondente não é deduzido novamente. Saldo em aberto, atraso, próximo vencimento e sessões disponíveis são valores atuais de todos os meses. Uma parcela de hoje entra no próximo vencimento. O atraso começa após a data local. Uma sessão de pacote vinculada a uma reserva só pode ser debitada uma vez por visita, mesmo com chaves diferentes. A operação avulsa sem reserva continua dependendo da chave de repetição. Para navegar pelos eventos além das listas recentes, abra Histórico. O valor de um evento financeiro é o valor daquele registro, sem recalcular o saldo. A entrada de [atendimento](CARE_LOCAL.md) é independente e só aparece quando o módulo está habilitado para a conta. Não adicionar respostas da anamnese à ficha comercial.
 
 ### Extensão de perfil opcional · R01.5, R04.9, R09.7 e R09.8
 

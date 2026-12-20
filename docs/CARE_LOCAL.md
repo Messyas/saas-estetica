@@ -56,3 +56,15 @@ go build -tags nodynamic ./...
 ```
 
 O teste inicial encontrou 404 na rota ausente. O teste de histórico falhou enquanto o segundo tratamento não persistia. A jornada de navegador também revelou campos repetidos indevidamente pelo fallback HTML. Os testes cobrem isolamento, revogação, escrita concorrente do plano, decisão única, recusa, expiração e assinatura simulada. Não representam aprovação das fases clínicas completas.
+
+## Visitas, plano e evolução · migração 0015
+
+Na agenda, registre uma chegada e abra Atendimento pelo detalhe da reserva. A rota aceita o parâmetro `appointment` para reservas em espera, em atendimento ou concluídas. A clínica e a cliente devem coincidir. Selecionar um caso apenas abre sua ficha. A responsável pode vinculá-lo pelo botão explícito ou iniciar outra anamnese. Cada queixa nova fica ligada à mesma visita. Reabrir a reserva recupera o vínculo acessível mais recente. Se não houver vínculo acessível, a tela oferece os casos que a pessoa pode consultar.
+
+Uma reserva tem no máximo um encontro. A tabela `care_case_visits` permite associar vários casos ao encontro e vários encontros ao caso. A migração copia as associações iniciais com reserva e preserva a origem em `care_cases.encounter_id`. A chave composta impede vínculos repetidos. A consulta de progresso conta apenas reservas concluídas, inclusive se a conclusão ocorrer depois do vínculo. A frequência e a próxima data são previsões manuais. A previsão não cria agendamento. A contagem é cumulativa por caso, inclusive após revisão da meta. O saldo comercial continua independente.
+
+Para testar, vincule uma reserva concluída e outra em espera ao mesmo caso. Defina três sessões e confira uma realizada e duas restantes. Conclua a segunda e reabra a ficha. Verifique duas realizadas e uma restante. Registre uma evolução com lote, validade e satisfação. Confira as últimas cinco avaliações no plano e o histórico paginado no prontuário. Uma nota inserida fora do contexto de reserva continua permitida e não altera a contagem.
+
+Cada evolução salva é definitiva. A correção exige motivo e complemento em um adendo vinculado. Abra o plano em duas abas e salve versões diferentes. A segunda resposta deve devolver HTTP 409, exibir a versão atual e manter a proposta editável para revisão explícita. A nova gravação exige a versão atual. O termo de demonstração incorpora as previsões vigentes. Os termos já decididos continuam imutáveis.
+
+Não usar dados reais. A decisão de ativação clínica, os questionários versionados, os rascunhos e a transferência formal de responsabilidade seguem no [checklist](ROADMAP.md).

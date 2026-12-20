@@ -1,6 +1,6 @@
 # Checklist de entrega do Estúdio
 
-Revisão de 20/12/2026 sobre [3db0bc3](https://github.com/Messyas/saas-estetica/commit/3db0bc30c617e5c0366fc1caf2acc33f689b10a0). O MVP local já cobre a gestão comercial básica. O atendimento permanece em demonstração com dados fictícios. **Próxima entrega sugerida: R01.4, resumo de compras, sessões, vencimentos e preferências por perfil.**
+Revisão de 20/12/2026 sobre [3db0bc3](https://github.com/Messyas/saas-estetica/commit/3db0bc30c617e5c0366fc1caf2acc33f689b10a0). O MVP local já cobre a gestão comercial básica. O atendimento permanece em demonstração com dados fictícios. **Próxima entrega sugerida · R02.1, questionários versionados por procedimento. R01.5 depende das decisões de R04.9.**
 
 Este é o índice de trabalho. O [MVP](MVP.md) define o contrato funcional e a [implementação](IMPLEMENTATION.md) registra as dependências. R01–R13 identificam as prioridades desta revisão. As fases originais e C0–C6 continuam identificando os pré-requisitos. P0 é o núcleo da jornada, P1 reúne extensões e preparação operacional, P2 cobre evolução comercial. As extensões são propostas, sem ampliar automaticamente os requisitos do piloto.
 
@@ -57,7 +57,7 @@ flowchart TD
 - [x] R01.1 [Evidência local](TEST_REPORT.md#r011). Evoluir a ficha existente em /clients/{id}. Mostrar próxima visita, pendências autorizadas e ações rápidas. Testar perfis comercial, financeiro e clínico, cliente arquivada, acesso cruzado e estado vazio. Nenhum dado clínico deve aparecer no HTML comercial.
 - [x] R01.2 [Evidência local](TEST_REPORT.md#r012). Organizar visão geral, dados pessoais, histórico, atendimentos, anamnese, prontuários, fotos, documentos, financeiro, pacotes e comunicação. Cada seção secundária deve ter URL navegável, autorização no servidor e carregamento sob demanda.
 - [x] R01.3 [Evidência local](TEST_REPORT.md#r013). Unificar a linha do tempo com autoria, origem, data local e cursor estável. Verificar eventos simultâneos, retorno à lista, filtros e histórico sem JS. Medir consultas e impedir N+1.
-- [ ] R01.4 Mostrar compras do mês, sessões disponíveis, vencimentos e preferências apenas a quem tem permissão. Distinguir presença de pagamento e de compra.
+- [x] R01.4 [Evidência local](TEST_REPORT.md#visitas-e-saldos). Mostrar compras do mês, sessões disponíveis, vencimentos e preferências apenas a quem tem permissão. Distinguir presença de pagamento e de compra.
 - [ ] R01.5 Criar seção opcional de [preferências e perfil](CLIENT_PROFILE.md) após R04.9. Separar interesses, horários, canal e tratamento. Aceitar recusa e cadastro sem respostas. Não expor dados no resumo.
 
 ### R02 · Anamnese, evolução e tratamento
@@ -66,20 +66,20 @@ flowchart TD
 
 - [ ] R02.1 Versionar questionários por procedimento, perguntas condicionais e respostas. Prever alergias, medicamentos, intervenções, contraindicações relatadas, início aproximado e evolução dos sintomas. Preservar a versão respondida.
 - [ ] R02.2 Permitir retomar rascunho com múltiplas queixas e tratamentos prévios. Distinguir data desconhecida de aproximada, campo vazio de zero e dor de satisfação.
-- [ ] R02.3 Associar o mesmo caso a várias visitas. Registrar objetivos, metas, frequência, técnicas, equipamento, produtos, lote, validade, intercorrências e orientações com autoria e data.
-- [ ] R02.4 Finalizar evolução, impedir sobrescrita e acrescentar adendo com motivo. Duas edições conflitantes devem preservar o conteúdo e oferecer revisão.
+- [x] R02.3 [Evidência local](TEST_REPORT.md#visitas-e-saldos). Associar o mesmo caso a várias visitas. Registrar objetivos, metas, frequência, técnicas, equipamento, produtos, lote, validade, intercorrências e orientações com autoria e data.
+- [x] R02.4 [Evidência local](TEST_REPORT.md#visitas-e-saldos). Finalizar evolução, impedir sobrescrita e acrescentar adendo com motivo. Duas edições conflitantes devem preservar o conteúdo e oferecer revisão.
 - [ ] R02.5 Aceitar convites, transferir responsabilidade, revogar acessos e testar leitura restrita por caso, inclusive entre casos da mesma pessoa.
-- [ ] R02.6 Acompanhar sessões previstas, realizadas, restantes, próxima data e satisfação ao longo do plano. Separar o plano terapêutico do saldo comercial.
+- [x] R02.6 [Evidência local](TEST_REPORT.md#visitas-e-saldos). Acompanhar sessões previstas, realizadas, restantes, próxima data e satisfação ao longo do plano. Separar o plano terapêutico do saldo comercial.
 - [ ] R02.7 Evoluir a comparação fotográfica entre visitas e páginas com divisor acessível, zoom sincronizado, datas, região, ângulo e posição. Separar autorização da galeria de autorização publicitária.
 
 ### R03 · Da agenda ao retorno
 
 [AG-01, AG-02, CAT-01, FIN-01 a FIN-03, AL-01](MVP.md) · CARE-08 e CARE-10
 
-- [ ] R03.1 Abrir a ficha contextual da reserva após a chegada, selecionar caso ou iniciar anamnese e retomar a visita sem duplicá-la. Impedir vínculo a outra cliente e a reserva cancelada.
+- [x] R03.1 [Evidência local](TEST_REPORT.md#visitas-e-saldos). Abrir a ficha contextual da reserva após a chegada, selecionar caso ou iniciar anamnese e retomar a visita sem duplicá-la. Impedir vínculo a outra cliente e a reserva cancelada.
 - [ ] R03.2 Exibir etapas pendentes, procedimento, satisfação, conclusão e retorno. Distinguir recusa de termo, cancelamento, falta e sessão realizada.
-- [ ] R03.3 Oferecer venda, consumo de pacote ou encerramento sem cobrança. Repetir a requisição em paralelo sem duplicar venda, sessão, recebimento ou alerta.
-- [ ] R03.4 Testar pacote de R$ 600 em março, R$ 200 recebidos em março e mais R$ 200 em abril. A sessão de abril deixa R$ 200 em aberto e zero de faturamento novo. Só uma nova compra altera o indicador mensal.
+- [ ] R03.3 Oferecer venda, consumo de pacote ou encerramento sem cobrança. Repetir a requisição em paralelo sem duplicar venda, sessão, recebimento ou alerta. [Parcial](TEST_REPORT.md#visitas-e-saldos) · débito protegido por visita. Falta integrar a escolha de encerramento e testar as alternativas em conjunto.
+- [x] R03.4 [Evidência local](TEST_REPORT.md#visitas-e-saldos). Testar pacote de R$ 600 em março, R$ 200 recebidos em março e mais R$ 200 em abril. A sessão de abril deixa R$ 200 em aberto e zero de faturamento novo. Só uma nova compra altera o indicador mensal.
 - [ ] R03.5 Agendar retorno e encaminhar pendências privadas para a equipe autorizada. Confirmar que nenhum evento clínico cria automaticamente uma campanha.
 
 ### R04 · Privacidade, documentos e segurança
@@ -197,5 +197,5 @@ Proposta de extensão de [CAT-01 e FIN](MVP.md). Definir regras de unidade, esto
 
 1. Ler [instruções](../AGENTS.md) e [prompt de continuação](PROMPT_CONTINUACAO.md). Escolher um ID e conferir a versão atual. Se já houver implementação, testar a lacuna antes de alterar.
 2. Escrever o cenário de aceitação, reproduzir a falha, implementar a menor entrega completa e refatorar. Executar [testes transversais](TESTING.md) e a matriz do domínio.
-3. Registrar, por exemplo, `R01.4 | PARTIAL | SHA | teste e resultado | limitação | próxima ação`. Substituir os campos por evidência real. Manter a caixa aberta enquanto houver requisito obrigatório sem prova.
+3. Registrar, por exemplo, `R03.3 | PARTIAL | SHA | teste e resultado | limitação | próxima ação`. Substituir os campos por evidência real. Manter a caixa aberta enquanto houver requisito obrigatório sem prova.
 4. Atualizar este documento e os contratos afetados na mesma entrega. A próxima pessoa deve encontrar a pendência pelo ID sem depender do histórico de conversa.
