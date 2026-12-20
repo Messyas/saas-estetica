@@ -65,7 +65,7 @@ func New(db *sql.DB, log *slog.Logger, secure bool) http.Handler {
 		logger:       log,
 	}
 	m := http.NewServeMux()
-	for _, name := range []string{"ui.css", "theme.js", "ui.js", "htmx.min.js", "js/dialog.js", "js/combobox.js", "js/dashboard.js"} {
+	for _, name := range []string{"ui.css", "proposals.css", "theme.js", "ui.js", "htmx.min.js", "js/dialog.js", "js/combobox.js", "js/dashboard.js"} {
 		asset := name
 		m.HandleFunc("GET /assets/"+asset, func(w http.ResponseWriter, r *http.Request) {
 			if len(asset) > 3 && asset[len(asset)-3:] == ".js" {
@@ -80,6 +80,18 @@ func New(db *sql.DB, log *slog.Logger, secure bool) http.Handler {
 			return
 		}
 		render(w, http.StatusOK, view{DevComponents: true, Clinic: "Estúdio Demo"})
+	})
+	m.HandleFunc("GET /_dev/proposals/{variant}", func(w http.ResponseWriter, r *http.Request) {
+		if os.Getenv("APP_ENV") != "local" {
+			reject(w, fault.CodeResourceNotFound, "dev.proposals", http.StatusNotFound)
+			return
+		}
+		variant := r.PathValue("variant")
+		if variant != "a" && variant != "b" && variant != "c" {
+			reject(w, fault.CodeResourceNotFound, "dev.proposals", http.StatusNotFound)
+			return
+		}
+		render(w, http.StatusOK, view{DevProposal: variant, Clinic: "Estúdio Aurora Estética"})
 	})
 	m.HandleFunc("GET /health/ready", func(w http.ResponseWriter, r *http.Request) {
 		ctx, c := context.WithTimeout(r.Context(), 2*time.Second)

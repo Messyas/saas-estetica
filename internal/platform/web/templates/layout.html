@@ -6,17 +6,19 @@
   <meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"historyCacheSize":0,"historyRestoreAsHxRequest":false}'>
   <title>Estúdio · {{.PageTitle}}</title>
   <link rel="stylesheet" href="/assets/ui.css">
+  {{if .DevProposal}}<link rel="stylesheet" href="/assets/proposals.css">{{end}}
   <script src="/assets/theme.js"></script>
   {{if not .Demo}}<script defer src="/assets/htmx.min.js"></script><script type="module" src="/assets/ui.js"></script>{{end}}
 </head>
 <body hx-history="false">
-  <div id="shell" class="shell{{if and (not .Clinic) (not .Admin) (not .Account) (not .DevComponents)}} shell--auth{{end}}">
-    {{if .Admin}}{{template "admin-navigation" .}}{{else if or .Clinic .DevComponents}}{{template "navigation" .}}{{end}}
+  <div id="shell" class="shell{{if and (not .Clinic) (not .Admin) (not .Account) (not .DevComponents) (not .DevProposal)}} shell--auth{{end}}">
+    {{if .Admin}}{{template "admin-navigation" .}}{{else if or .Clinic .DevComponents .DevProposal}}{{template "navigation" .}}{{end}}
     <main class="workspace" id="agenda">
       {{template "topbar" .}}
       <div class="workspace__body stack"{{if or .TeamNew .TeamRolesPage .ClientNew .AppointmentNew .SaleNew}} hx-disable{{end}}>
         {{if .AdminClinics}}{{template "admin-clinics" .}}
         {{else if .Admin}}{{template "admin" .}}
+        {{else if .DevProposal}}{{template "dev-proposals" .}}
         {{else if .DevComponents}}{{template "dev-components" .}}
         {{else if .ClinicDashboard}}{{template "dashboard" .}}
         {{else if .TeamNew}}{{template "team-new-page" .}}

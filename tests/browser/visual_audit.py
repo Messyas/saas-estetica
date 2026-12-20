@@ -69,16 +69,6 @@ def main() -> int:
         page = ctx.new_page()
         page.set_default_timeout(12000)
 
-        page.goto(f"{base}/login", wait_until="networkidle")
-        if args.mode == "audit":
-            results.append(audit_page(page, "login-1440-light"))
-            page.screenshot(path=str(out_dir / "login_1440_light.png"), full_page=False)
-
-        page.fill('input[name="email"]', args.email)
-        page.fill('input[name="password"]', args.password)
-        page.click('form[action="/login"] button')
-        page.wait_for_load_state("networkidle")
-
         if args.mode == "proposals":
             for prop in ["a", "b", "c"]:
                 page.set_viewport_size({"width": 1440, "height": 900})
@@ -95,6 +85,14 @@ def main() -> int:
                 results.append(audit_page(page, f"proposal-{prop}-390-light"))
                 page.screenshot(path=str(out_dir / f"proposal_{prop}_390_light.png"), full_page=False)
         else:
+            page.goto(f"{base}/login", wait_until="networkidle")
+            results.append(audit_page(page, "login-1440-light"))
+            page.screenshot(path=str(out_dir / "login_1440_light.png"), full_page=False)
+
+            page.fill('input[name="email"]', args.email)
+            page.fill('input[name="password"]', args.password)
+            page.click('form[action="/login"] button')
+            page.wait_for_load_state("networkidle")
             routes = [
                 ("/dashboard", "dashboard"),
                 ("/appointments", "agenda"),

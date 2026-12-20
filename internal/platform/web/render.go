@@ -139,14 +139,19 @@ type view struct {
 	AdminClinicMonth                          string
 	Demo                                      bool
 	DevComponents                             bool
+	DevProposal                               string
 	Rows                                      [][4]string
 }
 
 // PageTitle resolves the localized page title without fragile chained conditionals in templates.
 func (v view) PageTitle() string {
 	switch {
+	case v.DevProposal != "":
+		return "Proposta visual"
 	case v.DevComponents:
 		return "Componentes"
+	case v.DevComponents || v.DevProposal != "":
+		return ""
 	case v.AdminClinics:
 		return "Clínicas da plataforma"
 	case v.Admin:
@@ -199,6 +204,8 @@ func (v view) PageTitle() string {
 // ActiveSection identifies the highlighted sidebar destination.
 func (v view) ActiveSection() string {
 	switch {
+	case v.DevComponents || v.DevProposal != "":
+		return ""
 	case v.AdminClinics:
 		return "admin-clinics"
 	case v.Admin:

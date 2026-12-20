@@ -53,13 +53,27 @@ Apesar da boa fundação técnica e estrutural, a inspeção visual real das cap
 
 ## 3. Critérios de Avaliação das Três Propostas (Fase 3)
 
-As três propostas locais (`/_dev/proposals/a`, `/_dev/proposals/b`, `/_dev/proposals/c`) serão comparadas usando exatamente o mesmo conjunto de dados (Dashboard + Clientes) em desktop 1440px (light/dark) e mobile 390px, avaliadas por:
-1. Legibilidade e escaneabilidade.
-2. Acessibilidade (WCAG 2.2 AA, contraste e foco).
-3. Densidade operacional sem sobrecarga cognitiva.
-4. Clareza de hierarquia financeira vs. operacional.
-5. Consistência de componentes e facilidade de manutenção em SCSS/HTMX.
-6. Performance (zero overhead extra de runtime).
-7. Adequação ao público de clínicas de estética (profissionalismo + acolhimento).
+As três propostas locais (`/_dev/proposals/a`, `/_dev/proposals/b`, `/_dev/proposals/c`, restritas a `APP_ENV=local`) foram renderizadas com o mesmo conjunto de dados e capturadas em `docs/screenshots/redesign/proposals/` (`1440px` light/dark e `390px` mobile).
 
-*(A matriz comparativa e a decisão fundamentada serão registradas na seção 4 logo após a captura e inspeção das três propostas.)*
+### Matriz Comparativa
+
+| Critério | Proposta A (AbacatePay + Geist) | Proposta B (Linear Compacto) | Proposta C (Mangomint Editorial) |
+| --- | --- | --- | --- |
+| **Legibilidade e escaneabilidade** | **Excelente** — faixa unificada com divisórias finas, sem competição de bordas | Muito boa — compacta, rótulos micro em caixa alta | Boa — mais espaçosa, porém menos densidade por dobra |
+| **Acessibilidade (WCAG 2.2 AA)** | **Excelente** — contraste limpo em light e dark sem gradientes de fundo | Excelente — alto contraste neutro | Boa — gradiente rosado exige cuidado extra em dark mode |
+| **Densidade operacional** | **Ótima** — 4 KPIs + clientes + agenda visíveis na 1ª dobra (1440px) | Alta — ideal para listas e navegação por teclado | Média — 2 cards grandes consomem mais altura vertical |
+| **Hierarquia financeira vs. operacional** | **Clara** — faturamento, caixa com barra real, a receber e agenda lado a lado | Boa, porém menos destaque visual para valores financeiros | Forte no financeiro, mas comprime detalhes de vencidos |
+| **Manutenção SCSS/HTMX & Performance** | **Excelente** — apenas tokens e divisórias CSS, zero overhead | Excelente — simples e modular | Boa — requer regras extras de gradiente por tema |
+| **Adequação a clínicas de estética** | Muito boa — transmite precisão, confiança e leveza | Técnica demais isoladamente | **Excelente** — avatares, acolhimento e foco na agenda |
+
+### Achados de Refinamento Detectados nas Capturas das Propostas
+1. **Truncamento de contato em painéis divididos (`proposal_a_1440_light.png`):** em tabelas dentro de colunas divididas, `.person__sub` precisa de `overflow: hidden; text-overflow: ellipsis` para nunca comprimir a coluna monetária à direita.
+2. **Quebra de `R$` no mobile 2×2 (`proposal_a_390_light.png`):** valores monetários em grade 2×2 mobile devem usar `font-size: clamp(1rem, 4.2vw, 1.55rem); white-space: nowrap` para manter `R$ 15.850,00` sempre em uma única linha.
+
+### Decisão Fundamentada (Síntese Escolhida)
+**Base Proposta A (AbacatePay + Vercel Geist)** combinada com:
+- **Ergonomia operacional da Proposta B (Linear):** paleta de comandos `⌘K` / `Ctrl+K`, pontos semânticos de status, botões secundários com hover neutro e toolbars compactas.
+- **Calor de clínica da Proposta C (Mangomint):** avatares de iniciais, agenda visual por colunas de profissionais, blocos proporcionais por duração e ficha lateral confortável.
+
+Esta combinação preserva identidade própria do **Estúdio** (crimson como cor de marca sem roxo/neon/gradientes decorativos), garante contraste calibrado em light e dark e mantém o orçamento de assets folgado (`ui.css <= 20 KiB` gzip).
+

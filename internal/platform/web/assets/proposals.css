@@ -1,0 +1,121 @@
+/* Local-only visual proposal comparison styles (not bundled into production ui.css) */
+.prop-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: .75rem 1rem;
+  border-radius: .75rem;
+  border: 1px solid var(--line);
+  background: var(--surface-subtle);
+}
+.prop-banner__tabs { display: inline-flex; gap: .375rem; flex-wrap: wrap; }
+.prop-tab {
+  display: inline-flex; align-items: center; gap: .375rem;
+  padding: .375rem .75rem; border-radius: .5rem;
+  font-size: .8125rem; font-weight: 600; text-decoration: none;
+  color: var(--muted); border: 1px solid transparent;
+}
+.prop-tab:hover { color: var(--text); background: var(--surface); }
+.prop-tab--active { background: var(--primary); color: #fff; }
+.prop-tab--active:hover { background: var(--primary-hover); color: #fff; }
+
+/* Shared proposal primitives */
+.prop-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: 1px solid var(--line);
+  border-radius: .875rem;
+  background: var(--surface);
+  overflow: hidden;
+}
+.prop-kpi-cell {
+  padding: 1.125rem 1.25rem;
+  border-inline-end: 1px solid var(--line);
+  display: flex; flex-direction: column; gap: .35rem;
+}
+.prop-kpi-cell:last-child { border-inline-end: 0; }
+.prop-kpi-cell__label { font-size: .75rem; font-weight: 600; color: var(--muted); }
+.prop-kpi-cell__val { font-size: 1.625rem; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: var(--text); }
+.prop-kpi-cell__sub { font-size: .75rem; color: var(--muted); }
+.prop-bar { height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; margin-top: .25rem; }
+.prop-bar__fill { height: 100%; border-radius: 999px; background: var(--primary); width: 35%; }
+.prop-bar__fill--emerald { background: var(--positive); width: 68%; }
+
+.prop-grid-2 { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, .95fr); gap: 1rem; }
+.prop-avatar {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 2rem; height: 2rem; border-radius: 999px; flex-shrink: 0;
+  font-size: .75rem; font-weight: 700; background: var(--tint); color: var(--accent);
+}
+.prop-person { display: flex; align-items: center; gap: .625rem; min-width: 0; }
+.prop-person__meta { min-width: 0; }
+.prop-person__name { display: block; font-weight: 600; color: var(--text); }
+.prop-person__sub { display: block; font-size: .75rem; color: var(--muted); white-space: nowrap; }
+.prop-dot { width: 8px; height: 8px; border-radius: 999px; display: inline-block; flex-shrink: 0; }
+.prop-dot--ok { background: var(--positive); }
+.prop-dot--warn { background: var(--waiting); }
+.prop-dot--err { background: var(--danger); }
+
+/* Proposal A: AbacatePay + Geist Fintech Minimalism */
+.proposal--a {
+  --prop-bg: #ffffff;
+  --prop-card-radius: .875rem;
+}
+.proposal--a .prop-kpi-strip { border-radius: .875rem; box-shadow: 0 1px 2px rgb(0 0 0 / .03); }
+.proposal--a .prop-kpi-cell__val { font-size: 1.75rem; }
+.proposal--a .panel { border-radius: .875rem; padding: 1.25rem; }
+
+/* Proposal B: Linear Compact Operational */
+.proposal--b .prop-kpi-strip {
+  border-radius: .5rem;
+  background: var(--surface-subtle);
+}
+.proposal--b .prop-kpi-cell { padding: .75rem 1rem; gap: .15rem; }
+.proposal--b .prop-kpi-cell__label { text-transform: uppercase; letter-spacing: .04em; font-size: .6875rem; }
+.proposal--b .prop-kpi-cell__val { font-size: 1.25rem; }
+.proposal--b .panel { border-radius: .5rem; padding: .875rem 1rem; }
+.proposal--b .data-table thead th,
+.proposal--b .data-table tbody td { padding: .45rem .75rem; font-size: .8125rem; }
+.proposal--b .prop-kbd {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: .6875rem; padding: .1rem .35rem; border-radius: .25rem;
+  border: 1px solid var(--line-strong); color: var(--muted);
+}
+
+/* Proposal C: Mangomint Editorial Clinic */
+.proposal--c {
+  --canvas: #faf8f7;
+  --surface-subtle: #f5f1ef;
+}
+:root[data-theme="dark"] .proposal--c {
+  --canvas: #141112;
+  --surface-subtle: #1d181a;
+}
+.proposal--c .prop-hero-row { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 1rem; }
+.proposal--c .prop-editorial-card {
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  padding: 1.375rem 1.5rem;
+  background: var(--surface);
+  display: flex; flex-direction: column; gap: .625rem;
+}
+.proposal--c .prop-editorial-card--accent {
+  background: linear-gradient(180deg, var(--tint) 0%, var(--surface) 60%);
+  border-color: color-mix(in srgb, var(--accent) 22%, var(--line));
+}
+.proposal--c .prop-kpi-cell__val { font-size: 1.875rem; letter-spacing: -.035em; }
+.proposal--c .panel { border-radius: 1rem; padding: 1.375rem; }
+
+@media (max-width: 56rem) {
+  .prop-kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .prop-kpi-cell { border-bottom: 1px solid var(--line); }
+  .prop-kpi-cell:nth-child(2n) { border-inline-end: 0; }
+  .prop-kpi-cell:nth-last-child(-n+2) { border-bottom: 0; }
+  .prop-grid-2, .proposal--c .prop-hero-row { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 40rem) {
+  .prop-kpi-cell { padding: .75rem .875rem; }
+  .prop-kpi-cell__val { font-size: 1.125rem; }
+}

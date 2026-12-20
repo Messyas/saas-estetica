@@ -1,0 +1,166 @@
+{{define "dev-proposals"}}
+<div class="stack proposal proposal--{{.DevProposal}}">
+  <div class="prop-banner">
+    <div>
+      <strong>Comparativo de propostas visuais (ambiente local)</strong>
+      <p>{{if eq .DevProposal "a"}}Proposta A · Minimalismo Fintech (AbacatePay + Vercel Geist){{else if eq .DevProposal "b"}}Proposta B · Operacional Compacto (Linear){{else}}Proposta C · Editorial de Clínica (Mangomint){{end}}</p>
+    </div>
+    <nav class="prop-banner__tabs" aria-label="Alternar proposta">
+      <a class="prop-tab{{if eq .DevProposal "a"}} prop-tab--active{{end}}" href="/_dev/proposals/a">Proposta A · Fintech</a>
+      <a class="prop-tab{{if eq .DevProposal "b"}} prop-tab--active{{end}}" href="/_dev/proposals/b">Proposta B · Compacto</a>
+      <a class="prop-tab{{if eq .DevProposal "c"}} prop-tab--active{{end}}" href="/_dev/proposals/c">Proposta C · Editorial</a>
+    </nav>
+  </div>
+
+  <div class="page-header">
+    <div class="page-header__titles">
+      <h1>Dashboard da clínica</h1>
+    </div>
+    <div class="page-header__actions">
+      {{if eq .DevProposal "b"}}<span class="prop-kbd">⌘K</span>{{end}}
+      <button type="button" class="button">Dezembro 2026</button>
+      <button type="button" class="button button--primary">Novo agendamento</button>
+    </div>
+  </div>
+
+  {{if eq .DevProposal "c"}}
+  <div class="prop-hero-row">
+    <article class="prop-editorial-card prop-editorial-card--accent">
+      <span class="prop-kpi-cell__label">Faturamento de dezembro</span>
+      <span class="prop-kpi-cell__val">R$ 15.850,00</span>
+      <span class="prop-kpi-cell__sub">Recebido R$ 5.500,00 (35% do faturado) · A receber R$ 10.350,00</span>
+      <div class="prop-bar" aria-label="35% recebido"><div class="prop-bar__fill"></div></div>
+    </article>
+    <article class="prop-editorial-card">
+      <span class="prop-kpi-cell__label">Operação do dia · 20 dez</span>
+      <span class="prop-kpi-cell__val">12 atendimentos</span>
+      <span class="prop-kpi-cell__sub">3 presentes · 1 concluído · 2 alertas pendentes · R$ 1.925,00 vencido</span>
+      <div class="prop-bar" aria-label="68% ocupação"><div class="prop-bar__fill prop-bar__fill--emerald"></div></div>
+    </article>
+  </div>
+  {{else}}
+  <section class="prop-kpi-strip" aria-label="Resumo financeiro e operacional">
+    <article class="prop-kpi-cell">
+      <span class="prop-kpi-cell__label">Faturado no mês</span>
+      <span class="prop-kpi-cell__val">R$ 15.850,00</span>
+      <span class="prop-kpi-cell__sub">Competência · 2 compradoras</span>
+    </article>
+    <article class="prop-kpi-cell">
+      <span class="prop-kpi-cell__label">Recebido no caixa</span>
+      <span class="prop-kpi-cell__val">R$ 5.500,00</span>
+      <div class="prop-bar" aria-label="35% realizado"><div class="prop-bar__fill"></div></div>
+      <span class="prop-kpi-cell__sub">35% do faturamento</span>
+    </article>
+    <article class="prop-kpi-cell">
+      <span class="prop-kpi-cell__label">A receber</span>
+      <span class="prop-kpi-cell__val">R$ 10.350,00</span>
+      <span class="prop-kpi-cell__sub">Vencido: R$ 1.925,00</span>
+    </article>
+    <article class="prop-kpi-cell">
+      <span class="prop-kpi-cell__label">Agenda hoje</span>
+      <span class="prop-kpi-cell__val">12 / 3</span>
+      <span class="prop-kpi-cell__sub">Previstos · presenças</span>
+    </article>
+  </section>
+  {{end}}
+
+  <div class="prop-grid-2">
+    <section class="panel stack">
+      <div class="table-toolbar">
+        <h2>Clientes em acompanhamento</h2>
+        <div class="filter-bar">
+          <span class="filter-chip">Dezembro 2026</span>
+          <span class="filter-chip">Com saldo aberto</span>
+        </div>
+      </div>
+      <div class="data-table-wrap">
+        <table class="data-table">
+          <caption>Clientes em acompanhamento</caption>
+          <thead>
+            <tr>
+              <th scope="col">Cliente</th>
+              <th scope="col">Última visita</th>
+              <th scope="col">Situação</th>
+              <th scope="col" class="data-table__num">Saldo aberto</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td data-label="Cliente">
+                <div class="prop-person">
+                  <span class="prop-avatar" aria-hidden="true">MJ</span>
+                  <div class="prop-person__meta">
+                    <span class="prop-person__name">María José de la Concepción Fernández</span>
+                    <span class="prop-person__sub">+55 92 98100-0011 · maria@audit.local</span>
+                  </div>
+                </div>
+              </td>
+              <td data-label="Última visita">20/12 · 09:00</td>
+              <td data-label="Situação"><span class="badge" data-state="confirmed"><span class="prop-dot prop-dot--ok"></span> Confirmado</span></td>
+              <td data-label="Saldo aberto" class="data-table__num">R$ 1.925,00</td>
+            </tr>
+            <tr>
+              <td data-label="Cliente">
+                <div class="prop-person">
+                  <span class="prop-avatar" aria-hidden="true">AC</span>
+                  <div class="prop-person__meta">
+                    <span class="prop-person__name">Ana Carolina Mendonça Vasconcelos</span>
+                    <span class="prop-person__sub">+55 92 98100-0010 · ana@audit.local</span>
+                  </div>
+                </div>
+              </td>
+              <td data-label="Última visita">20/12 · 09:00</td>
+              <td data-label="Situação"><span class="badge" data-state="waiting"><span class="prop-dot prop-dot--warn"></span> Em andamento</span></td>
+              <td data-label="Saldo aberto" class="data-table__num">R$ 8.425,00</td>
+            </tr>
+            <tr>
+              <td data-label="Cliente">
+                <div class="prop-person">
+                  <span class="prop-avatar" aria-hidden="true">BR</span>
+                  <div class="prop-person__meta">
+                    <span class="prop-person__name">Beatriz Rocha</span>
+                    <span class="prop-person__sub">+55 92 98100-0012 · beatriz@audit.local</span>
+                  </div>
+                </div>
+              </td>
+              <td data-label="Última visita">18/12 · 14:30</td>
+              <td data-label="Situação"><span class="badge" data-state="cancelled"><span class="prop-dot prop-dot--err"></span> Vencido</span></td>
+              <td data-label="Saldo aberto" class="data-table__num">R$ 9.600,00</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel stack">
+      <div class="table-toolbar">
+        <h2>Próximos horários</h2>
+        <a class="button button--sm button--quiet" href="/appointments">Abrir agenda</a>
+      </div>
+      <div class="stack">
+        <div class="prop-person">
+          <span class="badge" data-state="confirmed">09:00</span>
+          <div class="prop-person__meta">
+            <span class="prop-person__name">María José Fernández</span>
+            <span class="prop-person__sub">Bioestimulador facial · Dra. Fernanda Costa</span>
+          </div>
+        </div>
+        <div class="prop-person">
+          <span class="badge" data-state="waiting">09:30</span>
+          <div class="prop-person__meta">
+            <span class="prop-person__name">Beatriz Rocha</span>
+            <span class="prop-person__sub">Peeling químico · Camila Nogueira</span>
+          </div>
+        </div>
+        <div class="prop-person">
+          <span class="badge" data-state="info">10:00</span>
+          <div class="prop-person__meta">
+            <span class="prop-person__name">Helena Barros Cavalcanti</span>
+            <span class="prop-person__sub">Drenagem linfática · Dra. Larissa Monteiro</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+{{end}}
