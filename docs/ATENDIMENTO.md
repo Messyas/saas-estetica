@@ -1,5 +1,7 @@
 # Atendimento, anamnese e prontuário
 
+Acompanhe R01–R04 no [checklist](ROADMAP.md). Consulte a [versão local](CARE_LOCAL.md) e a [fila de fotos](CARE_MEDIA.md) antes de interpretar os requisitos abaixo como entregues.
+
 **Especificação proposta em 20/12/2026 · CARE-01 a CARE-10 · [Demonstração parcial local e limites](CARE_LOCAL.md). Sem liberação para uso clínico.** Complementa o [MVP](MVP.md). A referência de código é a revisão `fe19e71`. Ver [engenharia e testes](CARE_ENGINEERING.md), [documentos e conformidade](CARE_GOVERNANCE.md) e [ordem de entrega](IMPLEMENTATION.md).
 
 ## Uma cliente, vários casos, uma história coerente

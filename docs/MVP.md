@@ -1,5 +1,7 @@
 # Especificação funcional do MVP
 
+Consulte o [checklist por fase](ROADMAP.md) para acompanhar os requisitos e separar extensões propostas do escopo comercial inicial.
+
 **Escopo consolidado para implementação.** O produto é o Estúdio, um SaaS de gestão para profissionais e clínicas de estética. A tarefa central é agendar, acompanhar presença e compra, fazer contatos de retorno e registrar o faturamento da clínica. Este documento traz requisitos a implementar, não uma afirmação de que o código já os entrega. O [plano de execução](IMPLEMENTATION.md) separa o que existe do que falta. Cada ID tem critérios de aceitação no [plano de testes](TESTING.md).
 
 ## 1. Decisões de produto

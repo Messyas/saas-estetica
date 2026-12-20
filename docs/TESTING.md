@@ -1,5 +1,7 @@
 # Estratégia de testes, TDD e critérios de liberação local
 
+Vincule cada execução ao ID do [checklist](ROADMAP.md) e ao requisito de domínio. Marque a caixa somente após verificar os critérios e anexar a referência do relatório.
+
 **Próxima rodada** · [Cenários de aceitação e exemplos Playwright](INTERACOES.md). A experiência principal usa JS. Para o fallback HTML, concluir operações e verificar persistência. Um GET 200 cobre apenas abertura.
 
 Esta é a especificação de testes da implementação futura, não um relatório de aprovação. Use os IDs do [MVP](MVP.md) para rastrear cada comportamento. A matriz complementar DASH-01/ADM-01/PERF-01 em [DASHBOARDS.md](DASHBOARDS.md) é obrigatória para ambos os painéis, incluindo isolamento global, projeções, concorrência, query-count e carga. [TABLES.md](TABLES.md) acrescenta testes obrigatórios TABLE-01/PAGE-01/LAZY-01 para todas as listagens. Os testes da base continuam obrigatórios. Testes Go com nomes, comentários e falhas em inglês; fixtures de interface pt-BR permitidas.
@@ -156,4 +158,4 @@ Não incluir deploy, publicação ou testes com clientes reais no gate local. O 
 
 ## Extensão CARE · critérios adicionais
 
-Executar a [matriz CARE-01 a CARE-10](CARE_ENGINEERING.md#matriz-de-testes) por fase. Ela complementa a suíte comercial. Registrar separadamente testes de invasão de escopo entre casos da mesma cliente, concorrência real, sessão de assinatura, retenção e proibição de inferência em marketing. Proibir material clínico real em commits, logs e artefatos de teste. Os cenários estão pendentes até a implementação.
+Executar a [matriz CARE-01 a CARE-10](CARE_ENGINEERING.md#matriz-de-testes) por fase. Ela complementa a suíte comercial. Registrar separadamente testes de invasão de escopo entre casos da mesma cliente, concorrência real, sessão de assinatura, retenção e proibição de inferência em marketing. Proibir material clínico real em commits, logs e artefatos de teste. Confira a cobertura existente em [CARE_LOCAL.md](CARE_LOCAL.md) e [CARE_MEDIA.md](CARE_MEDIA.md). Cenários sem evidência permanecem pendentes.

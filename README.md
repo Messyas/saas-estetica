@@ -1,6 +1,6 @@
 # Estúdio • base do SaaS em Go
 
-**Próxima entrega de interface** · [Guia de implementação com exemplos](docs/INTERACOES.md) · [Prompt para continuar](docs/PROMPT_CONTINUACAO.md)
+**[Checklist de entrega por fase](docs/ROADMAP.md)** · [Guia de interface](docs/INTERACOES.md) · [Prompt para continuar](docs/PROMPT_CONTINUACAO.md)
 
 Aplicação Go com PostgreSQL, HTMX 2.0.8 local e HTML embutido. A demonstração em docs/amostra.html usa dados inventados. O servidor tem módulos de identidade, equipe, agenda, clientes, campanhas e financeiro. A [demonstração de atendimento](docs/CARE_LOCAL.md) exige ativação local e dados exclusivamente fictícios.
 
@@ -23,7 +23,7 @@ A documentação abaixo é o contrato de trabalho, não uma lista de funcionalid
 | [ESTRUTURA.md](docs/ESTRUTURA.md) | Caminhos locais, Sass e geração da demo |
 | [DEPLOY.md](docs/DEPLOY.md) | Infraestrutura futura manual, sem execução nesta tarefa |
 
-**Prompt para delegar:** Leia AGENTS.md e todos os documentos acima. Faça primeiro a fase 0 de IMPLEMENTATION.md. Prossiga por fatias verticais usando os IDs de MVP.md e os testes de TESTING.md. Registre RED/GREEN reais, implemente fluxos completos com autorização, UI reutilizável e dados persistidos. Não substitua testes por mocks que ocultem regras, não declare módulos fake como prontos, não introduza dependências sem justificativa e não publique/deploy. Ao concluir cada fase, relate commit, testes, evidências e pendências.
+**Para delegar**, use o [prompt de continuação](docs/PROMPT_CONTINUACAO.md). Comece pelo primeiro item aplicável do [checklist](docs/ROADMAP.md), hoje R01.1, após conferir o baseline e o isolamento. Registre testes e limitações antes de avançar. Desenvolvimento local com dados fictícios, sem deploy.
 
 ## Estrutura e interface
 

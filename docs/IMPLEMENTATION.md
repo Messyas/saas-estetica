@@ -4,6 +4,8 @@ Este é o ponto de entrada para a IA que assumir o projeto. Leia [AGENTS.md](../
 
 ## 1. Inventário no início da delegação
 
+**Inventário histórico.** Para saber o que existe hoje e escolher o próximo trabalho, consulte o [checklist R01–R13](ROADMAP.md). A tabela abaixo descreve a base inicial e não deve orientar a recriação de módulos existentes.
+
 Base de referência no GitHub: [3289d0a](https://github.com/Messyas/saas-estetica/commit/3289d0a76887cfa76ea5664ff43491b06b104d7c). Consulte a HEAD real antes de editar.
 
 | Área | Situação observada na base | Para terminar |
@@ -91,7 +93,7 @@ GET seguros não mudam estado; filtros não sensíveis podem usar query string. 
 
 ## 6. Ordem de trabalho (fatias verticais)
 
-Para cada fase, completar regra + dados + HTTP/UI + testes + docs. Cada commit deve deixar o projeto executável e preservar fases anteriores. Não iniciar uma segunda fase sem evidência da anterior, salvo dependência explícita. Implementar o menor contrato suficiente.
+A ordem de construção original abaixo serve para conferir dependências e regressões. Revalidar a fase 0 e os pré-requisitos da entrega escolhida no [checklist](ROADMAP.md). Para cada fase, completar regra + dados + HTTP/UI + testes + docs. Cada commit deve deixar o projeto executável e preservar fases anteriores. Não iniciar uma segunda fase sem evidência da anterior, salvo dependência explícita. Implementar o menor contrato suficiente.
 
 | Fase | Escopo e portão de saída |
 |---|---|
@@ -119,7 +121,7 @@ Registrar commit, IDs entregues, arquivos e novas migrations, RED observado (tes
 
 ## Extensão CARE · ordem de trabalho após a base comercial
 
-A [primeira versão local](CARE_LOCAL.md) inclui a migração 0012. Esta sequência continua sendo a meta de entrega completa. Antes de C0, ler [fluxo e componentes](ATENDIMENTO.md), [engenharia](CARE_ENGINEERING.md) e [governança](CARE_GOVERNANCE.md). Revalidar as dependências existentes na branch e rodar o baseline. A sequência não autoriza tratamento de dados reais.
+A [primeira versão local](CARE_LOCAL.md) inclui as migrações 0012 e [0013 para a fila de fotos](CARE_MEDIA.md). Esta sequência continua sendo a meta de entrega completa. Antes de C0, ler [fluxo e componentes](ATENDIMENTO.md), [engenharia](CARE_ENGINEERING.md) e [governança](CARE_GOVERNANCE.md). Revalidar as dependências existentes na branch e rodar o baseline. A sequência não autoriza tratamento de dados reais.
 
 | Etapa | Entrega vertical e condição de saída |
 |---|---|
