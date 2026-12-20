@@ -375,13 +375,11 @@ func (a *app) clientsCreate(w http.ResponseWriter, r *http.Request) {
 		if dupErr == nil {
 			dupCount = len(dups)
 			if !isHTMX && dupCount > 0 {
-				profs, _ := a.catalog.ListProfessionals(r.Context(), account.ClinicID, true)
-				v := a.baseClinicView(account)
-				v.ClientDetail = true
-				v.Client = detail
-				v.CareEnabled = a.care.Enabled(account.ClinicID, account.AccountID)
-				v.Duplicates = dups
-				v.Professionals = profs
+				v, err := a.buildClientDetailView(r, account, id)
+				if err != nil {
+					unavailable(w, fault.CodeDatabaseQueryFailed, "clients.created_detail", err)
+					return
+				}
 				v.Notice = "Possível duplicidade detectada com outro cadastro desta clínica. Nenhuma mesclagem automática foi feita."
 				render(w, http.StatusOK, v)
 				return
@@ -427,21 +425,26 @@ func (a *app) buildClientDetailView(r *http.Request, account identity.AccountSum
 	if err != nil {
 		return view{}, err
 	}
-	dups, _ := a.clients.FindPotentialDuplicates(r.Context(), account.ClinicID, detail.PhoneE164, detail.Email, id)
+	dups, err := a.clients.FindPotentialDuplicates(r.Context(), account.ClinicID, detail.PhoneE164, detail.Email, id)
+	if err != nil {
+		return view{}, err
+	}
 	loc := dashboard.LoadLocation(account.Timezone)
 	var apRows []AgendaRow
-	if aps, apErr := a.appointments.ListByClient(r.Context(), account.ClinicID, id, 10); apErr == nil {
-		for _, ap := range aps {
-			apRows = append(apRows, AgendaRow{
-				ID:               ap.ID,
-				DateLabel:        ap.StartAt.In(loc).Format("02/01/2006"),
-				TimeLabel:        ap.StartAt.In(loc).Format("15:04") + "–" + ap.EndAt.In(loc).Format("15:04"),
-				ClientName:       ap.ClientName,
-				ServiceName:      ap.ServiceName,
-				ProfessionalName: ap.ProfessionalName,
-				Status:           ap.Status,
-			})
-		}
+	aps, err := a.appointments.ListByClient(r.Context(), account.ClinicID, id, 10)
+	if err != nil {
+		return view{}, err
+	}
+	for _, ap := range aps {
+		apRows = append(apRows, AgendaRow{
+			ID:               ap.ID,
+			DateLabel:        ap.StartAt.In(loc).Format("02/01/2006"),
+			TimeLabel:        ap.StartAt.In(loc).Format("15:04") + "–" + ap.EndAt.In(loc).Format("15:04"),
+			ClientName:       ap.ClientName,
+			ServiceName:      ap.ServiceName,
+			ProfessionalName: ap.ProfessionalName,
+			Status:           ap.Status,
+		})
 	}
 	v := a.baseClinicView(account)
 	v.ClientDetail = true
@@ -450,9 +453,23 @@ func (a *app) buildClientDetailView(r *http.Request, account identity.AccountSum
 	v.Professionals = profs
 	v.Duplicates = dups
 	v.ClientAppointments = apRows
+	now := time.Now().In(loc)
+	next, err := a.appointments.NextByClient(r.Context(), account.ClinicID, id, now)
+	if err != nil {
+		return view{}, err
+	}
+	if next.ID != 0 {
+		v.NextVisit = AgendaRow{ID: next.ID, DateLabel: next.StartAt.In(loc).Format("02/01/2006"), TimeLabel: next.StartAt.In(loc).Format("15:04"), ServiceName: next.ServiceName, ProfessionalName: next.ProfessionalName}
+	}
+	v.ReturnPending = detail.Active && detail.ReturnDueOn != "" && detail.ReturnDueOn <= now.Format(time.DateOnly) && next.ID == 0 && account.Roles.CanOperate()
 	if account.Roles.CanAccessFinance() {
-		if sales, sErr := a.billing.ListByClient(r.Context(), account.ClinicID, id, 10); sErr == nil {
-			v.ClientSales = sales
+		v.ClientSales, err = a.billing.ListByClient(r.Context(), account.ClinicID, id, 10)
+		if err != nil {
+			return view{}, err
+		}
+		v.OverdueSaleID, err = a.billing.FirstOverdueSale(r.Context(), account.ClinicID, id, now)
+		if err != nil {
+			return view{}, err
 		}
 	}
 	return v, nil

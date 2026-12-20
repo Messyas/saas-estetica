@@ -2,12 +2,14 @@ package web
 
 import (
 	"context"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"estetica/internal/appointments"
 	"estetica/internal/billing"
 	"estetica/internal/catalog"
 	"estetica/internal/clients"
@@ -16,6 +18,8 @@ import (
 )
 
 func TestClientsMonthlyTrackingHTTPAndRoleGating(t *testing.T) {
+	t.Setenv("APP_ENV", "local")
+	t.Setenv("CARE_LOCAL_MEMBERS", "1:1")
 	db, store, h, _ := openWebTestDBWithLogs(t, "studio_web_clients_track")
 	ctx := context.Background()
 	const pass = "uma-frase-longa-unica"
@@ -40,7 +44,7 @@ func TestClientsMonthlyTrackingHTTPAndRoleGating(t *testing.T) {
 		Kind: catalog.KindService, Name: "Limpeza", PriceCents: 25000, DurationMinutes: 60,
 	})
 	clStore := clients.NewStore(db)
-	clientID, _ := clStore.Create(ctx, sumA.ClinicID, sumA.AccountID, clients.Input{Name: "Maria Buyer"})
+	clientID, _ := clStore.Create(ctx, sumA.ClinicID, sumA.AccountID, clients.Input{Name: "Maria Buyer", ReturnDueOn: "2020-01-01"})
 	now := time.Now().UTC()
 	curMonth := now.Format("2006-01")
 	futureMonth := now.AddDate(0, 2, 0).Format("2006-01")
@@ -109,5 +113,64 @@ func TestClientsMonthlyTrackingHTTPAndRoleGating(t *testing.T) {
 	bResp := webReq(h, "GET", "/clients?month="+curMonth, nil, cB, false)
 	if bResp.Code != 200 || strings.Contains(bResp.Body.String(), "Maria Buyer") {
 		t.Fatalf("clinic B leaked clinic A client: code=%d", bResp.Code)
+	}
+	path := "/clients/" + strconv.FormatInt(clientID, 10)
+	if !strings.Contains(ownDet.Body.String(), "Retorno pendente") || !strings.Contains(ownDet.Body.String(), "Nenhuma visita agendada") {
+		t.Fatal("missing empty next visit state")
+	}
+	finID, err := store.CreateMember(ctx, sumA.ClinicID, sumA.AccountID, "fin@example.test", pass, identity.Roles{Finance: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fin := loginCookie(t, h, "fin@example.test", pass)
+	if r := webReq(h, "POST", path+"/care", url.Values{"action": {"open"}, "key": {strings.Repeat("a", 32)}, "title": {"private-concern"}, "category": {"synthetic"}}, cA, false); r.Code != 303 {
+		t.Fatal(r.Code)
+	}
+	agenda := appointments.NewStore(db, time.Now)
+	var first int64
+	for i := 1; i <= 12; i++ {
+		start := now.AddDate(0, 0, i)
+		id, err := agenda.Book(ctx, sumA.ClinicID, sumA.AccountID, appointments.BookInput{ClientID: clientID, ServiceID: svcID, ProfessionalID: profID, StartAt: start, EndAt: start.Add(time.Hour)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if i == 1 {
+			first = id
+		}
+	}
+	next := "href=\"/appointments/" + strconv.FormatInt(first, 10) + "\""
+	for _, suffix := range []string{"", "/detail"} {
+		for _, cookie := range []*http.Cookie{cA, cOp, fin} {
+			r := webReq(h, "GET", path+suffix, nil, cookie, false)
+			body := r.Body.String()
+			if r.Code != 200 || !strings.Contains(body, next) || strings.Contains(body, "Retorno pendente") || strings.Contains(body, "private-concern") || strings.Contains(body, "Parcela vencida") != (cookie != cOp) || strings.Contains(body, path+"/care") != (cookie == cA) {
+				t.Fatalf("incorrect overview for suffix %q finance=%v care=%v status=%d", suffix, cookie != cOp, cookie == cA, r.Code)
+			}
+		}
+		if r := webReq(h, "GET", path+suffix, nil, cB, false); r.Code != 404 {
+			t.Fatal(r.Code)
+		}
+	}
+	target := "/appointments/new?client_id=" + strconv.FormatInt(clientID, 10)
+	if r := webReq(h, "GET", target, nil, cOp, false); r.Code != 200 || !strings.Contains(r.Body.String(), `selected>Maria Buyer</option>`) {
+		t.Fatalf("missing selected client: %d", r.Code)
+	}
+	if r := webReq(h, "GET", target, nil, cB, false); r.Code != 404 {
+		t.Fatal(r.Code)
+	}
+	if err := store.UpdateMemberRoles(ctx, sumA.ClinicID, finID, sumA.AccountID, identity.Roles{Operator: true}); err != nil {
+		t.Fatal(err)
+	}
+	if r := webReq(h, "GET", path+"/detail", nil, fin, false); (r.Code != 200 && r.Code != 303 && r.Code != 403) || strings.Contains(r.Body.String(), "Parcela vencida") || strings.Contains(r.Body.String(), "R$ 250,00") {
+		t.Fatal("finance data after revocation")
+	}
+	if err := clStore.SetActive(ctx, sumA.ClinicID, sumA.AccountID, clientID, false); err != nil {
+		t.Fatal(err)
+	}
+	if r := webReq(h, "GET", path, nil, cA, false); r.Code != 200 || !strings.Contains(r.Body.String(), "Cadastro arquivado") {
+		t.Fatal("missing archived state")
+	}
+	if r := webReq(h, "GET", target, nil, cOp, false); r.Code != 404 {
+		t.Fatal(r.Code)
 	}
 }

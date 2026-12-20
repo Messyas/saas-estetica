@@ -7,6 +7,18 @@
   </div>
   {{if .Error}}<p role="alert" class="notice notice--danger">{{.Error}}</p>{{end}}
   {{if .Notice}}<p role="status" class="notice notice--positive">{{.Notice}}</p>{{end}}
+  <section class="panel stack stack--sm" aria-label="Visão geral">
+    <h3>Próxima visita</h3>
+    {{if not .Client.Active}}<p class="notice">Cadastro arquivado. Consulte o histórico antes de retomar o atendimento.</p>{{end}}
+    {{if .NextVisit.ID}}
+      <a href="/appointments/{{.NextVisit.ID}}">{{.NextVisit.DateLabel}} às {{.NextVisit.TimeLabel}} · <bdi>{{.NextVisit.ServiceName}}</bdi> com <bdi>{{.NextVisit.ProfessionalName}}</bdi></a>
+    {{else}}
+      <p>Nenhuma visita agendada.</p>
+    {{end}}
+    {{if .ReturnPending}}<p class="notice">Retorno pendente de agendamento.</p>{{end}}
+    {{if .OverdueSaleID}}<p><a href="/sales/{{.OverdueSaleID}}">Parcela vencida · Ver venda</a></p>{{end}}
+    {{if and .Client.Active .Roles.CanOperate}}<div class="cluster"><a class="button button--sm button--quiet" href="/appointments/new?client_id={{.Client.ID}}">Agendar visita</a></div>{{end}}
+  </section>
   <p>Telefone: {{if .Client.PhoneE164}}{{.Client.PhoneE164}}{{else}}—{{end}} · E-mail: {{if .Client.Email}}{{.Client.Email}}{{else}}—{{end}}</p>
   <p>Canal preferido: {{if eq .Client.PreferredChannel "whatsapp"}}WhatsApp{{else if eq .Client.PreferredChannel "email"}}E-mail{{else}}Nenhum{{end}} · Profissional: {{if .Client.OwnerProfessionalName}}<bdi>{{.Client.OwnerProfessionalName}}</bdi>{{else}}—{{end}}</p>
   <p>Retorno previsto: {{if .Client.ReturnDueOn}}{{.Client.ReturnDueOn}}{{else}}—{{end}}</p>

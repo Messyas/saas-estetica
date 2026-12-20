@@ -500,3 +500,22 @@ func (s Store) ListByClient(ctx context.Context, clinicID, clientID int64, limit
 	}
 	return out, rows.Err()
 }
+
+// NextByClient is independent of the descending, bounded history page.
+func (s Store) NextByClient(ctx context.Context, clinicID, clientID int64, at time.Time) (Appointment, error) {
+	var ap Appointment
+	err := s.db.QueryRowContext(ctx, `SELECT a.id,a.start_at,i.name,p.name
+ FROM appointments a
+ JOIN catalog_items i ON i.clinic_id=a.clinic_id AND i.id=a.service_id
+ JOIN professionals p ON p.clinic_id=a.clinic_id AND p.id=a.professional_id
+ WHERE a.clinic_id=$1 AND a.client_id=$2 AND a.start_at >= $3
+ AND a.status IN ('scheduled','confirmed','waiting','in_progress')
+ ORDER BY a.start_at,a.id LIMIT 1`, clinicID, clientID, at).Scan(&ap.ID, &ap.StartAt, &ap.ServiceName, &ap.ProfessionalName)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Appointment{}, nil
+	}
+	if err != nil {
+		return Appointment{}, fault.New(fault.CodeDatabaseQueryFailed, "appointments.next_by_client", 503, err)
+	}
+	return ap, nil
+}

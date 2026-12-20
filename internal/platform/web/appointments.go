@@ -322,6 +322,32 @@ func (a *app) appointmentNewPage(w http.ResponseWriter, r *http.Request) {
 		StartTime:      startTime,
 		EndTime:        endTime,
 	}
+	if r.Method == http.MethodGet && q.Has("client_id") {
+		id, parseErr := strconv.ParseInt(q.Get("client_id"), 10, 64)
+		if parseErr != nil || id <= 0 {
+			reject(w, fault.CodeInvalidForm, "appointments.prefill", 400)
+			return
+		}
+		client, lookupErr := a.clients.GetDetail(r.Context(), account.ClinicID, id)
+		if lookupErr != nil {
+			var issue *fault.Error
+			if errors.As(lookupErr, &issue) {
+				respond(w, issue)
+			} else {
+				unavailable(w, fault.CodeDatabaseQueryFailed, "appointments.prefill", lookupErr)
+			}
+			return
+		}
+		if !client.Active {
+			reject(w, fault.CodeResourceNotFound, "appointments.prefill", 404)
+			return
+		}
+		// Keep the fallback selection even when this client is outside the first search page.
+		v.AppointmentForm.ClientID = id
+		v.AppointmentForm.ClientName = client.Name
+		v.AgendaClients = []clients.Summary{{ID: id, Name: client.Name, Active: true}}
+		v.ClientPicker = clients.Page{Items: v.AgendaClients}
+	}
 	if r.Header.Get("HX-Request") == "true" {
 		renderFragment(w, http.StatusOK, "appointment-create-form", v)
 		return

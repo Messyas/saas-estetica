@@ -1033,3 +1033,20 @@ func (s Store) Indicators(ctx context.Context, clinicID int64, timezone, month s
 	}
 	return ind, nil
 }
+
+// FirstOverdueSale returns a link target, not an aggregate or a historical statement.
+func (s Store) FirstOverdueSale(ctx context.Context, clinicID, clientID int64, localNow time.Time) (int64, error) {
+	var id int64
+	err := s.db.QueryRowContext(ctx, `SELECT s.id FROM sales s
+ JOIN installments i ON i.clinic_id=s.clinic_id AND i.sale_id=s.id
+ WHERE s.clinic_id=$1 AND s.client_id=$2 AND s.status='confirmed' AND s.confirmed_at<=$3
+ AND i.due_on<$4::date AND i.amount_cents>i.paid_cents+i.cancelled_cents
+ ORDER BY i.due_on,i.id LIMIT 1`, clinicID, clientID, localNow, localNow.Format(time.DateOnly)).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fault.New(fault.CodeDatabaseQueryFailed, "billing.first_overdue_sale", 503, err)
+	}
+	return id, nil
+}
