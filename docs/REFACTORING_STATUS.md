@@ -52,5 +52,5 @@ Statuses: `IMPLEMENTED` · `PARTIALLY IMPLEMENTED` · `MISSING` · `BROKEN` · `
 - [x] Stage 2: P0 fixes (7.3 fair multi-clinic worker + campaign runner, 7.4 campaign batching, 7.5 ignored errors)
 - [x] Stage 3: UI engineering docs, tokens, modular SCSS, `ui.js`, view models, App Shell, `/_dev/components`
 - [x] Stage 4: Team reference screen, client combobox (7.2), Agenda, Clients, Billing, Campaigns, Alerts, Dashboards
-- [ ] Stage 5: `TrackMonth` CTE optimization, `EXPLAIN (ANALYZE, BUFFERS)`, scale benchmark, `docs/PERFORMANCE_REPORT.md`
+- [x] Stage 5: `TrackMonth` CTE optimization, `EXPLAIN (ANALYZE, BUFFERS)`, scale benchmark, `docs/PERFORMANCE_REPORT.md`
 - [ ] Stage 6: Playwright real-browser E2E, a11y, screenshots, architecture guardrails, docs, final gate

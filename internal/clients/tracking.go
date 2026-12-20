@@ -283,47 +283,88 @@ WITH base_clients AS (
   FROM clients c
   WHERE %s
 ),
+contact_agg AS (
+  SELECT ct.client_id, MAX(ct.occurred_at) AS last_contact_at
+  FROM contacts ct
+  WHERE ct.clinic_id = $1 AND ct.occurred_at <= $7
+  GROUP BY ct.client_id
+),
+appt_agg AS (
+  SELECT
+    a.client_id,
+    MAX(a.came_at) FILTER (WHERE a.came_at IS NOT NULL AND a.came_at <= $7) AS last_visit_at,
+    MIN(a.start_at) FILTER (WHERE a.start_at >= $6 AND a.status IN ('scheduled','confirmed','waiting','in_progress')) AS next_appt_at,
+    BOOL_OR(a.came_at IS NOT NULL AND a.came_at >= $2 AND a.came_at < $3 AND a.came_at <= $4) AS came_in_month,
+    BOOL_OR(a.status = 'no_show' AND a.start_at >= $2 AND a.start_at < $3 AND a.start_at <= $4) AS no_show_in_month
+  FROM appointments a
+  WHERE a.clinic_id = $1
+  GROUP BY a.client_id
+),
+adj_by_sale AS (
+  SELECT
+    ad.sale_id,
+    COALESCE(SUM(ad.amount_cents) FILTER (WHERE ad.kind = 'return'), 0)::bigint AS return_cents,
+    COALESCE(SUM(ad.amount_cents) FILTER (WHERE ad.kind = 'refund'), 0)::bigint AS refund_cents
+  FROM financial_adjustments ad
+  WHERE ad.clinic_id = $1 AND ad.effective_at <= $4
+  GROUP BY ad.sale_id
+),
+sale_agg AS (
+  SELECT
+    s.client_id,
+    COALESCE(SUM(s.net_cents - COALESCE(aj.return_cents, 0)) FILTER (WHERE s.confirmed_at >= $2 AND s.confirmed_at < $3), 0)::bigint AS purchased_cents,
+    COALESCE(SUM(s.net_cents), 0)::bigint AS total_net_cents,
+    COALESCE(SUM(COALESCE(aj.return_cents, 0)), 0)::bigint AS total_return_cents,
+    COALESCE(SUM(COALESCE(aj.refund_cents, 0)), 0)::bigint AS total_refund_cents
+  FROM sales s
+  LEFT JOIN adj_by_sale aj ON aj.sale_id = s.id
+  WHERE s.clinic_id = $1 AND s.status = 'confirmed' AND s.confirmed_at <= $4
+  GROUP BY s.client_id
+),
+pay_by_inst AS (
+  SELECT p.installment_id, p.sale_id, COALESCE(SUM(p.amount_cents), 0)::bigint AS paid_cents
+  FROM payments p
+  WHERE p.clinic_id = $1 AND p.received_at <= $4
+  GROUP BY p.installment_id, p.sale_id
+),
+pay_by_client AS (
+  SELECT s.client_id, COALESCE(SUM(p.paid_cents), 0)::bigint AS total_paid_cents
+  FROM pay_by_inst p
+  JOIN sales s ON s.clinic_id = $1 AND s.id = p.sale_id
+  GROUP BY s.client_id
+),
+inst_agg AS (
+  SELECT
+    s.client_id,
+    COALESCE(SUM(GREATEST(0::bigint, i.amount_cents - i.cancelled_cents - COALESCE(p.paid_cents, 0))), 0)::bigint AS raw_overdue_cents
+  FROM installments i
+  JOIN sales s ON s.clinic_id = i.clinic_id AND s.id = i.sale_id
+  LEFT JOIN pay_by_inst p ON p.installment_id = i.id
+  WHERE i.clinic_id = $1 AND s.status = 'confirmed' AND s.confirmed_at <= $4 AND i.due_on < $5
+  GROUP BY s.client_id
+),
 tracked AS (
   SELECT
     bc.id, bc.name, bc.phone_e164, bc.email, bc.preferred_channel, bc.active, bc.created_at,
-    (SELECT MAX(ct.occurred_at) FROM contacts ct WHERE ct.clinic_id = bc.clinic_id AND ct.client_id = bc.id AND ct.occurred_at <= $7) AS last_contact_at,
-    (SELECT MAX(a.came_at) FROM appointments a WHERE a.clinic_id = bc.clinic_id AND a.client_id = bc.id AND a.came_at IS NOT NULL AND a.came_at <= $7) AS last_visit_at,
-    (SELECT MIN(a.start_at) FROM appointments a WHERE a.clinic_id = bc.clinic_id AND a.client_id = bc.id AND a.start_at >= $6 AND a.status IN ('scheduled','confirmed','waiting','in_progress')) AS next_appt_at,
-    CASE WHEN $8 THEN false ELSE EXISTS (
-      SELECT 1 FROM appointments a
-      WHERE a.clinic_id = bc.clinic_id AND a.client_id = bc.id
-        AND a.came_at IS NOT NULL AND a.came_at >= $2 AND a.came_at < $3 AND a.came_at <= $4
-    ) END AS came_in_month,
-    CASE WHEN $8 THEN false ELSE EXISTS (
-      SELECT 1 FROM appointments a
-      WHERE a.clinic_id = bc.clinic_id AND a.client_id = bc.id
-        AND a.status = 'no_show' AND a.start_at >= $2 AND a.start_at < $3 AND a.start_at <= $4
-    ) END AS no_show_in_month,
-    CASE WHEN $8 THEN 0::bigint ELSE COALESCE((
-      SELECT SUM(s.net_cents - COALESCE((
-        SELECT SUM(ad.amount_cents) FROM financial_adjustments ad
-        WHERE ad.clinic_id = s.clinic_id AND ad.sale_id = s.id AND ad.kind = 'return' AND ad.effective_at <= $4
-      ), 0))
-      FROM sales s
-      WHERE s.clinic_id = bc.clinic_id AND s.client_id = bc.id
-        AND s.status = 'confirmed' AND s.confirmed_at >= $2 AND s.confirmed_at < $3 AND s.confirmed_at <= $4
-    ), 0)::bigint END AS purchased_cents,
+    ca.last_contact_at,
+    aa.last_visit_at,
+    aa.next_appt_at,
+    CASE WHEN $8 THEN false ELSE COALESCE(aa.came_in_month, false) END AS came_in_month,
+    CASE WHEN $8 THEN false ELSE COALESCE(aa.no_show_in_month, false) END AS no_show_in_month,
+    CASE WHEN $8 THEN 0::bigint ELSE COALESCE(sa.purchased_cents, 0::bigint) END AS purchased_cents,
     CASE WHEN $8 THEN 0::bigint ELSE (
-      COALESCE((SELECT SUM(s.net_cents) FROM sales s WHERE s.clinic_id = bc.clinic_id AND s.client_id = bc.id AND s.status = 'confirmed' AND s.confirmed_at <= $4), 0)
-      - COALESCE((SELECT SUM(ad.amount_cents) FROM financial_adjustments ad JOIN sales s ON s.clinic_id = ad.clinic_id AND s.id = ad.sale_id WHERE ad.clinic_id = bc.clinic_id AND s.client_id = bc.id AND ad.kind = 'return' AND ad.effective_at <= $4), 0)
-      - COALESCE((SELECT SUM(p.amount_cents) FROM payments p JOIN sales s ON s.clinic_id = p.clinic_id AND s.id = p.sale_id WHERE p.clinic_id = bc.clinic_id AND s.client_id = bc.id AND p.received_at <= $4), 0)
-      + COALESCE((SELECT SUM(ad.amount_cents) FROM financial_adjustments ad JOIN sales s ON s.clinic_id = ad.clinic_id AND s.id = ad.sale_id WHERE ad.clinic_id = bc.clinic_id AND s.client_id = bc.id AND ad.kind = 'refund' AND ad.effective_at <= $4), 0)
+      COALESCE(sa.total_net_cents, 0::bigint)
+      - COALESCE(sa.total_return_cents, 0::bigint)
+      - COALESCE(pc.total_paid_cents, 0::bigint)
+      + COALESCE(sa.total_refund_cents, 0::bigint)
     )::bigint END AS open_balance_cents,
-    CASE WHEN $8 THEN 0::bigint ELSE COALESCE((
-      SELECT SUM(GREATEST(0::bigint, i.amount_cents - i.cancelled_cents - COALESCE((
-        SELECT SUM(p.amount_cents) FROM payments p
-        WHERE p.clinic_id = i.clinic_id AND p.installment_id = i.id AND p.received_at <= $4
-      ), 0)))
-      FROM installments i
-      JOIN sales s ON s.clinic_id = i.clinic_id AND s.id = i.sale_id
-      WHERE i.clinic_id = bc.clinic_id AND s.client_id = bc.id AND s.status = 'confirmed' AND s.confirmed_at <= $4 AND i.due_on < $5
-    ), 0)::bigint END AS raw_overdue_cents
+    CASE WHEN $8 THEN 0::bigint ELSE COALESCE(ia.raw_overdue_cents, 0::bigint) END AS raw_overdue_cents
   FROM base_clients bc
+  LEFT JOIN contact_agg ca ON ca.client_id = bc.id
+  LEFT JOIN appt_agg aa ON aa.client_id = bc.id
+  LEFT JOIN sale_agg sa ON sa.client_id = bc.id
+  LEFT JOIN pay_by_client pc ON pc.client_id = bc.id
+  LEFT JOIN inst_agg ia ON ia.client_id = bc.id
 ),
 normalized AS (
   SELECT t.*, LEAST(GREATEST(t.open_balance_cents, 0::bigint), t.raw_overdue_cents)::bigint AS overdue_cents
