@@ -110,3 +110,21 @@ go test -tags nodynamic -race -count=1 -shuffle=on ./...
 RUN_BROWSER=1 go test -tags nodynamic -count=1 -timeout=5m -v ./internal/platform/web -run '^(TestBrowserAcceptance|TestCareBrowser)$'
 CGO_ENABLED=0 go build -tags nodynamic -o /tmp/secweb ./cmd/web
 ```
+
+## R01.3
+
+[Implementação 409df67](https://github.com/Messyas/saas-estetica/commit/409df67cfed11c04c96ec16de40d3741e14b6c39) · [Resultados de desempenho](PERFORMANCE_REPORT.md#r013).
+
+- RED em TestClientTimeline. A rota rejeitou a seção desconhecida com 400. Na primeira implementação, filtrar uma única origem gerou 503 pelo uso duplicado de ORDER BY e LIMIT. O ramo único agora usa a própria ordenação.
+- GREEN com TestClientTimeline e TestTimelineScale. Cobertura de empates, autoria ausente, fuso, visita, venda, baixa, devolução, reembolso e consumo. Testadas páginas de ida e volta, escopo de conta e cliente, troca de direção e filtro, outra clínica, retirada do papel financeiro e tamanho do HTML. Os testes excluem notas e motivos privados.
+- TestBrowserAcceptance verificou a gaveta com filtro de clientes preservado, cadastro criado, filtro vazio e retorno à edição. TestCareBrowser verificou navegação, voltar, captura com axe e paginação em 390 px sem JS. Sem teste manual em dispositivo físico.
+- Passaram os comandos abaixo com PostgreSQL descartável, Playwright, Chromium, axe e Sass configurados. Testes dependentes de infraestrutura usam as variáveis documentadas no projeto. O ensaio de escala específico da linha do tempo está incluído na suíte local.
+
+```sh
+go generate ./internal/platform/web
+go vet ./...
+go test -tags nodynamic -race -count=1 -shuffle=on ./...
+go test -tags nodynamic -count=1 -v -run '^TestTimelineScale$' ./internal/clients
+RUN_BROWSER=1 go test -tags nodynamic -count=1 -timeout=5m -v ./internal/platform/web -run '^(TestBrowserAcceptance|TestCareBrowser)$'
+CGO_ENABLED=0 go build -tags nodynamic -trimpath -o /tmp/tlweb ./cmd/web
+```

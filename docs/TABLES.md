@@ -114,3 +114,24 @@ Suplemento obrigatório da matriz [TESTING.md](TESTING.md). Escrever RED/GREEN/R
 | TABLE-01 | Fixture pequena vs grande, 10 usuários, query budget e p95 | Sem carregamento integral/linear por página profunda, evidência benchmark, payload medido; regressões corrigidas ou explicitamente justificadas |
 
 Não declarar a tabela pronta se houver paginação apenas no frontend, se o servidor recuperar todos os registros, se detalhes forem carregados antes sem necessidade, se os testes de isolamento falharem ou se a navegação essencial depender de JavaScript. Sem CI/CD ou deploy.
+
+## Histórico da cliente
+
+R01.3 · [Implementação](../internal/clients/timeline.go) e [índices da migração 0014](../internal/platform/database/migrations/0014_client_timeline.sql). Acesse `/clients/{id}?section=timeline` ou o fragmento `/clients/{id}/detail?section=timeline`. O filtro `kind` aceita all, profile, visits ou finance. Omiti-lo equivale a all. A troca de filtro começa na primeira página. O histórico comercial exclui conteúdos de atendimento e campos de texto livre.
+
+| Origem | Instante efetivo | Autoria |
+|---|---|---|
+| 1 · Criação, edição, arquivamento e reativação | audit_events.created_at | Conta da ação |
+| 2 · Mudança de situação da reserva | appointment_events.occurred_at | Conta da transição |
+| 3 · Venda confirmada | sales.confirmed_at | Primeiro evento sale.confirmed da mesma venda e clínica |
+| 4 · Baixa | payments.received_at | Conta que registrou o pagamento |
+| 5 · Devolução ou reembolso | financial_adjustments.effective_at | Conta do ajuste |
+| 6 · Consumo de sessão | package_uses.used_at | Conta que registrou a utilização |
+
+A tela mostra o número da conta, sem expor e-mail. Ausência de autoria fica explícita. A data da transição difere da data agendada. Devolução e reembolso podem pertencer à mesma operação. Valores apresentados têm função histórica, sem totalização. O histórico só representa eventos registrados nas fontes. Não sintetizar autoria ou criar eventos para preencher lacunas.
+
+A consulta da ficha lê o cabeçalho e executa uma instrução de histórico, sem chamadas Go por linha. A autorização exclui ramos financeiros antes do UNION ALL. Cada ramo busca até 26 candidatos, e o resultado consolidado também tem limite 26. O item extra indica continuidade. O acesso à autoria da venda ocorre por subconsulta indexada no mesmo comando. Há custo por venda no banco, sem nova ida à aplicação.
+
+A chave decrescente é (instante, origem numérica, ID da origem). A página anterior inverte a comparação e a ordenação e depois reverte os itens visíveis. Não renumerar origens sem mudar a versão do cursor. A proteção do cursor inclui direção, clínica, cliente, conta, papel, acesso financeiro e filtro. Cada requisição revalida a sessão. Os links consultam a base atual, sem congelar uma fotografia do histórico. Para ver eventos novos acima do cursor, volte ao início.
+
+Executar TestClientTimeline com PostgreSQL descartável e TestTimelineScale para examinar o plano. Ver [medições locais](PERFORMANCE_REPORT.md#r013).

@@ -90,3 +90,16 @@ The asset inventory includes command.js and the shared agenda.js. Estimated gzip
 ## Dense calendar and dashboard refinement
 
 Go gzip best compression of the local files measured 9,235 bytes of CSS and 28,679 bytes of initial JS, including HTMX. Each file was compressed separately using the same inventory as the HTTP benchmark. The screenshot comparison uses Pillow in the test environment only. No new production dependency or SQL query was introduced. The latency figures above remain historical.
+
+## R01.3
+
+[Histórico da cliente](TABLES.md#histórico-da-cliente) · PostgreSQL local, base descartável e dados sintéticos. Em TestTimelineScale, dois clientes dividem 10 mil transições, 10 mil vendas e 10 mil pagamentos, com empates de data e ID entre origens. O ensaio verifica três páginas. A primeira consulta de eventos usa um comando SQL com limite final de 26 linhas, além da leitura de cabeçalho e da autenticação da requisição.
+
+| EXPLAIN (ANALYZE, BUFFERS) | Sem índice de ordem das transições | Com client_timeline_visit_order |
+|---|---:|---:|
+| Planejamento | 0,818 ms | 0,704 ms |
+| Execução | 4,023 ms | 0,169 ms |
+
+Uma observação por configuração em processos separados, após aquecimento. A leitura sequencial de appointment_events deu lugar a uma busca pelo índice ordenado. O PostgreSQL ainda faz buscas indexadas de autoria para vendas. Não extrapolar para latência HTTP ou para clientes com atividade esparsa em clínicas grandes. Repetir em R10 com dados assimétricos, concorrência e custo das escritas. A migração 0014 acrescenta seis índices, sem nova tabela de eventos. Medir espaço e tempo de criação antes de executar em base grande.
+
+Em TestClientTimeline, após mais 10 mil alterações de cadastro para uma cliente, a primeira página trouxe 25 eventos, 20.786 bytes de HTML completo e 12.349 bytes no fragmento, sem compressão. CSS inicial de 9.703 bytes e JavaScript inicial de 28.852 bytes com gzip Go máximo, usando o inventário do teste de escala. As medidas variam com conteúdo e tokens.

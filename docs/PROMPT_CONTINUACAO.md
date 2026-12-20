@@ -6,13 +6,13 @@ Copie a partir da linha seguinte ou peça ao agente que execute este arquivo.
 
 Leia [Correções críticas](CORRECOES_CRITICAS.md) antes de implementar. O registro explica as decisões posteriores a 4f7cb86 e os testes que precisam continuar passando. Trate os itens anteriores já corrigidos como regressões a verificar.
 
-Leia [AGENTS.md](../AGENTS.md), o [checklist](ROADMAP.md) e os contratos vinculados. Confirme a HEAD, o estado da árvore, o baseline e o isolamento entre clínicas. Trabalhe no ID indicado pelo responsável. Na ausência de indicação, escolha o primeiro item P0 aplicável ainda aberto. Confira as evidências de R01.1 e R01.2 e avance para R01.3 se continuar pendente. Entregue uma fatia funcional por vez.
+Leia [AGENTS.md](../AGENTS.md), o [checklist](ROADMAP.md) e os contratos vinculados. Confirme a HEAD, o estado da árvore, o baseline e o isolamento entre clínicas. Trabalhe no ID indicado pelo responsável. Na ausência de indicação, escolha o primeiro item P0 aplicável ainda aberto. Confira as evidências de R01.1 a R01.3 e avance para R01.4 se continuar pendente. Entregue uma fatia funcional por vez.
 
-## Próxima entrega sugerida · R01.3
+## Próxima entrega sugerida · R01.4
 
-Implemente a linha do tempo da cliente como seção sob demanda. Consulte a [navegação existente](MVP.md#central-da-cliente) e [paginação](TABLES.md). Comece pelos eventos operacionais e por vendas e baixas autorizadas. Mantenha os registros clínicos no prontuário. Não replique notas, fotos, documentos ou motivos clínicos no histórico comercial.
+Evolua o resumo da [central da cliente](MVP.md#central-da-cliente). Reaproveite as consultas de acompanhamento mensal, recebíveis e pacotes. Defina o mês pelo fuso da clínica. Mostre compras do mês, saldo de sessões, vencimentos e preferências existentes por permissão. Não trate consumo de pacote, presença ou baixa como nova venda. Valide o exemplo de março e abril do MVP, devoluções, saldo zero, virada de mês, ausência de dados e revogação.
 
-Prove a ordenação determinística quando origens diferentes têm o mesmo horário e ID numérico. Aplique permissões antes da paginação. Vincule o cursor à clínica, cliente, filtros, direção e escopo de acesso. Verifique revogação entre páginas, sem duplicação, sem lacunas e sem N+1. Teste página completa, gaveta, navegação sem JS e retorno aos filtros. Meça SQL e volume de HTML com histórico grande.
+Não some os valores do histórico para calcular indicadores. Uma devolução e o reembolso correspondente são eventos diferentes. Não carregue listas completas, atributos do perfil proposto ou dados clínicos no resumo. Preserve a gaveta, links diretos e o caminho HTML. Meça consultas e resposta com histórico extenso.
 
 ## Método e evidências
 
