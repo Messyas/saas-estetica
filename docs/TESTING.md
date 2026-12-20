@@ -159,3 +159,7 @@ Não incluir deploy, publicação ou testes com clientes reais no gate local. O 
 ## Extensão CARE · critérios adicionais
 
 Executar a [matriz CARE-01 a CARE-10](CARE_ENGINEERING.md#matriz-de-testes) por fase. Ela complementa a suíte comercial. Registrar separadamente testes de invasão de escopo entre casos da mesma cliente, concorrência real, sessão de assinatura, retenção e proibição de inferência em marketing. Proibir material clínico real em commits, logs e artefatos de teste. Confira a cobertura existente em [CARE_LOCAL.md](CARE_LOCAL.md) e [CARE_MEDIA.md](CARE_MEDIA.md). Cenários sem evidência permanecem pendentes.
+
+## Perfil e marketing
+
+Para R01.5, R04.9, R09.7 e R09.8 executar os [cenários de aceite](CLIENT_PROFILE.md#exemplos-de-aceite) em cadastro, HTML parcial, exportação, recorrências e workers. Simular revogação após a prévia e entrega concorrente. Verificar que a idade desconhecida não entra em segmentos etários e que dados clínicos ou de identidade não alteram preços ou audiências. Esses testes ainda são propostos.

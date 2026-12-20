@@ -74,3 +74,21 @@ Result: **PASS** (exit `0`, disposable DB `studio_e2e_accept`, `152` fictitious 
 - Real TLS certs, ARM64 VPS load testing, real Google OIDC callback, and real external SMTP/WhatsApp delivery are intentionally outside local scope.
 - `internal/messaging` coverage (`37.9%`) omits real external SMTP failure modes beyond the loopback test.
 - Screen-reader walkthrough (NVDA/VoiceOver) has not been executed manually yet.
+
+## R01.1
+
+[Implementação afeea3f](https://github.com/Messyas/saas-estetica/commit/afeea3fddc10958bcee76420a0f7441d06a4728c) · aceite local da visão geral. O escopo clínico usa a lista de acesso de demonstração. Não inclui perfis clínicos de produção.
+
+- RED em TestClientsMonthlyTrackingHTTPAndRoleGating. Primeiro faltou o estado sem visita. Depois, o formulário de agendamento respondeu 200 sem a cliente selecionada.
+- GREEN com PostgreSQL descartável. A primeira de 12 visitas futuras aparece mesmo fora das dez linhas de histórico. Há verificação de retorno pendente, visibilidade de parcela por papel, revogação, cadastro arquivado, outra clínica, HTML completo e fragmento. Nenhuma queixa é renderizada no resumo.
+- TestCareBrowser passou em Chromium com Playwright e axe na ficha e no atendimento. Sem JS, a jornada abre a ficha em 390 px e segue para atendimento sem expor o relato no resumo.
+- Comandos executados com sucesso no ambiente local, com TEST_DATABASE_URL e dependências de navegador configuradas.
+
+```sh
+go vet ./...
+go test -tags nodynamic -race -count=1 -shuffle=on ./...
+RUN_BROWSER=1 go test -tags nodynamic -count=1 -v -run 'TestCareBrowser|TestClientsMonthlyTrackingHTTPAndRoleGating' ./internal/platform/web
+CGO_ENABLED=0 go build -tags nodynamic -o /tmp/profweb ./cmd/web
+```
+
+A consulta da próxima visita é independente do histórico. A consulta financeira só roda para perfis autorizados e aponta a primeira parcela vencida com saldo. Medir planos e consultas do conjunto ao separar as seções em R01.2. Os campos de perfil comercial continuam em especificação.

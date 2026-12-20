@@ -46,6 +46,10 @@ Preset proposto: falta só depois do início previsto, presença registrada na c
 
 **CL-02 – acompanhar mês.** Selecionar mês atual por padrão; buscar nome/contato sem colocar PII na URL; combinar filtros por profissional, comparecimento, compra, inadimplência e situação do contato. Mostrar última visita, próxima reserva, presença no período, se comprou, valor comprado, saldo em aberto e último contato. Para lista mensal, saldo é posição na data de corte do mês (ou agora, se mês atual), detalhar vencido e a vencer. Se o mês é futuro, não mostrar dados como realizados. Presença pela data da chegada e compra pela data da venda confirmada com líquido positivo. Não confundir pagamento com compra. Incluir “veio e não comprou”, “comprou e ainda não veio”, “sem compra” e “faltou”. Detalhar origem do dado. Clientes sem atividade também aparecem, se ativos e elegíveis. Paginação e ordenação estáveis.
 
+### Extensão de perfil opcional · R01.5, R04.9, R09.7 e R09.8
+
+Antes de alterar cadastro, campanha ou relatório, aplicar a [especificação de perfil e preferências](CLIENT_PROFILE.md). O modelo atual de canal e aceite geral não representa autorização granular. Não preencher preferências de clientes antigos por inferência. A nova segmentação permanece em planejamento.
+
 ## 5. Campanhas e marketing durante o ano — CA
 
 **CA-01 – planejamento anual.** Calendário de janeiro a dezembro com lista por mês. Criar, duplicar, editar, agendar, ativar, pausar, retomar e encerrar. Campos: nome, objetivo, início/fim inclusive em datas da clínica, repetição opcional, responsável, público, janela de contato, canal, modelo de mensagem. Estados: draft, scheduled, active, paused, ended. A duplicação copia configuração para rascunho, nunca contatos nem resultados. Programação única ou recorrência mensal/anual simples; sem linguagem de cron exposta. Definir fim da série e prévia de ocorrências, evitar execução dupla; dias inexistentes pulam o mês (proposta inicial, explicitada na UI).

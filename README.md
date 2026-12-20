@@ -13,6 +13,7 @@ A documentação abaixo é o contrato de trabalho, não uma lista de funcionalid
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Fronteiras Go, SOLID, estilo Google, persistência separada e desempenho medido |
 | [IMPLEMENTATION.md](docs/IMPLEMENTATION.md) | Inventário real, arquitetura, modelo lógico, rotas e fases de entrega |
 | [MVP.md](docs/MVP.md) | Requisitos e regras de agenda, clientes, campanhas anuais, mensagens, alertas, faturamento, identidade e catálogo |
+| [Perfil e preferências](docs/CLIENT_PROFILE.md) | Proposta de dados opcionais, impacto no cadastro, campanhas e relatórios, limites de uso e testes. |
 | [Atendimento e prontuário](docs/ATENDIMENTO.md) | [Ativação da demonstração local](docs/CARE_LOCAL.md) com anamnese, colaboração, imagens e assinatura simulada. [Fila de fotos e compressão](docs/CARE_MEDIA.md) · [Engenharia e testes](docs/CARE_ENGINEERING.md) · [Governança e fontes oficiais](docs/CARE_GOVERNANCE.md) |
 | [TESTING.md](docs/TESTING.md) | TDD Red/Green/Refactor, testes unitários, integração, race, segurança, browser e critérios de aceite por requisito |
 | [TABLES.md](docs/TABLES.md) | Tabelas responsivas, paginação por cursor, busca, filtros e lazy loading seletivo com testes |
@@ -23,7 +24,7 @@ A documentação abaixo é o contrato de trabalho, não uma lista de funcionalid
 | [ESTRUTURA.md](docs/ESTRUTURA.md) | Caminhos locais, Sass e geração da demo |
 | [DEPLOY.md](docs/DEPLOY.md) | Infraestrutura futura manual, sem execução nesta tarefa |
 
-**Para delegar**, use o [prompt de continuação](docs/PROMPT_CONTINUACAO.md). Comece pelo primeiro item aplicável do [checklist](docs/ROADMAP.md), hoje R01.1, após conferir o baseline e o isolamento. Registre testes e limitações antes de avançar. Desenvolvimento local com dados fictícios, sem deploy.
+**Para delegar**, use o [prompt de continuação](docs/PROMPT_CONTINUACAO.md). Comece pelo primeiro item aplicável do [checklist](docs/ROADMAP.md), hoje R01.2, após conferir o baseline e o isolamento. Registre testes e limitações antes de avançar. Desenvolvimento local com dados fictícios, sem deploy.
 
 ## Estrutura e interface
 

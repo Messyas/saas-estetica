@@ -6,11 +6,11 @@ Copie a partir da linha seguinte ou peça ao agente que execute este arquivo.
 
 Leia [Correções críticas](CORRECOES_CRITICAS.md) antes de implementar. O registro explica as decisões posteriores a 4f7cb86 e os testes que precisam continuar passando. Trate os itens anteriores já corrigidos como regressões a verificar.
 
-Leia [AGENTS.md](../AGENTS.md), o [checklist](ROADMAP.md) e os contratos vinculados. Confirme a HEAD, o estado da árvore, o baseline e o isolamento entre clínicas. Trabalhe no ID indicado pelo responsável. Na ausência de indicação, escolha o primeiro item P0 aplicável ainda aberto. Comece por R01.1 se continuar pendente. Entregue uma fatia funcional por vez.
+Leia [AGENTS.md](../AGENTS.md), o [checklist](ROADMAP.md) e os contratos vinculados. Confirme a HEAD, o estado da árvore, o baseline e o isolamento entre clínicas. Trabalhe no ID indicado pelo responsável. Na ausência de indicação, escolha o primeiro item P0 aplicável ainda aberto. Confira a evidência de R01.1 e avance para R01.2 se continuar pendente. Entregue uma fatia funcional por vez.
 
-## Primeira entrega sugerida · R01.1
+## Próxima entrega sugerida · R01.2
 
-Evolua a página de detalhe já existente. Para uma cliente com visita futura e pendências de naturezas distintas, exiba o resumo autorizado e atalhos reais. Compare uma conta comercial, outra financeira e uma clínica com atribuição restrita. Verifique o HTML completo e os fragmentos. Teste outra clínica, ausência de visitas, cliente arquivada, revogação durante a sessão e navegação sem JS. Não pré-carregue documentos, histórico integral ou imagens. Mantenha o atendimento restrito à demonstração local.
+Organize a central da cliente em seções navegáveis, com o resumo como entrada. Preserve a próxima visita, o retorno, a parcela vencida autorizada e o agendamento contextual. Carregue uma seção de cada vez. Teste URL direta, HTML completo e parcial, histórico, teclado, ausência de JS, revogação e isolamento. Não crie abas vazias nem carregue todo o histórico, documentos ou fotos na primeira resposta. Leia [perfil e preferências](CLIENT_PROFILE.md) antes de incluir qualquer dado novo. A etapa não autoriza coleta de perfil ou uso de dados reais.
 
 ## Método e evidências
 
