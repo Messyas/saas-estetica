@@ -1,17 +1,7 @@
-{{define "alerts"}}
-<div class="page-header">
-  <div class="page-header__titles">
-    <small>Comunicação · Monitoramento</small>
-    <h1>Central de alertas</h1>
-  </div>
-  <div class="page-header__actions">
-    <a class="button button--quiet button--sm" href="/notifications">Configurar e-mails</a>
-  </div>
-</div>
-{{template "feedback" .}}
-<section class="panel stack" aria-labelledby="alerts-heading">
+{{define "alerts-panel"}}
+<section id="alerts-panel" class="panel stack" aria-labelledby="alerts-heading">
   <div class="table-toolbar">
-    <h2 id="alerts-heading">Pendências</h2>
+    <h2 id="alerts-heading" data-list-heading tabindex="-1">Pendências</h2>
     <div class="button-group" role="group" aria-label="Filtro de status">
       <a class="button button--sm" {{if eq .AlertStatus "open"}}aria-current="page"{{end}} href="/alerts?status=open">Abertos</a>
       <a class="button button--sm" {{if eq .AlertStatus "snoozed"}}aria-current="page"{{end}} href="/alerts?status=snoozed">Adiados</a>
@@ -32,7 +22,7 @@
         </thead>
         <tbody>
           {{range .AlertPage.Items}}
-            <tr>
+            <tr data-alert-row="{{.ID}}">
               <td data-label="Tipo">{{.RuleKey}}</td>
               <td data-label="Motivo"><bdi>{{.Reason}}</bdi></td>
               <td data-label="Status"><span class="badge" data-state="{{.Status}}">{{.Status}}</span></td>
@@ -43,11 +33,21 @@
                   {{else if eq .EntityType "month"}}<a class="button button--sm button--quiet" href="/clients?activity=no_buy">Ver clientes</a>
                   {{else if eq .EntityType "email_outbox"}}<a class="button button--sm button--quiet" href="/notifications">Ver fila</a>{{end}}
                   {{if and (ne .Status "resolved") (or $.Roles.Owner $.Roles.Operator)}}
-                    <form method="post" action="/alerts/{{.ID}}/snooze">
+                    <form method="post" action="/alerts/{{.ID}}/snooze"
+                          hx-post="/alerts/{{.ID}}/snooze"
+                          hx-target="#alerts-panel"
+                          hx-swap="outerHTML">
                       <input type="hidden" name="hours" value="24">
+                      <input type="hidden" name="filter_status" value="{{$.AlertStatus}}">
+                      <input type="hidden" name="filter_rule" value="{{$.AlertRule}}">
                       <button class="button button--sm button--quiet" type="submit">Adiar 24h</button>
                     </form>
-                    <form method="post" action="/alerts/{{.ID}}/resolve">
+                    <form method="post" action="/alerts/{{.ID}}/resolve"
+                          hx-post="/alerts/{{.ID}}/resolve"
+                          hx-target="#alerts-panel"
+                          hx-swap="outerHTML">
+                      <input type="hidden" name="filter_status" value="{{$.AlertStatus}}">
+                      <input type="hidden" name="filter_rule" value="{{$.AlertRule}}">
                       <button class="button button--sm" type="submit">Concluir</button>
                     </form>
                   {{end}}
@@ -62,4 +62,29 @@
     <div class="empty"><p>Nenhum alerta nesta situação.</p></div>
   {{end}}
 </section>
+{{end}}
+
+{{define "alerts-panel-oob"}}
+{{template "alerts-panel" .}}
+{{if .OpenAlertCountUnknown}}
+  <span class="badge badge--count" id="nav-alert-badge" hx-swap-oob="outerHTML" title="Contagem indisponível">—</span>
+{{else if gt .OpenAlertCount 0}}
+  <span class="badge badge--count" id="nav-alert-badge" hx-swap-oob="outerHTML">{{.OpenAlertCount}}</span>
+{{else}}
+  <span class="badge badge--count" id="nav-alert-badge" hx-swap-oob="outerHTML" hidden>0</span>
+{{end}}
+{{end}}
+
+{{define "alerts"}}
+<div class="page-header">
+  <div class="page-header__titles">
+    <small>Comunicação · Monitoramento</small>
+    <h1>Central de alertas</h1>
+  </div>
+  <div class="page-header__actions">
+    <a class="button button--quiet button--sm" href="/notifications">Configurar e-mails</a>
+  </div>
+</div>
+{{template "feedback" .}}
+{{template "alerts-panel" .}}
 {{end}}

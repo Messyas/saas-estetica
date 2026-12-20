@@ -23,9 +23,12 @@
         {{else if .TeamRolesPage}}{{template "team-roles-page" .}}
         {{else if .Team}}{{template "team" .}}
         {{else if .Catalog}}{{template "catalog" .}}
+        {{else if .ClientNew}}{{template "client-new-page" .}}
         {{else if .ClientDetail}}{{template "client-detail" .}}
         {{else if .Clients}}{{template "clients" .}}
+        {{else if .AppointmentNew}}{{template "appointment-new-page" .}}
         {{else if .AppointmentDetail}}{{template "appointment-detail" .}}
+        {{else if .SaleNew}}{{template "sale-new-page" .}}
         {{else if .SaleDetail}}{{template "sale-detail" .}}
         {{else if .Billing}}{{template "billing" .}}
         {{else if .CampaignDetail}}{{template "campaign-detail" .}}

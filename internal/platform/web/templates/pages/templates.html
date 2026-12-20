@@ -1,33 +1,39 @@
 {{define "templates"}}
-<div>
-  <small>Comunicação</small>
-  <h1>Modelos de mensagem</h1>
+<div class="page-header">
+  <div class="page-header__titles">
+    <small>Relacionamento · Comunicação</small>
+    <h1>Modelos de mensagem</h1>
+  </div>
 </div>
 {{template "feedback" .}}
 <section class="panel stack" aria-labelledby="templates-list-heading">
-  <h2 id="templates-list-heading">Modelos cadastrados</h2>
-  <p>Variáveis permitidas: <code>{nome}</code>, <code>{profissional}</code>, <code>{data}</code>, <code>{hora}</code>.</p>
+  <div class="table-toolbar">
+    <h2 id="templates-list-heading">Modelos cadastrados</h2>
+    <p class="field__help">Variáveis permitidas: <code>{nome}</code>, <code>{profissional}</code>, <code>{data}</code>, <code>{hora}</code>.</p>
+  </div>
   {{if .MessageTemplates}}
-    <table class="schedule">
-      <thead>
-        <tr>
-          <th scope="col">Título</th>
-          <th scope="col">Canal</th>
-          <th scope="col">Versão</th>
-          <th scope="col">Texto</th>
-        </tr>
-      </thead>
-      <tbody>
-        {{range .MessageTemplates}}
+    <div class="data-table-wrap">
+      <table class="data-table">
+        <thead>
           <tr>
-            <td class="schedule__name"><bdi>{{.Title}}</bdi></td>
-            <td>{{.Channel}}</td>
-            <td>v{{.Version}}</td>
-            <td><bdi>{{.Body}}</bdi></td>
+            <th scope="col">Título</th>
+            <th scope="col">Canal</th>
+            <th scope="col">Versão</th>
+            <th scope="col">Texto</th>
           </tr>
-        {{end}}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {{range .MessageTemplates}}
+            <tr>
+              <td data-label="Título"><span class="data-table__primary"><bdi>{{.Title}}</bdi></span></td>
+              <td data-label="Canal">{{.Channel}}</td>
+              <td data-label="Versão">v{{.Version}}</td>
+              <td data-label="Texto"><bdi>{{.Body}}</bdi></td>
+            </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
   {{else}}
     <div class="empty"><p>Nenhum modelo cadastrado ainda.</p></div>
   {{end}}

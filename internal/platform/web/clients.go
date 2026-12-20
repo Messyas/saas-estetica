@@ -225,11 +225,112 @@ func (a *app) clientsSearch(w http.ResponseWriter, r *http.Request) {
 	a.renderClientsPage(w, r, account, filter, true, http.StatusOK, "", nil)
 }
 
+func (a *app) clientNewPage(w http.ResponseWriter, r *http.Request) {
+	account, ok := a.requireClinicRole(w, r, "clients.new", identity.Roles.CanOperate)
+	if !ok {
+		return
+	}
+	profs, err := a.catalog.ListProfessionals(r.Context(), account.ClinicID, true)
+	if err != nil {
+		unavailable(w, fault.CodeDatabaseQueryFailed, "clients.list_professionals", err)
+		return
+	}
+	v := a.baseClinicView(account)
+	v.ClientNew = true
+	v.Professionals = profs
+	v.ClientForm = clients.Input{PreferredChannel: "whatsapp"}
+	if r.Header.Get("HX-Request") == "true" {
+		renderFragment(w, http.StatusOK, "client-create-form", v)
+		return
+	}
+	render(w, http.StatusOK, v)
+}
+
+func (a *app) buildClientTrackingView(r *http.Request, account identity.AccountSummary, filter clients.TrackingFilter) (view, error) {
+	profs, err := a.catalog.ListProfessionals(r.Context(), account.ClinicID, true)
+	if err != nil {
+		return view{}, err
+	}
+	includeFinance := account.Roles.CanAccessFinance()
+	page, err := a.clients.TrackMonth(r.Context(), a.pager, account.ClinicID, account.Timezone, roleScope(account.Roles), time.Now(), includeFinance, filter)
+	if err != nil {
+		return view{}, err
+	}
+	filter.Month = page.Month
+	if filter.Status == "" {
+		filter.Status = "active"
+	}
+	v := a.baseClinicView(account)
+	v.Clients = true
+	v.ClientTracking = page
+	v.ClientTrackingFilter = filter
+	v.ClientTrackingRows = toTrackingRows(page.Items, account.Timezone)
+	v.ClientSearchPOST = filter.Query != ""
+	v.Professionals = profs
+	return v, nil
+}
+
+func parseClientFiltersFromPostForm(r *http.Request) clients.TrackingFilter {
+	status := strings.TrimSpace(r.PostForm.Get("status"))
+	if status == "" {
+		status = "active"
+	}
+	limit := pagination.DefaultLimit
+	if raw := strings.TrimSpace(r.PostForm.Get("limit")); raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil && (n == 25 || n == 50 || n == 100) {
+			limit = n
+		}
+	}
+	var profID int64
+	if raw := strings.TrimSpace(r.PostForm.Get("professional_id")); raw != "" {
+		if n, err := strconv.ParseInt(raw, 10, 64); err == nil && n > 0 {
+			profID = n
+		}
+	}
+	sortKey := strings.TrimSpace(r.PostForm.Get("sort"))
+	if sortKey != "name" {
+		sortKey = "recent"
+	}
+	return clients.TrackingFilter{
+		Query:          strings.TrimSpace(r.PostForm.Get("q")),
+		Month:          strings.TrimSpace(r.PostForm.Get("month")),
+		Status:         status,
+		Sort:           sortKey,
+		Limit:          limit,
+		ProfessionalID: profID,
+		Activity:       strings.TrimSpace(r.PostForm.Get("activity")),
+		Overdue:        strings.TrimSpace(r.PostForm.Get("overdue")),
+		Contact:        strings.TrimSpace(r.PostForm.Get("contact")),
+	}
+}
+
+func (a *app) renderClientCreateFormError(w http.ResponseWriter, r *http.Request, account identity.AccountSummary, in clients.Input, issue *fault.Error) {
+	profs, err := a.catalog.ListProfessionals(r.Context(), account.ClinicID, true)
+	if err != nil {
+		unavailable(w, fault.CodeDatabaseQueryFailed, "clients.list_professionals", err)
+		return
+	}
+	v := a.baseClinicView(account)
+	v.ClientForm = in
+	v.Professionals = profs
+	msg := publicMessage(issue.Code, issue.Status)
+	v.Error = msg
+	if issue.Code == fault.CodeInvalidForm || issue.Code == fault.CodeNameRequired {
+		v.ClientNameError = msg
+	}
+	w.Header().Set("HX-Retarget", "#modal-dialog [data-dialog-body]")
+	w.Header().Set("HX-Reswap", "innerHTML")
+	w.Header().Set("X-Error-Code", string(issue.Code))
+	w.Header().Set("X-Error-Fragment", "1")
+	renderFragment(w, issue.Status, "client-create-form", v)
+}
+
 func (a *app) clientsCreate(w http.ResponseWriter, r *http.Request) {
 	account, ok := a.requireClinicRole(w, r, "clients.create", identity.Roles.CanOperate)
 	if !ok {
 		return
 	}
+	isHTMX := r.Header.Get("HX-Request") == "true"
 	r.Body = http.MaxBytesReader(w, r.Body, 8192)
 	if err := r.ParseForm(); err != nil {
 		reject(w, fault.CodeInvalidForm, "clients.create", http.StatusBadRequest)
@@ -239,6 +340,10 @@ func (a *app) clientsCreate(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		var fe *fault.Error
 		if errors.As(err, &fe) {
+			if isHTMX {
+				a.renderClientCreateFormError(w, r, account, in, fe)
+				return
+			}
 			a.renderClientsPage(w, r, account, clients.TrackingFilter{Status: "active", Sort: "recent", Limit: pagination.DefaultLimit}, false, fe.Status, "", fe)
 			return
 		}
@@ -253,54 +358,73 @@ func (a *app) clientsCreate(w http.ResponseWriter, r *http.Request) {
 				respond(w, fe)
 				return
 			}
+			if isHTMX {
+				a.renderClientCreateFormError(w, r, account, in, fe)
+				return
+			}
 			a.renderClientsPage(w, r, account, clients.TrackingFilter{Status: "active", Sort: "recent", Limit: pagination.DefaultLimit}, false, fe.Status, "", fe)
 			return
 		}
 		unavailable(w, fault.CodeDatabaseQueryFailed, "clients.create", err)
 		return
 	}
-	detail, err := a.clients.GetDetail(r.Context(), account.ClinicID, id)
-	if err == nil {
+	detail, detailErr := a.clients.GetDetail(r.Context(), account.ClinicID, id)
+	var dupCount int
+	if detailErr == nil {
 		dups, dupErr := a.clients.FindPotentialDuplicates(r.Context(), account.ClinicID, detail.PhoneE164, detail.Email, id)
-		if dupErr == nil && len(dups) > 0 {
-			profs, _ := a.catalog.ListProfessionals(r.Context(), account.ClinicID, true)
-			v := a.baseClinicView(account)
-			v.ClientDetail = true
-			v.Client = detail
-			v.Duplicates = dups
-			v.Professionals = profs
-			v.Notice = "Possível duplicidade detectada com outro cadastro desta clínica. Nenhuma mesclagem automática foi feita."
-			render(w, http.StatusOK, v)
+		if dupErr == nil {
+			dupCount = len(dups)
+			if !isHTMX && dupCount > 0 {
+				profs, _ := a.catalog.ListProfessionals(r.Context(), account.ClinicID, true)
+				v := a.baseClinicView(account)
+				v.ClientDetail = true
+				v.Client = detail
+				v.Duplicates = dups
+				v.Professionals = profs
+				v.Notice = "Possível duplicidade detectada com outro cadastro desta clínica. Nenhuma mesclagem automática foi feita."
+				render(w, http.StatusOK, v)
+				return
+			}
+		}
+	}
+	if isHTMX {
+		filter := parseClientFiltersFromPostForm(r)
+		v, err := a.buildClientTrackingView(r, account, filter)
+		if err != nil {
+			unavailable(w, fault.CodeDatabaseQueryFailed, "clients.list", err)
 			return
 		}
+		visible := false
+		for _, row := range v.ClientTrackingRows {
+			if row.ID == id {
+				visible = true
+				break
+			}
+		}
+		toast := "Cliente cadastrado com sucesso."
+		kind := "success"
+		if dupCount > 0 {
+			toast = "Cliente cadastrado. Possível duplicidade detectada — revise a ficha."
+			kind = "info"
+		} else if !visible && (filter.Query != "" || filter.Status == "archived" || (filter.Activity != "" && filter.Activity != "all")) {
+			toast = "Cliente cadastrado fora dos filtros atuais."
+			kind = "info"
+		}
+		setHXTriggerAfterSwap(w, true, toast, kind)
+		renderFragment(w, http.StatusOK, "client-results", v)
+		return
 	}
 	http.Redirect(w, r, "/clients", http.StatusSeeOther)
 }
 
-func (a *app) clientDetailView(w http.ResponseWriter, r *http.Request, fragment bool) {
-	account, ok := a.requireClinic(w, r)
-	if !ok {
-		return
-	}
-	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	if err != nil || id <= 0 {
-		reject(w, fault.CodeInvalidForm, "clients.detail", http.StatusBadRequest)
-		return
-	}
+func (a *app) buildClientDetailView(r *http.Request, account identity.AccountSummary, id int64) (view, error) {
 	detail, err := a.clients.GetDetail(r.Context(), account.ClinicID, id)
 	if err != nil {
-		var fe *fault.Error
-		if errors.As(err, &fe) {
-			respond(w, fe)
-			return
-		}
-		unavailable(w, fault.CodeDatabaseQueryFailed, "clients.detail", err)
-		return
+		return view{}, err
 	}
 	profs, err := a.catalog.ListProfessionals(r.Context(), account.ClinicID, true)
 	if err != nil {
-		unavailable(w, fault.CodeDatabaseQueryFailed, "clients.list_professionals", err)
-		return
+		return view{}, err
 	}
 	dups, _ := a.clients.FindPotentialDuplicates(r.Context(), account.ClinicID, detail.PhoneE164, detail.Email, id)
 	loc := dashboard.LoadLocation(account.Timezone)
@@ -329,6 +453,29 @@ func (a *app) clientDetailView(w http.ResponseWriter, r *http.Request, fragment 
 			v.ClientSales = sales
 		}
 	}
+	return v, nil
+}
+
+func (a *app) clientDetailView(w http.ResponseWriter, r *http.Request, fragment bool) {
+	account, ok := a.requireClinic(w, r)
+	if !ok {
+		return
+	}
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		reject(w, fault.CodeInvalidForm, "clients.detail", http.StatusBadRequest)
+		return
+	}
+	v, err := a.buildClientDetailView(r, account, id)
+	if err != nil {
+		var fe *fault.Error
+		if errors.As(err, &fe) {
+			respond(w, fe)
+			return
+		}
+		unavailable(w, fault.CodeDatabaseQueryFailed, "clients.detail", err)
+		return
+	}
 	if fragment {
 		renderFragment(w, http.StatusOK, "client-detail-card", v)
 		return
@@ -349,6 +496,7 @@ func (a *app) clientEdit(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	isHTMX := r.Header.Get("HX-Request") == "true"
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id <= 0 {
 		reject(w, fault.CodeInvalidForm, "clients.edit", http.StatusBadRequest)
@@ -363,6 +511,15 @@ func (a *app) clientEdit(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		var fe *fault.Error
 		if errors.As(err, &fe) {
+			if isHTMX {
+				if v, vErr := a.buildClientDetailView(r, account, id); vErr == nil {
+					v.Error = publicMessage(fe.Code, fe.Status)
+					w.Header().Set("X-Error-Code", string(fe.Code))
+					w.Header().Set("X-Error-Fragment", "1")
+					renderFragment(w, fe.Status, "client-detail-card", v)
+					return
+				}
+			}
 			respond(w, fe)
 			return
 		}
@@ -372,10 +529,39 @@ func (a *app) clientEdit(w http.ResponseWriter, r *http.Request) {
 	if err := a.clients.Update(r.Context(), account.ClinicID, account.AccountID, id, in); err != nil {
 		var fe *fault.Error
 		if errors.As(err, &fe) {
+			if isHTMX && fe.Status < 500 {
+				if v, vErr := a.buildClientDetailView(r, account, id); vErr == nil {
+					v.Error = publicMessage(fe.Code, fe.Status)
+					w.Header().Set("X-Error-Code", string(fe.Code))
+					w.Header().Set("X-Error-Fragment", "1")
+					renderFragment(w, fe.Status, "client-detail-card", v)
+					return
+				}
+			}
 			respond(w, fe)
 			return
 		}
 		unavailable(w, fault.CodeDatabaseQueryFailed, "clients.edit", err)
+		return
+	}
+	if isHTMX {
+		v, err := a.buildClientDetailView(r, account, id)
+		if err != nil {
+			unavailable(w, fault.CodeDatabaseQueryFailed, "clients.detail", err)
+			return
+		}
+		filter := parseClientFiltersFromPostForm(r)
+		listV, listErr := a.buildClientTrackingView(r, account, filter)
+		if listErr != nil {
+			unavailable(w, fault.CodeDatabaseQueryFailed, "clients.list", listErr)
+			return
+		}
+		v.ClientTracking = listV.ClientTracking
+		v.ClientTrackingFilter = listV.ClientTrackingFilter
+		v.ClientTrackingRows = listV.ClientTrackingRows
+		v.Notice = "Alterações salvas."
+		setHXTriggerAfterSwap(w, false, "Cliente atualizado.", "success")
+		renderFragment(w, http.StatusOK, "client-detail-with-results-oob", v)
 		return
 	}
 	http.Redirect(w, r, "/clients/"+strconv.FormatInt(id, 10), http.StatusSeeOther)
@@ -386,8 +572,14 @@ func (a *app) clientToggleActive(w http.ResponseWriter, r *http.Request, active 
 	if !ok {
 		return
 	}
+	isHTMX := r.Header.Get("HX-Request") == "true"
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id <= 0 {
+		reject(w, fault.CodeInvalidForm, "clients.toggle_active", http.StatusBadRequest)
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 4096)
+	if err := r.ParseForm(); err != nil {
 		reject(w, fault.CodeInvalidForm, "clients.toggle_active", http.StatusBadRequest)
 		return
 	}
@@ -398,6 +590,21 @@ func (a *app) clientToggleActive(w http.ResponseWriter, r *http.Request, active 
 			return
 		}
 		unavailable(w, fault.CodeDatabaseQueryFailed, "clients.toggle_active", err)
+		return
+	}
+	if isHTMX {
+		filter := parseClientFiltersFromPostForm(r)
+		v, err := a.buildClientTrackingView(r, account, filter)
+		if err != nil {
+			unavailable(w, fault.CodeDatabaseQueryFailed, "clients.list", err)
+			return
+		}
+		msg := "Cliente arquivado."
+		if active {
+			msg = "Cliente restaurado."
+		}
+		setHXTriggerAfterSwap(w, true, msg, "success")
+		renderFragment(w, http.StatusOK, "client-results", v)
 		return
 	}
 	http.Redirect(w, r, "/clients", http.StatusSeeOther)

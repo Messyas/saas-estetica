@@ -63,18 +63,41 @@ func (a *app) alertsPage(w http.ResponseWriter, r *http.Request) {
 	render(w, http.StatusOK, v)
 }
 
+func (a *app) renderAlertsPanelOOB(w http.ResponseWriter, r *http.Request, account identity.AccountSummary, status, rule string, toast string) {
+	page, err := a.alerts.ListPage(r.Context(), a.pager, account.ClinicID, roleScope(account.Roles), alerts.Filter{
+		Status:  status,
+		RuleKey: rule,
+		Limit:   pagination.DefaultLimit,
+	})
+	if err != nil {
+		unavailable(w, fault.CodeDatabaseQueryFailed, "alerts.list", err)
+		return
+	}
+	v := a.baseClinicView(account)
+	v.Alerts = true
+	v.AlertPage = page
+	v.AlertStatus = status
+	v.AlertRule = rule
+	setHXTriggerAfterSwap(w, false, toast, "success")
+	renderFragment(w, http.StatusOK, "alerts-panel-oob", v)
+}
+
 func (a *app) alertSnooze(w http.ResponseWriter, r *http.Request) {
 	account, ok := a.requireClinicRole(w, r, "alerts.snooze", identity.Roles.CanOperate)
 	if !ok {
 		return
 	}
+	isHTMX := r.Header.Get("HX-Request") == "true"
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id <= 0 {
 		reject(w, fault.CodeInvalidForm, "alerts.snooze", http.StatusBadRequest)
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 1024)
-	_ = r.ParseForm()
+	if err := r.ParseForm(); err != nil {
+		reject(w, fault.CodeInvalidForm, "alerts.snooze", http.StatusBadRequest)
+		return
+	}
 	hours := 24
 	if raw := strings.TrimSpace(r.PostForm.Get("hours")); raw != "" {
 		if h, err := strconv.Atoi(raw); err == nil && h > 0 && h <= 720 {
@@ -90,6 +113,14 @@ func (a *app) alertSnooze(w http.ResponseWriter, r *http.Request) {
 		unavailable(w, fault.CodeDatabaseQueryFailed, "alerts.snooze", err)
 		return
 	}
+	if isHTMX {
+		status := strings.TrimSpace(r.PostForm.Get("filter_status"))
+		if status == "" {
+			status = "open"
+		}
+		a.renderAlertsPanelOOB(w, r, account, status, strings.TrimSpace(r.PostForm.Get("filter_rule")), "Alerta adiado por 24h.")
+		return
+	}
 	http.Redirect(w, r, "/alerts", http.StatusSeeOther)
 }
 
@@ -98,13 +129,17 @@ func (a *app) alertResolve(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	isHTMX := r.Header.Get("HX-Request") == "true"
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id <= 0 {
 		reject(w, fault.CodeInvalidForm, "alerts.resolve", http.StatusBadRequest)
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 1024)
-	_ = r.ParseForm()
+	if err := r.ParseForm(); err != nil {
+		reject(w, fault.CodeInvalidForm, "alerts.resolve", http.StatusBadRequest)
+		return
+	}
 	if err := a.alerts.Resolve(r.Context(), account.ClinicID, account.AccountID, id, r.PostForm.Get("reason")); err != nil {
 		var fe *fault.Error
 		if errors.As(err, &fe) {
@@ -112,6 +147,14 @@ func (a *app) alertResolve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		unavailable(w, fault.CodeDatabaseQueryFailed, "alerts.resolve", err)
+		return
+	}
+	if isHTMX {
+		status := strings.TrimSpace(r.PostForm.Get("filter_status"))
+		if status == "" {
+			status = "open"
+		}
+		a.renderAlertsPanelOOB(w, r, account, status, strings.TrimSpace(r.PostForm.Get("filter_rule")), "Alerta concluído.")
 		return
 	}
 	http.Redirect(w, r, "/alerts", http.StatusSeeOther)
@@ -202,7 +245,10 @@ func (a *app) outboxResolveUnknown(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 1024)
-	_ = r.ParseForm()
+	if err := r.ParseForm(); err != nil {
+		reject(w, fault.CodeInvalidForm, "outbox.resolve_unknown", http.StatusBadRequest)
+		return
+	}
 	if err := a.messaging.ResolveUnknown(r.Context(), account.ClinicID, account.AccountID, id, strings.TrimSpace(r.PostForm.Get("resolution"))); err != nil {
 		var fe *fault.Error
 		if errors.As(err, &fe) {

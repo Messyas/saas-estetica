@@ -1,0 +1,193 @@
+{{define "client-results"}}
+<div id="clients-results" class="stack">
+  {{if .ClientTrackingRows}}
+    <div class="data-table-wrap">
+      <table class="data-table">
+        <caption>Clientes no período {{.ClientTracking.Month}}</caption>
+        <thead>
+          <tr>
+            <th scope="col"{{if eq .ClientTracking.Sort "name"}} aria-sort="ascending"{{end}}>Nome</th>
+            <th scope="col">Contato</th>
+            <th scope="col">Última visita</th>
+            <th scope="col">Próxima reserva</th>
+            <th scope="col">No mês</th>
+            {{if or .Roles.Owner .Roles.Finance}}
+              <th scope="col" class="data-table__num">Comprado</th>
+              <th scope="col" class="data-table__num">Saldo aberto</th>
+            {{end}}
+            <th scope="col">Último contato</th>
+            <th scope="col" class="data-table__actions">Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .ClientTrackingRows}}
+            <tr data-client-row="{{.ID}}">
+              <td data-label="Nome"><span class="data-table__primary"><bdi>{{.Name}}</bdi></span>{{if not .Active}} <span class="badge" data-state="cancelled">Arquivado</span>{{end}}</td>
+              <td data-label="Contato">{{if .PhoneE164}}{{.PhoneE164}}{{else if .Email}}{{.Email}}{{else}}—{{end}}</td>
+              <td data-label="Última visita">{{.LastVisitLabel}}</td>
+              <td data-label="Próxima reserva">{{.NextApptLabel}}</td>
+              <td data-label="No mês">
+                {{if $.ClientTracking.IsFuture}}—{{else}}
+                  {{if .CameInMonth}}Compareceu{{else if .NoShowInMonth}}Faltou{{else}}Sem presença{{end}} · {{if .BoughtInMonth}}Comprou{{else}}Sem compra{{end}}
+                {{end}}
+              </td>
+              {{if or $.Roles.Owner $.Roles.Finance}}
+                <td data-label="Comprado" class="data-table__num">{{if $.ClientTracking.IsFuture}}—{{else}}{{moneyBRL .PurchasedCents}}{{end}}</td>
+                <td data-label="Saldo aberto" class="data-table__num">{{if $.ClientTracking.IsFuture}}—{{else}}{{moneyBRL .OpenBalanceCents}}{{if gt .OverdueCents 0}}<span class="data-table__sub">vencido {{moneyBRL .OverdueCents}}</span>{{end}}{{if gt .UpcomingCents 0}}<span class="data-table__sub">a vencer {{moneyBRL .UpcomingCents}}</span>{{end}}{{end}}</td>
+              {{end}}
+              <td data-label="Último contato">{{.LastContactLabel}}</td>
+              <td data-label="Ações" class="data-table__actions">
+                <a class="button button--sm button--quiet" href="/clients/{{.ID}}"
+                   data-focus-key="client-detail-{{.ID}}"
+                   hx-get="/clients/{{.ID}}/detail"
+                   hx-target="#sheet-dialog [data-dialog-body]"
+                   hx-swap="innerHTML">Ver ficha</a>
+              </td>
+            </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    {{template "pagination" .}}
+  {{else}}
+    <div class="empty stack">
+      <h3>Nenhum cliente encontrado</h3>
+      <p>{{if or .ClientTrackingFilter.Query (ne .ClientTrackingFilter.Status "active") (and .ClientTrackingFilter.Activity (ne .ClientTrackingFilter.Activity "all"))}}Nenhum registro corresponde aos filtros atuais.{{else}}Cadastre o primeiro cliente para iniciar os agendamentos.{{end}}</p>
+    </div>
+  {{end}}
+</div>
+{{end}}
+
+{{define "client-create-form"}}
+<div data-dialog-title="Cadastrar cliente" class="stack">
+  {{if .Error}}<p role="alert" class="notice notice--danger">{{.Error}}</p>{{end}}
+  <form class="form form--wide" method="post" action="/clients"
+        hx-post="/clients"
+        hx-include="#clients-filters"
+        hx-target="#clients-results"
+        hx-swap="outerHTML">
+    <label class="field" for="client-name">Nome
+      <input id="client-name" name="name" value="{{.ClientForm.Name}}" required maxlength="160"
+             {{if .ClientNameError}}aria-invalid="true" aria-describedby="client-name-error"{{else}}autofocus{{end}}>
+      {{if .ClientNameError}}<span id="client-name-error" class="field__error" role="alert">{{.ClientNameError}}</span>{{end}}
+    </label>
+    <div class="form-grid">
+      <label class="field" for="client-phone">Telefone internacional (opcional)
+        <input id="client-phone" name="phone" value="{{.ClientForm.Phone}}" placeholder="+55 92 99999-9999">
+      </label>
+      <label class="field" for="client-email">E-mail (opcional)
+        <input id="client-email" type="email" name="email" value="{{.ClientForm.Email}}">
+      </label>
+    </div>
+    <div class="form-grid">
+      <label class="field" for="client-channel">Canal preferido
+        <select id="client-channel" name="preferred_channel">
+          <option value="whatsapp"{{if or (eq .ClientForm.PreferredChannel "") (eq .ClientForm.PreferredChannel "whatsapp")}} selected{{end}}>WhatsApp</option>
+          <option value="email"{{if eq .ClientForm.PreferredChannel "email"}} selected{{end}}>E-mail</option>
+          <option value="none"{{if eq .ClientForm.PreferredChannel "none"}} selected{{end}}>Nenhum</option>
+        </select>
+      </label>
+      <label class="field" for="client-return">Data prevista de retorno (opcional)
+        <input id="client-return" type="date" name="return_due_on" value="{{.ClientForm.ReturnDueOn}}">
+      </label>
+    </div>
+    <div class="cluster">
+      <label class="checkbox-row"><input type="checkbox" name="marketing_consent"{{if .ClientForm.MarketingConsent}} checked{{end}}> Consentimento de marketing</label>
+      <label class="checkbox-row"><input type="checkbox" name="marketing_opt_out"{{if .ClientForm.MarketingOptOut}} checked{{end}}> Opt-out</label>
+    </div>
+    {{if .Professionals}}
+      <label class="field" for="client-prof">Profissional responsável (opcional)
+        <select id="client-prof" name="owner_professional_id">
+          <option value="0">Sem vínculo</option>
+          {{range .Professionals}}
+            <option value="{{.ID}}"{{if eq .ID $.ClientForm.OwnerProfessionalID}} selected{{end}}>{{.Name}}</option>
+          {{end}}
+        </select>
+      </label>
+    {{end}}
+    <label class="field" for="client-notes">Observação operacional (opcional)
+      <input id="client-notes" name="notes" value="{{.ClientForm.Notes}}" maxlength="2000">
+    </label>
+    <div class="dialog__footer">
+      <button type="button" class="button button--quiet" data-dialog-close>Cancelar</button>
+      <button type="submit" class="button button--primary">Salvar cliente</button>
+    </div>
+  </form>
+</div>
+{{end}}
+
+{{define "client-new-page"}}
+<div class="page-header">
+  <div class="page-header__titles">
+    <small><a href="/clients">← Voltar para clientes</a></small>
+    <h1>Cadastrar cliente</h1>
+  </div>
+</div>
+<section class="panel stack">
+  {{template "client-create-form" .}}
+</section>
+{{end}}
+
+{{define "client-results-oob"}}
+<div id="clients-results" hx-swap-oob="outerHTML" class="stack">
+  {{template "client-results-inner" .}}
+</div>
+{{end}}
+
+{{define "client-results-inner"}}
+  {{if .ClientTrackingRows}}
+    <div class="data-table-wrap">
+      <table class="data-table">
+        <caption>Clientes no período {{.ClientTracking.Month}}</caption>
+        <thead>
+          <tr>
+            <th scope="col"{{if eq .ClientTracking.Sort "name"}} aria-sort="ascending"{{end}}>Nome</th>
+            <th scope="col">Contato</th>
+            <th scope="col">Última visita</th>
+            <th scope="col">Próxima reserva</th>
+            <th scope="col">No mês</th>
+            {{if or .Roles.Owner .Roles.Finance}}
+              <th scope="col" class="data-table__num">Comprado</th>
+              <th scope="col" class="data-table__num">Saldo aberto</th>
+            {{end}}
+            <th scope="col">Último contato</th>
+            <th scope="col" class="data-table__actions">Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .ClientTrackingRows}}
+            <tr data-client-row="{{.ID}}">
+              <td data-label="Nome"><span class="data-table__primary"><bdi>{{.Name}}</bdi></span>{{if not .Active}} <span class="badge" data-state="cancelled">Arquivado</span>{{end}}</td>
+              <td data-label="Contato">{{if .PhoneE164}}{{.PhoneE164}}{{else if .Email}}{{.Email}}{{else}}—{{end}}</td>
+              <td data-label="Última visita">{{.LastVisitLabel}}</td>
+              <td data-label="Próxima reserva">{{.NextApptLabel}}</td>
+              <td data-label="No mês">
+                {{if $.ClientTracking.IsFuture}}—{{else}}
+                  {{if .CameInMonth}}Compareceu{{else if .NoShowInMonth}}Faltou{{else}}Sem presença{{end}} · {{if .BoughtInMonth}}Comprou{{else}}Sem compra{{end}}
+                {{end}}
+              </td>
+              {{if or $.Roles.Owner $.Roles.Finance}}
+                <td data-label="Comprado" class="data-table__num">{{if $.ClientTracking.IsFuture}}—{{else}}{{moneyBRL .PurchasedCents}}{{end}}</td>
+                <td data-label="Saldo aberto" class="data-table__num">{{if $.ClientTracking.IsFuture}}—{{else}}{{moneyBRL .OpenBalanceCents}}{{if gt .OverdueCents 0}}<span class="data-table__sub">vencido {{moneyBRL .OverdueCents}}</span>{{end}}{{if gt .UpcomingCents 0}}<span class="data-table__sub">a vencer {{moneyBRL .UpcomingCents}}</span>{{end}}{{end}}</td>
+              {{end}}
+              <td data-label="Último contato">{{.LastContactLabel}}</td>
+              <td data-label="Ações" class="data-table__actions">
+                <a class="button button--sm button--quiet" href="/clients/{{.ID}}"
+                   data-focus-key="client-detail-{{.ID}}"
+                   hx-get="/clients/{{.ID}}/detail"
+                   hx-target="#sheet-dialog [data-dialog-body]"
+                   hx-swap="innerHTML">Ver ficha</a>
+              </td>
+            </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    {{template "pagination" .}}
+  {{else}}
+    <div class="empty stack">
+      <h3>Nenhum cliente encontrado</h3>
+      <p>{{if or .ClientTrackingFilter.Query (ne .ClientTrackingFilter.Status "active") (and .ClientTrackingFilter.Activity (ne .ClientTrackingFilter.Activity "all"))}}Nenhum registro corresponde aos filtros atuais.{{else}}Cadastre o primeiro cliente para iniciar os agendamentos.{{end}}</p>
+    </div>
+  {{end}}
+{{end}}

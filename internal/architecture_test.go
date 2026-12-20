@@ -55,34 +55,51 @@ func TestDependencyBoundaries(t *testing.T) {
 	}
 }
 
-// TestFinancialFormsRequireIdempotencyKey prevents regressions where a billing HTML form drops its idempotency token.
+// TestFinancialFormsRequireIdempotencyKey prevents regressions where any billing HTML form drops its idempotency token.
 func TestFinancialFormsRequireIdempotencyKey(t *testing.T) {
-	checks := []struct {
-		file   string
-		action string
-	}{
-		{"platform/web/templates/pages/billing.html", `action="/sales"`},
-		{"platform/web/templates/pages/sale_detail.html", `/payments"`},
-		{"platform/web/templates/pages/sale_detail.html", `/adjustments"`},
-		{"platform/web/templates/pages/sale_detail.html", `/consume"`},
-	}
-	for _, tc := range checks {
-		raw, err := os.ReadFile(tc.file)
+	found := 0
+	if err := filepath.WalkDir("platform/web/templates", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".html") {
+			return err
+		}
+		raw, err := os.ReadFile(path)
 		if err != nil {
-			t.Fatalf("read %s: %v", tc.file, err)
+			return err
 		}
 		src := string(raw)
-		idx := strings.Index(src, tc.action)
-		if idx < 0 {
-			t.Fatalf("%s missing financial form %s", tc.file, tc.action)
+		offset := 0
+		for {
+			idx := strings.Index(src[offset:], "<form ")
+			if idx < 0 {
+				break
+			}
+			start := offset + idx
+			endRel := strings.Index(src[start:], "</form>")
+			if endRel < 0 {
+				t.Fatalf("%s unclosed <form> at offset %d", path, start)
+			}
+			block := src[start : start+endRel]
+			offset = start + endRel + len("</form>")
+			if !strings.Contains(block, `method="post"`) {
+				continue
+			}
+			isFinancial := strings.Contains(block, `action="/sales"`) ||
+				strings.Contains(block, `/payments"`) ||
+				strings.Contains(block, `/adjustments"`) ||
+				strings.Contains(block, `/consume"`)
+			if !isFinancial {
+				continue
+			}
+			found++
+			if !strings.Contains(block, `name="idempotency_key"`) {
+				t.Errorf("%s financial form must include hidden name=\"idempotency_key\"", path)
+			}
 		}
-		end := strings.Index(src[idx:], "</form>")
-		if end < 0 {
-			t.Fatalf("%s unclosed form %s", tc.file, tc.action)
-		}
-		block := src[idx : idx+end]
-		if !strings.Contains(block, `name="idempotency_key"`) {
-			t.Errorf("%s form %s must include hidden name=\"idempotency_key\"", tc.file, tc.action)
-		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if found < 4 {
+		t.Fatalf("expected at least 4 financial POST forms across templates, found %d", found)
 	}
 }

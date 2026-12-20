@@ -6,147 +6,15 @@
   </div>
   {{if and .Professionals .CatalogItems .AgendaClients}}
     <div class="page-header__actions">
-      <a class="button button--primary button--sm" href="#new-sale">Registrar venda</a>
+      <a class="button button--primary button--sm"
+         href="/sales/new?month={{.SaleFilter.Month}}&amp;professional_id={{.SaleFilter.ProfessionalID}}"
+         data-focus-key="billing-add-btn"
+         hx-get="/sales/new?month={{.SaleFilter.Month}}&amp;professional_id={{.SaleFilter.ProfessionalID}}"
+         hx-target="#modal-dialog [data-dialog-body]"
+         hx-swap="innerHTML">Registrar venda</a>
     </div>
   {{end}}
 </div>
 {{template "feedback" .}}
-<div class="metrics metrics--hero">
-  <article class="metric metric--hero">
-    <div class="metric__header"><span class="metric__label">Faturado ({{.BillingIndicators.Month}})</span></div>
-    <span class="metric__value">{{moneyBRL .BillingIndicators.BilledCents}}</span>
-    <span class="metric__meta">{{.BillingIndicators.ValidSalesCount}} vendas · {{.BillingIndicators.DistinctBuyers}} compradores</span>
-  </article>
-  <article class="metric metric--hero">
-    <div class="metric__header"><span class="metric__label">Recebido ({{.BillingIndicators.Month}})</span></div>
-    <span class="metric__value">{{moneyBRL .BillingIndicators.ReceivedCents}}</span>
-    <span class="metric__meta">Caixa líquido do período</span>
-  </article>
-</div>
-<div class="metrics">
-  <article class="metric">
-    <div class="metric__header"><span class="metric__label">A receber (posição atual)</span></div>
-    <span class="metric__value">{{moneyBRL .BillingIndicators.ReceivableCents}}</span>
-    <span class="metric__meta">Vencido: {{moneyBRL .BillingIndicators.OverdueCents}}</span>
-  </article>
-  <article class="metric">
-    <div class="metric__header"><span class="metric__label">Ticket médio</span></div>
-    <span class="metric__value">{{if .BillingIndicators.HasAverageTicket}}{{moneyBRL .BillingIndicators.AverageTicketCents}}{{else}}—{{end}}</span>
-    <span class="metric__meta">Vendas líquidas positivas</span>
-  </article>
-</div>
-<section class="panel stack" aria-labelledby="sales-heading">
-  <div class="table-toolbar">
-    <h2 id="sales-heading">Vendas confirmadas</h2>
-    <form class="filter-bar" method="get" action="/billing">
-      <label class="field field--inline">Mês
-        <input type="month" name="month" value="{{.SaleFilter.Month}}">
-      </label>
-      {{if .Professionals}}
-        <label class="field field--inline">Profissional
-          <select name="professional_id">
-            <option value="0">Todas</option>
-            {{range .Professionals}}
-              <option value="{{.ID}}" {{if eq .ID $.SaleFilter.ProfessionalID}}selected{{end}}>{{.Name}}</option>
-            {{end}}
-          </select>
-        </label>
-      {{end}}
-      <button class="button button--sm" type="submit">Aplicar</button>
-    </form>
-  </div>
-  {{if .SalePage.Items}}
-    <div class="data-table-wrap">
-      <table class="data-table">
-        <caption>Vendas confirmadas da clínica</caption>
-        <thead>
-          <tr>
-            <th scope="col">Cliente</th>
-            <th scope="col">Profissional</th>
-            <th scope="col" class="data-table__num">Líquido</th>
-            <th scope="col" class="data-table__actions">Ação</th>
-          </tr>
-        </thead>
-        <tbody>
-          {{range .SalePage.Items}}
-            <tr>
-              <td data-label="Cliente"><span class="data-table__primary"><bdi>{{.ClientName}}</bdi></span></td>
-              <td data-label="Profissional"><bdi>{{.ProfessionalName}}</bdi></td>
-              <td data-label="Líquido" class="data-table__num">{{moneyBRL .NetCents}}</td>
-              <td data-label="Ação" class="data-table__actions">
-                <a class="button button--sm button--quiet" href="/sales/{{.ID}}"
-                   hx-get="/sales/{{.ID}}/detail"
-                   hx-target="#sheet-dialog [data-dialog-body]"
-                   hx-swap="innerHTML">Detalhes</a>
-              </td>
-            </tr>
-          {{end}}
-        </tbody>
-      </table>
-    </div>
-    <nav class="table-pagination" aria-label="Paginação de vendas">
-      <span role="status">{{len .SalePage.Items}} vendas nesta página{{if .SalePage.HasNext}} · Mais resultados disponíveis{{end}}</span>
-      <div class="cluster">
-        {{if .SalePage.HasPrev}}
-          <a class="button button--sm" href="/billing?month={{.SaleFilter.Month}}&amp;professional_id={{.SaleFilter.ProfessionalID}}&amp;limit={{.SalePage.Limit}}&amp;before={{.SalePage.PrevCursor}}">Anterior</a>
-        {{end}}
-        {{if .SalePage.HasNext}}
-          <a class="button button--sm" href="/billing?month={{.SaleFilter.Month}}&amp;professional_id={{.SaleFilter.ProfessionalID}}&amp;limit={{.SalePage.Limit}}&amp;after={{.SalePage.NextCursor}}">Próximo</a>
-        {{end}}
-      </div>
-    </nav>
-  {{else}}
-    <div class="empty stack">
-      <h3>Nenhuma venda confirmada</h3>
-      <p>Registre uma venda abaixo para acompanhar faturamento, recebimentos e parcelas.</p>
-    </div>
-  {{end}}
-</section>
-{{if and .Professionals .CatalogItems .AgendaClients}}
-  <section id="new-sale" class="panel stack" aria-labelledby="new-sale-heading">
-    <details class="disclosure" open>
-      <summary id="new-sale-heading">Registrar venda</summary>
-      <form class="form" method="post" action="/sales">
-        <input type="hidden" name="idempotency_key" value="{{.SaleIdempotencyKey}}">
-        <label class="field">Cliente
-          {{template "client-combobox" (dict "ID" "sale-client" "Clients" .AgendaClients)}}
-        </label>
-        <div class="form-grid">
-          <label class="field">Profissional
-            <select name="professional_id" required>
-              {{range .Professionals}}
-                <option value="{{.ID}}">{{.Name}}</option>
-              {{end}}
-            </select>
-          </label>
-          <label class="field">Item do catálogo
-            <select name="catalog_item_id" required>
-              {{range .CatalogItems}}
-                <option value="{{.ID}}">{{.Name}} ({{moneyBRL .PriceCents}})</option>
-              {{end}}
-            </select>
-          </label>
-        </div>
-        <div class="form-grid">
-          <label class="field">Quantidade
-            <input type="number" name="quantity" min="1" value="1" required>
-          </label>
-          <label class="field">Desconto (R$)
-            <input name="discount" value="0,00">
-          </label>
-          <label class="field">Parcelas (1–24)
-            <input type="number" name="installments" min="1" max="24" value="1" required>
-          </label>
-          <label class="field">1º vencimento
-            <input type="date" name="first_due_on">
-          </label>
-        </div>
-        <label class="field">Observação (opcional)
-          <input name="notes" maxlength="1000">
-        </label>
-        <button class="button button--primary" type="submit">Confirmar venda</button>
-      </form>
-    </details>
-  </section>
-{{end}}
+{{template "billing-workspace" .}}
 {{end}}

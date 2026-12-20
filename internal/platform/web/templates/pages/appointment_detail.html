@@ -1,9 +1,11 @@
 {{define "appointment-detail-card"}}
-<section class="panel stack" aria-labelledby="appt-card-heading">
+<div data-dialog-title="Atendimento · {{.Appointment.ClientName}}" class="stack">
   <div class="cluster">
     <h2 id="appt-card-heading"><bdi>{{.Appointment.ClientName}}</bdi> · <bdi>{{.Appointment.ServiceName}}</bdi></h2>
     <span class="badge" data-state="{{.Appointment.Status}}">{{stateLabel .Appointment.Status}}</span>
   </div>
+  {{if .Error}}<p role="alert" class="notice notice--danger">{{.Error}}</p>{{end}}
+  {{if .Notice}}<p role="status" class="notice notice--positive">{{.Notice}}</p>{{end}}
   <p>Profissional: <bdi>{{.Appointment.ProfessionalName}}</bdi> · {{.Appointment.StartLabel}}–{{.Appointment.EndLabel}}</p>
   <p>Chegada registrada: {{if .Appointment.CameLabel}}{{.Appointment.CameLabel}}{{else}}—{{end}}{{if .Appointment.PreviousID}} · <a href="/appointments/{{.Appointment.PreviousID}}">Ver reserva anterior (#{{.Appointment.PreviousID}})</a>{{end}}</p>
   <p>Observações: {{if .Appointment.Notes}}<bdi>{{.Appointment.Notes}}</bdi>{{else}}—{{end}}</p>
@@ -11,9 +13,20 @@
   {{if and (or .Roles.Owner .Roles.Operator) .AllowedTransitions}}
     <div class="cluster">
       {{range .AllowedTransitions}}
-        <form method="post" action="/appointments/{{$.Appointment.ID}}/transition">
+        <form method="post" action="/appointments/{{$.Appointment.ID}}/transition"
+              hx-post="/appointments/{{$.Appointment.ID}}/transition"
+              hx-target="#sheet-dialog [data-dialog-body]"
+              hx-swap="innerHTML"
+              {{if or (eq . "cancelled") (eq . "no_show")}}
+              data-confirm-title="Confirmar {{stateLabel .}}"
+              data-confirm="Deseja alterar este atendimento para {{stateLabel .}}?"
+              data-confirm-label="Confirmar"
+              {{end}}>
           <input type="hidden" name="status" value="{{.}}">
-          <button class="button{{if eq . "completed"}} button--primary{{end}}" type="submit">{{stateLabel .}}</button>
+          <input type="hidden" name="filter_view" value="{{$.AgendaView}}">
+          <input type="hidden" name="filter_date" value="{{$.AgendaDate}}">
+          <input type="hidden" name="filter_professional_id" value="{{$.AgendaProfID}}">
+          <button class="button button--sm{{if eq . "completed"}} button--primary{{else if or (eq . "cancelled") (eq . "no_show")}} button--quiet{{end}}" type="submit">{{stateLabel .}}</button>
         </form>
       {{end}}
     </div>
@@ -21,7 +34,13 @@
   {{if and (or .Roles.Owner .Roles.Operator) (or (eq .Appointment.Status "scheduled") (eq .Appointment.Status "confirmed"))}}
     <details class="disclosure">
       <summary>Reagendar horário</summary>
-      <form class="form" method="post" action="/appointments/{{.Appointment.ID}}/reschedule">
+      <form class="form form--wide" method="post" action="/appointments/{{.Appointment.ID}}/reschedule"
+            hx-post="/appointments/{{.Appointment.ID}}/reschedule"
+            hx-target="#sheet-dialog [data-dialog-body]"
+            hx-swap="innerHTML">
+        <input type="hidden" name="filter_view" value="{{.AgendaView}}">
+        <input type="hidden" name="filter_date" value="{{.AgendaDate}}">
+        <input type="hidden" name="filter_professional_id" value="{{.AgendaProfID}}">
         <label class="field">Profissional
           <select name="professional_id">
             {{range .Professionals}}
@@ -29,10 +48,10 @@
             {{end}}
           </select>
         </label>
-        <label class="field">Nova data
-          <input type="date" name="date" value="{{.Appointment.DateValue}}" required>
-        </label>
-        <div class="cluster">
+        <div class="form-grid">
+          <label class="field">Nova data
+            <input type="date" name="date" value="{{.Appointment.DateValue}}" required>
+          </label>
           <label class="field">Início
             <input type="time" name="start_time" value="{{.Appointment.StartValue}}" required>
           </label>
@@ -57,13 +76,22 @@
       </ul>
     </div>
   {{end}}
-</section>
+</div>
 {{end}}
 
 {{define "appointment-detail"}}
-<div>
-  <small><a href="/appointments">← Voltar para agenda</a></small>
-  <h1>Atendimento</h1>
+<div class="page-header">
+  <div class="page-header__titles">
+    <small><a href="/appointments">← Voltar para agenda</a></small>
+    <h1>Atendimento</h1>
+  </div>
 </div>
+<section class="panel stack">
+  {{template "appointment-detail-card" .}}
+</section>
+{{end}}
+
+{{define "appointment-detail-with-results-oob"}}
 {{template "appointment-detail-card" .}}
+{{template "agenda-results-oob" .}}
 {{end}}

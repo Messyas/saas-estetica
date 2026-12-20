@@ -7,7 +7,11 @@
   <div class="page-header__actions">
     <a class="button button--quiet button--sm" href="/clients">Limpar filtros</a>
     {{if or .Roles.Owner .Roles.Operator}}
-      <a class="button button--primary button--sm" href="#new-client">Cadastrar cliente</a>
+      <a class="button button--primary button--sm" href="/clients/new"
+         data-focus-key="clients-add-btn"
+         hx-get="/clients/new"
+         hx-target="#modal-dialog [data-dialog-body]"
+         hx-swap="innerHTML">Cadastrar cliente</a>
     {{end}}
   </div>
 </div>
@@ -15,8 +19,10 @@
 {{if .Notice}}<p role="status" class="notice notice--positive">{{.Notice}}</p>{{end}}
 {{if .ClientTracking.IsFuture}}<p role="status" class="notice">Mês futuro selecionado: dados de presença, compra e saldo não são exibidos como realizados.</p>{{end}}
 <section class="panel stack" aria-labelledby="clients-list-heading">
-  <h2 id="clients-list-heading">Acompanhamento mensal</h2>
-  <form class="form form--wide" method="post" action="/clients/search">
+  <h2 id="clients-list-heading" data-list-heading tabindex="-1">Acompanhamento mensal</h2>
+  <form id="clients-filters" class="form form--wide" method="post" action="/clients/search"
+        hx-post="/clients/search" hx-trigger="change, submit" hx-sync="this:replace"
+        hx-target="#clients-results" hx-select="#clients-results" hx-swap="outerHTML">
     <div class="filter-bar">
       <label class="field field--inline">Buscar
         <input name="q" value="{{.ClientTrackingFilter.Query}}" placeholder="Nome, telefone ou e-mail" autocomplete="off">
@@ -88,109 +94,6 @@
       </div>
     </details>
   </form>
-  {{if .ClientTrackingRows}}
-    <div class="data-table-wrap">
-      <table class="data-table">
-        <caption>Clientes no período {{.ClientTracking.Month}}</caption>
-        <thead>
-          <tr>
-            <th scope="col"{{if eq .ClientTracking.Sort "name"}} aria-sort="ascending"{{end}}>Nome</th>
-            <th scope="col">Contato</th>
-            <th scope="col">Última visita</th>
-            <th scope="col">Próxima reserva</th>
-            <th scope="col">No mês</th>
-            {{if or .Roles.Owner .Roles.Finance}}
-              <th scope="col" class="data-table__num">Comprado</th>
-              <th scope="col" class="data-table__num">Saldo aberto</th>
-            {{end}}
-            <th scope="col">Último contato</th>
-            <th scope="col" class="data-table__actions">Ações</th>
-          </tr>
-        </thead>
-        <tbody>
-          {{range .ClientTrackingRows}}
-            <tr data-client-row="{{.ID}}">
-              <td data-label="Nome"><span class="data-table__primary"><bdi>{{.Name}}</bdi></span>{{if not .Active}} <span class="badge" data-state="cancelled">Arquivado</span>{{end}}</td>
-              <td data-label="Contato">{{if .PhoneE164}}{{.PhoneE164}}{{else if .Email}}{{.Email}}{{else}}—{{end}}</td>
-              <td data-label="Última visita">{{.LastVisitLabel}}</td>
-              <td data-label="Próxima reserva">{{.NextApptLabel}}</td>
-              <td data-label="No mês">
-                {{if $.ClientTracking.IsFuture}}—{{else}}
-                  {{if .CameInMonth}}Compareceu{{else if .NoShowInMonth}}Faltou{{else}}Sem presença{{end}} · {{if .BoughtInMonth}}Comprou{{else}}Sem compra{{end}}
-                {{end}}
-              </td>
-              {{if or $.Roles.Owner $.Roles.Finance}}
-                <td data-label="Comprado" class="data-table__num">{{if $.ClientTracking.IsFuture}}—{{else}}{{moneyBRL .PurchasedCents}}{{end}}</td>
-                <td data-label="Saldo aberto" class="data-table__num">{{if $.ClientTracking.IsFuture}}—{{else}}{{moneyBRL .OpenBalanceCents}}{{if gt .OverdueCents 0}}<span class="data-table__sub">vencido {{moneyBRL .OverdueCents}}</span>{{end}}{{if gt .UpcomingCents 0}}<span class="data-table__sub">a vencer {{moneyBRL .UpcomingCents}}</span>{{end}}{{end}}</td>
-              {{end}}
-              <td data-label="Último contato">{{.LastContactLabel}}</td>
-              <td data-label="Ações" class="data-table__actions">
-                <a class="button button--sm button--quiet" href="/clients/{{.ID}}"
-                   hx-get="/clients/{{.ID}}/detail"
-                   hx-target="#sheet-dialog [data-dialog-body]"
-                   hx-swap="innerHTML">Ver ficha</a>
-              </td>
-            </tr>
-          {{end}}
-        </tbody>
-      </table>
-    </div>
-    {{template "pagination" .}}
-  {{else}}
-    <div class="empty stack">
-      <h3>Nenhum cliente encontrado</h3>
-      <p>{{if or .ClientTrackingFilter.Query (ne .ClientTrackingFilter.Status "active") (and .ClientTrackingFilter.Activity (ne .ClientTrackingFilter.Activity "all"))}}Nenhum registro corresponde aos filtros atuais.{{else}}Cadastre o primeiro cliente para iniciar os agendamentos.{{end}}</p>
-    </div>
-  {{end}}
+  {{template "client-results" .}}
 </section>
-{{if or .Roles.Owner .Roles.Operator}}
-  <section id="new-client" class="panel stack" aria-labelledby="new-client-heading">
-    <details class="disclosure">
-      <summary id="new-client-heading">Cadastrar cliente</summary>
-      <form class="form" method="post" action="/clients">
-        <label class="field">Nome
-          <input name="name" required maxlength="160">
-        </label>
-        <div class="form-grid">
-          <label class="field">Telefone internacional (opcional)
-            <input name="phone" placeholder="+55 92 99999-9999">
-          </label>
-          <label class="field">E-mail (opcional)
-            <input type="email" name="email">
-          </label>
-        </div>
-        <div class="form-grid">
-          <label class="field">Canal preferido
-            <select name="preferred_channel">
-              <option value="whatsapp">WhatsApp</option>
-              <option value="email">E-mail</option>
-              <option value="none">Nenhum</option>
-            </select>
-          </label>
-          <label class="field">Data prevista de retorno (opcional)
-            <input type="date" name="return_due_on">
-          </label>
-        </div>
-        <div class="cluster">
-          <label class="checkbox-row"><input type="checkbox" name="marketing_consent"> Consentimento de marketing</label>
-          <label class="checkbox-row"><input type="checkbox" name="marketing_opt_out"> Opt-out</label>
-        </div>
-        {{if .Professionals}}
-          <label class="field">Profissional responsável (opcional)
-            <select name="owner_professional_id">
-              <option value="0">Sem vínculo</option>
-              {{range .Professionals}}
-                <option value="{{.ID}}">{{.Name}}</option>
-              {{end}}
-            </select>
-          </label>
-        {{end}}
-        <label class="field">Observação operacional (opcional)
-          <input name="notes" maxlength="2000">
-        </label>
-        <button class="button button--primary" type="submit">Salvar cliente</button>
-      </form>
-    </details>
-  </section>
-{{end}}
 {{end}}

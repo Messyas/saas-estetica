@@ -55,13 +55,13 @@ func TestClientComboboxLookup2000ClientsAndCrossClinicGuard(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Initial agenda & billing HTML must NOT dump 2,000 <option> rows, use unique per-instance IDs, and separate fallback/enhanced controls.
+	// Initial agenda & billing create forms must NOT dump 2,000 <option> rows, use unique per-instance IDs, and separate fallback/enhanced controls.
 	for _, tc := range []struct {
 		path    string
 		inputID string
 	}{
-		{"/appointments", `id="appt-client-input"`},
-		{"/billing", `id="sale-client-input"`},
+		{"/appointments/new", `id="appt-client-input"`},
+		{"/sales/new", `id="sale-client-input"`},
 	} {
 		w := webReq(h, "GET", tc.path, nil, cA, false)
 		body := w.Body.String()

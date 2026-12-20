@@ -35,6 +35,67 @@ func isValidIdempotencyKey(raw string) bool {
 	return err == nil
 }
 
+type SaleFormView struct {
+	ClientID       int64
+	ClientName     string
+	ProfessionalID int64
+	CatalogItemID  int64
+	Quantity       int
+	Discount       string
+	Installments   int
+	FirstDueOn     string
+	Notes          string
+}
+
+func (a *app) loadBillingRefs(r *http.Request, account identity.AccountSummary) ([]catalog.Professional, []catalog.Item, []clients.Summary, error) {
+	profs, err := a.catalog.ListProfessionals(r.Context(), account.ClinicID, true)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	items, err := a.catalog.ListItems(r.Context(), account.ClinicID, true)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	clientPage, err := a.clients.ListPage(r.Context(), a.pager, account.ClinicID, roleScope(account.Roles), clients.Filter{
+		Status: "active", Sort: "name", Limit: pagination.DefaultLimit,
+	})
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	return profs, items, clientPage.Items, nil
+}
+
+func (a *app) buildBillingView(r *http.Request, account identity.AccountSummary, filter billing.Filter) (view, error) {
+	if filter.Month == "" {
+		loc := dashboard.LoadLocation(account.Timezone)
+		filter.Month = time.Now().In(loc).Format("2006-01")
+	}
+	if filter.Limit == 0 {
+		filter.Limit = pagination.DefaultLimit
+	}
+	ind, err := a.billing.Indicators(r.Context(), account.ClinicID, account.Timezone, filter.Month, time.Now())
+	if err != nil {
+		return view{}, err
+	}
+	page, err := a.billing.ListPage(r.Context(), a.pager, account.ClinicID, roleScope(account.Roles), filter)
+	if err != nil {
+		return view{}, err
+	}
+	profs, items, cliList, err := a.loadBillingRefs(r, account)
+	if err != nil {
+		return view{}, err
+	}
+	v := a.baseClinicView(account)
+	v.Billing = true
+	v.BillingIndicators = ind
+	v.SalePage = page
+	v.SaleFilter = filter
+	v.Professionals = profs
+	v.CatalogItems = items
+	v.AgendaClients = cliList
+	return v, nil
+}
+
 func (a *app) billingPage(w http.ResponseWriter, r *http.Request) {
 	account, ok := a.requireClinicRole(w, r, "billing.view", identity.Roles.CanAccessFinance)
 	if !ok {
@@ -51,11 +112,6 @@ func (a *app) billingPage(w http.ResponseWriter, r *http.Request) {
 		reject(w, fault.CodeInvalidForm, "billing.view", http.StatusBadRequest)
 		return
 	}
-	loc := dashboard.LoadLocation(account.Timezone)
-	month := strings.TrimSpace(q.Get("month"))
-	if month == "" {
-		month = time.Now().In(loc).Format("2006-01")
-	}
 	var profID int64
 	if raw := strings.TrimSpace(q.Get("professional_id")); raw != "" {
 		profID, err = strconv.ParseInt(raw, 10, 64)
@@ -64,66 +120,116 @@ func (a *app) billingPage(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	ind, err := a.billing.Indicators(r.Context(), account.ClinicID, account.Timezone, month, time.Now())
-	if err != nil {
-		var fe *fault.Error
-		if errors.As(err, &fe) {
-			respond(w, fe)
-			return
-		}
-		unavailable(w, fault.CodeDatabaseQueryFailed, "billing.indicators", err)
-		return
-	}
 	filter := billing.Filter{
-		Month:          month,
+		Month:          strings.TrimSpace(q.Get("month")),
 		ProfessionalID: profID,
 		Limit:          req.Limit,
 		Dir:            req.Dir,
 		Cursor:         req.Cursor,
 	}
-	page, err := a.billing.ListPage(r.Context(), a.pager, account.ClinicID, roleScope(account.Roles), filter)
+	v, err := a.buildBillingView(r, account, filter)
 	if err != nil {
 		var fe *fault.Error
 		if errors.As(err, &fe) {
 			respond(w, fe)
 			return
 		}
-		unavailable(w, fault.CodeDatabaseQueryFailed, "billing.list", err)
+		unavailable(w, fault.CodeDatabaseQueryFailed, "billing.view", err)
 		return
 	}
-	profs, err := a.catalog.ListProfessionals(r.Context(), account.ClinicID, true)
-	if err != nil {
-		unavailable(w, fault.CodeDatabaseQueryFailed, "billing.list_professionals", err)
-		return
-	}
-	items, err := a.catalog.ListItems(r.Context(), account.ClinicID, true)
-	if err != nil {
-		unavailable(w, fault.CodeDatabaseQueryFailed, "billing.list_items", err)
-		return
-	}
-	clientPage, err := a.clients.ListPage(r.Context(), a.pager, account.ClinicID, roleScope(account.Roles), clients.Filter{
-		Status: "active", Sort: "name", Limit: pagination.DefaultLimit,
-	})
-	if err != nil {
-		unavailable(w, fault.CodeDatabaseQueryFailed, "billing.list_clients", err)
-		return
-	}
+	render(w, http.StatusOK, v)
+}
 
+func (a *app) saleNewPage(w http.ResponseWriter, r *http.Request) {
+	account, ok := a.requireClinicRole(w, r, "billing.create_sale", identity.Roles.CanAccessFinance)
+	if !ok {
+		return
+	}
+	profs, items, cliList, err := a.loadBillingRefs(r, account)
+	if err != nil {
+		unavailable(w, fault.CodeDatabaseQueryFailed, "billing.sale_new", err)
+		return
+	}
 	saleKey, err := newIdempotencyKey()
 	if err != nil {
 		unavailable(w, fault.CodeDatabaseQueryFailed, "billing.idempotency_key", err)
 		return
 	}
+	loc := dashboard.LoadLocation(account.Timezone)
+	q := r.URL.Query()
+	month := strings.TrimSpace(q.Get("month"))
+	if month == "" {
+		month = time.Now().In(loc).Format("2006-01")
+	}
+	var profID int64
+	if raw := strings.TrimSpace(q.Get("professional_id")); raw != "" {
+		if id, err := strconv.ParseInt(raw, 10, 64); err == nil && id > 0 {
+			profID = id
+		}
+	}
 	v := a.baseClinicView(account)
-	v.Billing = true
-	v.BillingIndicators = ind
-	v.SalePage = page
+	v.SaleNew = true
+	v.SaleFilter = billing.Filter{Month: month, ProfessionalID: profID}
+	v.Professionals = profs
+	v.CatalogItems = items
+	v.AgendaClients = cliList
+	v.SaleIdempotencyKey = saleKey
+	v.SaleForm = SaleFormView{
+		ProfessionalID: profID,
+		Quantity:       1,
+		Discount:       "0,00",
+		Installments:   1,
+	}
+	if r.Header.Get("HX-Request") == "true" {
+		renderFragment(w, http.StatusOK, "sale-create-form", v)
+		return
+	}
+	render(w, http.StatusOK, v)
+}
+
+func readBillingFilterPost(r *http.Request) billing.Filter {
+	var profID int64
+	if raw := strings.TrimSpace(r.PostForm.Get("filter_professional_id")); raw != "" {
+		if id, err := strconv.ParseInt(raw, 10, 64); err == nil && id > 0 {
+			profID = id
+		}
+	}
+	return billing.Filter{
+		Month:          strings.TrimSpace(r.PostForm.Get("filter_month")),
+		ProfessionalID: profID,
+		Limit:          pagination.DefaultLimit,
+	}
+}
+
+func (a *app) renderSaleCreateError(w http.ResponseWriter, r *http.Request, account identity.AccountSummary, form SaleFormView, filter billing.Filter, idemKey string, issue *fault.Error) {
+	profs, items, cliList, err := a.loadBillingRefs(r, account)
+	if err != nil {
+		unavailable(w, fault.CodeDatabaseQueryFailed, "billing.sale_new", err)
+		return
+	}
+	if form.ClientID > 0 {
+		if d, dErr := a.clients.GetDetail(r.Context(), account.ClinicID, form.ClientID); dErr == nil {
+			form.ClientName = d.Name
+		}
+	}
+	if issue.Code == fault.CodeIdempotencyConflict {
+		if fresh, kErr := newIdempotencyKey(); kErr == nil {
+			idemKey = fresh
+		}
+	}
+	v := a.baseClinicView(account)
 	v.SaleFilter = filter
 	v.Professionals = profs
 	v.CatalogItems = items
-	v.AgendaClients = clientPage.Items
-	v.SaleIdempotencyKey = saleKey
-	render(w, http.StatusOK, v)
+	v.AgendaClients = cliList
+	v.SaleForm = form
+	v.SaleIdempotencyKey = idemKey
+	v.Error = publicMessage(issue.Code, issue.Status)
+	w.Header().Set("HX-Retarget", "#modal-dialog [data-dialog-body]")
+	w.Header().Set("HX-Reswap", "innerHTML")
+	w.Header().Set("X-Error-Code", string(issue.Code))
+	w.Header().Set("X-Error-Fragment", "1")
+	renderFragment(w, issue.Status, "sale-create-form", v)
 }
 
 func (a *app) saleCreate(w http.ResponseWriter, r *http.Request) {
@@ -131,6 +237,7 @@ func (a *app) saleCreate(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	isHTMX := r.Header.Get("HX-Request") == "true"
 	r.Body = http.MaxBytesReader(w, r.Body, 8192)
 	if err := r.ParseForm(); err != nil {
 		reject(w, fault.CodeInvalidForm, "billing.create_sale", http.StatusBadRequest)
@@ -141,52 +248,98 @@ func (a *app) saleCreate(w http.ResponseWriter, r *http.Request) {
 		reject(w, fault.CodeInvalidForm, "billing.create_sale", http.StatusBadRequest)
 		return
 	}
-	clientID, err := strconv.ParseInt(r.PostForm.Get("client_id"), 10, 64)
-	if err != nil || clientID <= 0 {
-		reject(w, fault.CodeInactiveReference, "billing.create_sale", http.StatusBadRequest)
-		return
-	}
-	profID, err := strconv.ParseInt(r.PostForm.Get("professional_id"), 10, 64)
-	if err != nil || profID <= 0 {
-		reject(w, fault.CodeInactiveReference, "billing.create_sale", http.StatusBadRequest)
-		return
-	}
-	itemID, err := strconv.ParseInt(r.PostForm.Get("catalog_item_id"), 10, 64)
-	if err != nil || itemID <= 0 {
-		reject(w, fault.CodeInvalidCatalogItem, "billing.create_sale", http.StatusBadRequest)
-		return
-	}
+	filter := readBillingFilterPost(r)
+	clientID, _ := strconv.ParseInt(r.PostForm.Get("client_id"), 10, 64)
+	profID, _ := strconv.ParseInt(r.PostForm.Get("professional_id"), 10, 64)
+	itemID, _ := strconv.ParseInt(r.PostForm.Get("catalog_item_id"), 10, 64)
 	qty := 1
 	if raw := strings.TrimSpace(r.PostForm.Get("quantity")); raw != "" {
-		qty, err = strconv.Atoi(raw)
-		if err != nil || qty <= 0 {
-			reject(w, fault.CodeInvalidForm, "billing.create_sale", http.StatusBadRequest)
-			return
-		}
-	}
-	var discount int64
-	if raw := strings.TrimSpace(r.PostForm.Get("discount")); raw != "" {
-		discount, err = catalog.ParseMoneyBRL(raw)
-		if err != nil {
-			var fe *fault.Error
-			if errors.As(err, &fe) {
-				respond(w, fe)
-				return
-			}
-			reject(w, fault.CodeInvalidMoney, "billing.create_sale", http.StatusBadRequest)
-			return
+		if n, err := strconv.Atoi(raw); err == nil {
+			qty = n
+		} else {
+			qty = 0
 		}
 	}
 	installments := 1
 	if raw := strings.TrimSpace(r.PostForm.Get("installments")); raw != "" {
-		installments, err = strconv.Atoi(raw)
+		if n, err := strconv.Atoi(raw); err == nil {
+			installments = n
+		} else {
+			installments = 0
+		}
+	}
+	form := SaleFormView{
+		ClientID:       clientID,
+		ProfessionalID: profID,
+		CatalogItemID:  itemID,
+		Quantity:       qty,
+		Discount:       strings.TrimSpace(r.PostForm.Get("discount")),
+		Installments:   installments,
+		FirstDueOn:     r.PostForm.Get("first_due_on"),
+		Notes:          r.PostForm.Get("notes"),
+	}
+	if clientID <= 0 || profID <= 0 {
+		issue := fault.New(fault.CodeInactiveReference, "billing.create_sale", http.StatusBadRequest, nil)
+		if isHTMX {
+			a.renderSaleCreateError(w, r, account, form, filter, idemKey, issue)
+			return
+		}
+		respond(w, issue)
+		return
+	}
+	if itemID <= 0 {
+		issue := fault.New(fault.CodeInvalidCatalogItem, "billing.create_sale", http.StatusBadRequest, nil)
+		if isHTMX {
+			a.renderSaleCreateError(w, r, account, form, filter, idemKey, issue)
+			return
+		}
+		respond(w, issue)
+		return
+	}
+	if qty <= 0 {
+		issue := fault.New(fault.CodeInvalidForm, "billing.create_sale", http.StatusBadRequest, nil)
+		if isHTMX {
+			a.renderSaleCreateError(w, r, account, form, filter, idemKey, issue)
+			return
+		}
+		respond(w, issue)
+		return
+	}
+	var discount int64
+	if form.Discount != "" {
+		var err error
+		discount, err = catalog.ParseMoneyBRL(form.Discount)
 		if err != nil {
-			reject(w, fault.CodeInvalidInstallments, "billing.create_sale", http.StatusBadRequest)
+			var fe *fault.Error
+			if errors.As(err, &fe) {
+				if isHTMX {
+					a.renderSaleCreateError(w, r, account, form, filter, idemKey, fe)
+					return
+				}
+				respond(w, fe)
+				return
+			}
+			issue := fault.New(fault.CodeInvalidMoney, "billing.create_sale", http.StatusBadRequest, err)
+			if isHTMX {
+				a.renderSaleCreateError(w, r, account, form, filter, idemKey, issue)
+				return
+			}
+			respond(w, issue)
 			return
 		}
 	}
+	if installments < 1 || installments > 24 {
+		issue := fault.New(fault.CodeInvalidInstallments, "billing.create_sale", http.StatusBadRequest, nil)
+		if isHTMX {
+			a.renderSaleCreateError(w, r, account, form, filter, idemKey, issue)
+			return
+		}
+		respond(w, issue)
+		return
+	}
 	var apptID int64
 	if raw := strings.TrimSpace(r.PostForm.Get("appointment_id")); raw != "" {
+		var err error
 		apptID, err = strconv.ParseInt(raw, 10, 64)
 		if err != nil || apptID < 0 {
 			reject(w, fault.CodeInvalidForm, "billing.create_sale", http.StatusBadRequest)
@@ -200,20 +353,73 @@ func (a *app) saleCreate(w http.ResponseWriter, r *http.Request) {
 		Items:          []billing.SaleItemInput{{CatalogItemID: itemID, Quantity: qty}},
 		DiscountCents:  discount,
 		Installments:   installments,
-		FirstDueOn:     r.PostForm.Get("first_due_on"),
-		Notes:          r.PostForm.Get("notes"),
+		FirstDueOn:     form.FirstDueOn,
+		Notes:          form.Notes,
 		IdempotencyKey: idemKey,
 	})
 	if err != nil {
 		var fe *fault.Error
 		if errors.As(err, &fe) {
+			if isHTMX && fe.Status < 500 {
+				a.renderSaleCreateError(w, r, account, form, filter, idemKey, fe)
+				return
+			}
 			respond(w, fe)
 			return
 		}
 		unavailable(w, fault.CodeDatabaseQueryFailed, "billing.create_sale", err)
 		return
 	}
+	if isHTMX {
+		v, err := a.buildBillingView(r, account, filter)
+		if err != nil {
+			unavailable(w, fault.CodeDatabaseQueryFailed, "billing.view", err)
+			return
+		}
+		setHXTriggerAfterSwap(w, true, "Venda registrada com sucesso.", "success")
+		renderFragment(w, http.StatusOK, "billing-workspace", v)
+		return
+	}
 	http.Redirect(w, r, "/sales/"+strconv.FormatInt(saleID, 10), http.StatusSeeOther)
+}
+
+func (a *app) buildSaleDetailView(r *http.Request, account identity.AccountSummary, saleID int64, filter billing.Filter) (view, error) {
+	det, err := a.billing.GetDetail(r.Context(), account.ClinicID, saleID)
+	if err != nil {
+		return view{}, err
+	}
+	adjustKey, err := newIdempotencyKey()
+	if err != nil {
+		return view{}, err
+	}
+	payKeys := make(map[int64]string, len(det.Installments))
+	for _, inst := range det.Installments {
+		if inst.OpenCents() > 0 {
+			k, err := newIdempotencyKey()
+			if err != nil {
+				return view{}, err
+			}
+			payKeys[inst.ID] = k
+		}
+	}
+	pkgKeys := make(map[int64]string, len(det.Entitlements))
+	for _, ent := range det.Entitlements {
+		if ent.RemainingSessions > 0 {
+			k, err := newIdempotencyKey()
+			if err != nil {
+				return view{}, err
+			}
+			pkgKeys[ent.ID] = k
+		}
+	}
+	v := a.baseClinicView(account)
+	v.SaleDetail = true
+	v.Sale = det
+	v.SaleFilter = filter
+	v.AdjustIdempotencyKey = adjustKey
+	v.PaymentIdempotencyKeys = payKeys
+	v.PackageIdempotencyKeys = pkgKeys
+	return v, nil
 }
 
 func (a *app) saleDetailView(w http.ResponseWriter, r *http.Request, fragment bool) {
@@ -226,7 +432,19 @@ func (a *app) saleDetailView(w http.ResponseWriter, r *http.Request, fragment bo
 		reject(w, fault.CodeInvalidForm, "billing.sale_detail", http.StatusBadRequest)
 		return
 	}
-	det, err := a.billing.GetDetail(r.Context(), account.ClinicID, saleID)
+	q := r.URL.Query()
+	var profID int64
+	if raw := strings.TrimSpace(q.Get("professional_id")); raw != "" {
+		if id, pErr := strconv.ParseInt(raw, 10, 64); pErr == nil && id > 0 {
+			profID = id
+		}
+	}
+	filter := billing.Filter{
+		Month:          strings.TrimSpace(q.Get("month")),
+		ProfessionalID: profID,
+		Limit:          pagination.DefaultLimit,
+	}
+	v, err := a.buildSaleDetailView(r, account, saleID, filter)
 	if err != nil {
 		var fe *fault.Error
 		if errors.As(err, &fe) {
@@ -236,39 +454,6 @@ func (a *app) saleDetailView(w http.ResponseWriter, r *http.Request, fragment bo
 		unavailable(w, fault.CodeDatabaseQueryFailed, "billing.sale_detail", err)
 		return
 	}
-	adjustKey, err := newIdempotencyKey()
-	if err != nil {
-		unavailable(w, fault.CodeDatabaseQueryFailed, "billing.idempotency_key", err)
-		return
-	}
-	payKeys := make(map[int64]string, len(det.Installments))
-	for _, inst := range det.Installments {
-		if inst.OpenCents() > 0 {
-			k, err := newIdempotencyKey()
-			if err != nil {
-				unavailable(w, fault.CodeDatabaseQueryFailed, "billing.idempotency_key", err)
-				return
-			}
-			payKeys[inst.ID] = k
-		}
-	}
-	pkgKeys := make(map[int64]string, len(det.Entitlements))
-	for _, ent := range det.Entitlements {
-		if ent.RemainingSessions > 0 {
-			k, err := newIdempotencyKey()
-			if err != nil {
-				unavailable(w, fault.CodeDatabaseQueryFailed, "billing.idempotency_key", err)
-				return
-			}
-			pkgKeys[ent.ID] = k
-		}
-	}
-	v := a.baseClinicView(account)
-	v.SaleDetail = true
-	v.Sale = det
-	v.AdjustIdempotencyKey = adjustKey
-	v.PaymentIdempotencyKeys = payKeys
-	v.PackageIdempotencyKeys = pkgKeys
 	if fragment {
 		renderFragment(w, http.StatusOK, "sale-detail-card", v)
 		return
@@ -284,11 +469,31 @@ func (a *app) saleDetailFragment(w http.ResponseWriter, r *http.Request) {
 	a.saleDetailView(w, r, true)
 }
 
+func (a *app) renderSaleMutationSuccess(w http.ResponseWriter, r *http.Request, account identity.AccountSummary, saleID int64, filter billing.Filter, toast string) {
+	v, err := a.buildSaleDetailView(r, account, saleID, filter)
+	if err != nil {
+		unavailable(w, fault.CodeDatabaseQueryFailed, "billing.sale_detail", err)
+		return
+	}
+	billV, bErr := a.buildBillingView(r, account, filter)
+	if bErr != nil {
+		unavailable(w, fault.CodeDatabaseQueryFailed, "billing.view", bErr)
+		return
+	}
+	v.BillingIndicators = billV.BillingIndicators
+	v.SalePage = billV.SalePage
+	v.SaleFilter = billV.SaleFilter
+	v.Notice = toast
+	setHXTriggerAfterSwap(w, false, toast, "success")
+	renderFragment(w, http.StatusOK, "sale-detail-with-summary-oob", v)
+}
+
 func (a *app) installmentPay(w http.ResponseWriter, r *http.Request) {
 	account, ok := a.requireClinicRole(w, r, "billing.record_payment", identity.Roles.CanAccessFinance)
 	if !ok {
 		return
 	}
+	isHTMX := r.Header.Get("HX-Request") == "true"
 	instID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || instID <= 0 {
 		reject(w, fault.CodeInvalidForm, "billing.record_payment", http.StatusBadRequest)
@@ -304,10 +509,21 @@ func (a *app) installmentPay(w http.ResponseWriter, r *http.Request) {
 		reject(w, fault.CodeInvalidForm, "billing.record_payment", http.StatusBadRequest)
 		return
 	}
+	saleID, _ := strconv.ParseInt(r.PostForm.Get("sale_id"), 10, 64)
+	filter := readBillingFilterPost(r)
 	cents, err := catalog.ParseMoneyBRL(r.PostForm.Get("amount"))
 	if err != nil {
 		var fe *fault.Error
 		if errors.As(err, &fe) {
+			if isHTMX && saleID > 0 {
+				if v, vErr := a.buildSaleDetailView(r, account, saleID, filter); vErr == nil {
+					v.Error = publicMessage(fe.Code, fe.Status)
+					w.Header().Set("X-Error-Code", string(fe.Code))
+					w.Header().Set("X-Error-Fragment", "1")
+					renderFragment(w, fe.Status, "sale-detail-card", v)
+					return
+				}
+			}
 			respond(w, fe)
 			return
 		}
@@ -317,10 +533,23 @@ func (a *app) installmentPay(w http.ResponseWriter, r *http.Request) {
 	if _, err := a.billing.RecordPayment(r.Context(), account.ClinicID, account.AccountID, instID, cents, r.PostForm.Get("method"), time.Now(), idemKey); err != nil {
 		var fe *fault.Error
 		if errors.As(err, &fe) {
+			if isHTMX && saleID > 0 && fe.Status < 500 {
+				if v, vErr := a.buildSaleDetailView(r, account, saleID, filter); vErr == nil {
+					v.Error = publicMessage(fe.Code, fe.Status)
+					w.Header().Set("X-Error-Code", string(fe.Code))
+					w.Header().Set("X-Error-Fragment", "1")
+					renderFragment(w, fe.Status, "sale-detail-card", v)
+					return
+				}
+			}
 			respond(w, fe)
 			return
 		}
 		unavailable(w, fault.CodeDatabaseQueryFailed, "billing.record_payment", err)
+		return
+	}
+	if isHTMX && saleID > 0 {
+		a.renderSaleMutationSuccess(w, r, account, saleID, filter, "Pagamento registrado com sucesso.")
 		return
 	}
 	http.Redirect(w, r, "/billing", http.StatusSeeOther)
@@ -331,6 +560,7 @@ func (a *app) saleAdjust(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	isHTMX := r.Header.Get("HX-Request") == "true"
 	saleID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || saleID <= 0 {
 		reject(w, fault.CodeInvalidForm, "billing.record_return", http.StatusBadRequest)
@@ -346,10 +576,20 @@ func (a *app) saleAdjust(w http.ResponseWriter, r *http.Request) {
 		reject(w, fault.CodeInvalidForm, "billing.record_return", http.StatusBadRequest)
 		return
 	}
+	filter := readBillingFilterPost(r)
 	cents, err := catalog.ParseMoneyBRL(r.PostForm.Get("amount"))
 	if err != nil {
 		var fe *fault.Error
 		if errors.As(err, &fe) {
+			if isHTMX {
+				if v, vErr := a.buildSaleDetailView(r, account, saleID, filter); vErr == nil {
+					v.Error = publicMessage(fe.Code, fe.Status)
+					w.Header().Set("X-Error-Code", string(fe.Code))
+					w.Header().Set("X-Error-Fragment", "1")
+					renderFragment(w, fe.Status, "sale-detail-card", v)
+					return
+				}
+			}
 			respond(w, fe)
 			return
 		}
@@ -359,10 +599,23 @@ func (a *app) saleAdjust(w http.ResponseWriter, r *http.Request) {
 	if err := a.billing.RecordReturn(r.Context(), account.ClinicID, account.AccountID, saleID, cents, time.Now(), r.PostForm.Get("reason"), idemKey); err != nil {
 		var fe *fault.Error
 		if errors.As(err, &fe) {
+			if isHTMX && fe.Status < 500 {
+				if v, vErr := a.buildSaleDetailView(r, account, saleID, filter); vErr == nil {
+					v.Error = publicMessage(fe.Code, fe.Status)
+					w.Header().Set("X-Error-Code", string(fe.Code))
+					w.Header().Set("X-Error-Fragment", "1")
+					renderFragment(w, fe.Status, "sale-detail-card", v)
+					return
+				}
+			}
 			respond(w, fe)
 			return
 		}
 		unavailable(w, fault.CodeDatabaseQueryFailed, "billing.record_return", err)
+		return
+	}
+	if isHTMX {
+		a.renderSaleMutationSuccess(w, r, account, saleID, filter, "Devolução registrada com sucesso.")
 		return
 	}
 	http.Redirect(w, r, "/sales/"+strconv.FormatInt(saleID, 10), http.StatusSeeOther)
@@ -373,6 +626,7 @@ func (a *app) packageConsume(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	isHTMX := r.Header.Get("HX-Request") == "true"
 	entID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || entID <= 0 {
 		reject(w, fault.CodeInvalidForm, "billing.consume_package", http.StatusBadRequest)
@@ -388,6 +642,8 @@ func (a *app) packageConsume(w http.ResponseWriter, r *http.Request) {
 		reject(w, fault.CodeInvalidForm, "billing.consume_package", http.StatusBadRequest)
 		return
 	}
+	saleID, _ := strconv.ParseInt(r.PostForm.Get("sale_id"), 10, 64)
+	filter := readBillingFilterPost(r)
 	var apptID int64
 	if raw := strings.TrimSpace(r.PostForm.Get("appointment_id")); raw != "" {
 		apptID, err = strconv.ParseInt(raw, 10, 64)
@@ -399,10 +655,23 @@ func (a *app) packageConsume(w http.ResponseWriter, r *http.Request) {
 	if err := a.billing.ConsumePackageSession(r.Context(), account.ClinicID, account.AccountID, entID, apptID, time.Now(), idemKey); err != nil {
 		var fe *fault.Error
 		if errors.As(err, &fe) {
+			if isHTMX && saleID > 0 && fe.Status < 500 {
+				if v, vErr := a.buildSaleDetailView(r, account, saleID, filter); vErr == nil {
+					v.Error = publicMessage(fe.Code, fe.Status)
+					w.Header().Set("X-Error-Code", string(fe.Code))
+					w.Header().Set("X-Error-Fragment", "1")
+					renderFragment(w, fe.Status, "sale-detail-card", v)
+					return
+				}
+			}
 			respond(w, fe)
 			return
 		}
 		unavailable(w, fault.CodeDatabaseQueryFailed, "billing.consume_package", err)
+		return
+	}
+	if isHTMX && saleID > 0 {
+		a.renderSaleMutationSuccess(w, r, account, saleID, filter, "Sessão do pacote consumida.")
 		return
 	}
 	http.Redirect(w, r, "/", http.StatusSeeOther)

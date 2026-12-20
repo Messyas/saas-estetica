@@ -49,14 +49,14 @@ func TestBillingFormsEmitAndEnforceIdempotencyKeys(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Render /billing and verify hidden idempotency_key is emitted in the sale form.
-	wPage := webReq(h, "GET", "/billing", nil, c, false)
+	// Render /sales/new and verify hidden idempotency_key is emitted in the sale form.
+	wPage := webReq(h, "GET", "/sales/new", nil, c, false)
 	if wPage.Code != 200 {
-		t.Fatalf("GET /billing failed: %d", wPage.Code)
+		t.Fatalf("GET /sales/new failed: %d", wPage.Code)
 	}
 	m := hiddenIdemKeyRe.FindStringSubmatch(wPage.Body.String())
 	if len(m) != 2 {
-		t.Fatalf("expected /billing form to emit 32-hex idempotency_key")
+		t.Fatalf("expected /sales/new form to emit 32-hex idempotency_key")
 	}
 	saleKey := m[1]
 

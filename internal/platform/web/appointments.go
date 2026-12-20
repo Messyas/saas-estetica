@@ -33,6 +33,17 @@ type EventRow struct {
 	OccurredLabel string
 }
 
+type AppointmentFormView struct {
+	ClientID       int64
+	ClientName     string
+	ProfessionalID int64
+	ServiceID      int64
+	Date           string
+	StartTime      string
+	EndTime        string
+	Notes          string
+}
+
 type AppointmentView struct {
 	ID               int64
 	ClientID         int64
@@ -67,30 +78,11 @@ func parseLocalRange(dateStr, startStr, endStr, tz string) (time.Time, time.Time
 	return start.UTC(), end.UTC(), nil
 }
 
-func (a *app) agendaPage(w http.ResponseWriter, r *http.Request) {
-	account, ok := a.loadSession(w, r)
-	if !ok {
-		return
-	}
-	if !account.MembershipActive {
-		if account.Platform.Admin {
-			target := "/admin/dashboard"
-			if !account.MFA {
-				target = "/account"
-			}
-			http.Redirect(w, r, target, http.StatusSeeOther)
-			return
-		}
-		reject(w, fault.CodeMembershipInactive, "authz.clinic", http.StatusForbidden)
-		return
-	}
-	q := r.URL.Query()
-	mode := q.Get("view")
+func (a *app) buildAgendaView(r *http.Request, account identity.AccountSummary, mode, dateStr string, profID int64) (view, error) {
 	if mode != "week" {
 		mode = "day"
 	}
 	loc := dashboard.LoadLocation(account.Timezone)
-	dateStr := strings.TrimSpace(q.Get("date"))
 	var day time.Time
 	var err error
 	if dateStr == "" {
@@ -100,16 +92,7 @@ func (a *app) agendaPage(w http.ResponseWriter, r *http.Request) {
 	} else {
 		day, err = time.ParseInLocation("2006-01-02", dateStr, loc)
 		if err != nil {
-			reject(w, fault.CodeInvalidSchedule, "appointments.agenda", http.StatusBadRequest)
-			return
-		}
-	}
-	var profID int64
-	if raw := strings.TrimSpace(q.Get("professional_id")); raw != "" {
-		profID, err = strconv.ParseInt(raw, 10, 64)
-		if err != nil || profID < 0 {
-			reject(w, fault.CodeInvalidForm, "appointments.agenda", http.StatusBadRequest)
-			return
+			return view{}, fault.New(fault.CodeInvalidSchedule, "appointments.agenda", http.StatusBadRequest, err)
 		}
 	}
 	startUTC := day.UTC()
@@ -120,18 +103,15 @@ func (a *app) agendaPage(w http.ResponseWriter, r *http.Request) {
 
 	items, err := a.appointments.ListRange(r.Context(), account.ClinicID, profID, startUTC, endUTC)
 	if err != nil {
-		unavailable(w, fault.CodeDatabaseQueryFailed, "appointments.list", err)
-		return
+		return view{}, err
 	}
 	profs, err := a.catalog.ListProfessionals(r.Context(), account.ClinicID, true)
 	if err != nil {
-		unavailable(w, fault.CodeDatabaseQueryFailed, "appointments.list_professionals", err)
-		return
+		return view{}, err
 	}
 	allItems, err := a.catalog.ListItems(r.Context(), account.ClinicID, true)
 	if err != nil {
-		unavailable(w, fault.CodeDatabaseQueryFailed, "appointments.list_services", err)
-		return
+		return view{}, err
 	}
 	var services []catalog.Item
 	for _, it := range allItems {
@@ -143,8 +123,7 @@ func (a *app) agendaPage(w http.ResponseWriter, r *http.Request) {
 		Status: "active", Sort: "name", Limit: pagination.DefaultLimit,
 	})
 	if err != nil {
-		unavailable(w, fault.CodeDatabaseQueryFailed, "appointments.list_clients", err)
-		return
+		return view{}, err
 	}
 
 	var rows []AgendaRow
@@ -199,7 +178,161 @@ func (a *app) agendaPage(w http.ResponseWriter, r *http.Request) {
 	v.Professionals = profs
 	v.CatalogItems = services
 	v.AgendaClients = clientPage.Items
+	return v, nil
+}
+
+func (a *app) agendaPage(w http.ResponseWriter, r *http.Request) {
+	account, ok := a.loadSession(w, r)
+	if !ok {
+		return
+	}
+	if !account.MembershipActive {
+		if account.Platform.Admin {
+			target := "/admin/dashboard"
+			if !account.MFA {
+				target = "/account"
+			}
+			http.Redirect(w, r, target, http.StatusSeeOther)
+			return
+		}
+		reject(w, fault.CodeMembershipInactive, "authz.clinic", http.StatusForbidden)
+		return
+	}
+	q := r.URL.Query()
+	var profID int64
+	if raw := strings.TrimSpace(q.Get("professional_id")); raw != "" {
+		var err error
+		profID, err = strconv.ParseInt(raw, 10, 64)
+		if err != nil || profID < 0 {
+			reject(w, fault.CodeInvalidForm, "appointments.agenda", http.StatusBadRequest)
+			return
+		}
+	}
+	v, err := a.buildAgendaView(r, account, q.Get("view"), strings.TrimSpace(q.Get("date")), profID)
+	if err != nil {
+		var fe *fault.Error
+		if errors.As(err, &fe) {
+			respond(w, fe)
+			return
+		}
+		unavailable(w, fault.CodeDatabaseQueryFailed, "appointments.list", err)
+		return
+	}
 	render(w, http.StatusOK, v)
+}
+
+func (a *app) loadAppointmentFormRefs(r *http.Request, account identity.AccountSummary) ([]catalog.Professional, []catalog.Item, []clients.Summary, error) {
+	profs, err := a.catalog.ListProfessionals(r.Context(), account.ClinicID, true)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	allItems, err := a.catalog.ListItems(r.Context(), account.ClinicID, true)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	var services []catalog.Item
+	for _, it := range allItems {
+		if it.Kind == catalog.KindService {
+			services = append(services, it)
+		}
+	}
+	clientPage, err := a.clients.ListPage(r.Context(), a.pager, account.ClinicID, roleScope(account.Roles), clients.Filter{
+		Status: "active", Sort: "name", Limit: pagination.DefaultLimit,
+	})
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	return profs, services, clientPage.Items, nil
+}
+
+func (a *app) appointmentNewPage(w http.ResponseWriter, r *http.Request) {
+	account, ok := a.requireClinicRole(w, r, "appointments.new", identity.Roles.CanOperate)
+	if !ok {
+		return
+	}
+	profs, services, cliList, err := a.loadAppointmentFormRefs(r, account)
+	if err != nil {
+		unavailable(w, fault.CodeDatabaseQueryFailed, "appointments.new", err)
+		return
+	}
+	loc := dashboard.LoadLocation(account.Timezone)
+	q := r.URL.Query()
+	dateStr := strings.TrimSpace(q.Get("date"))
+	if dateStr == "" {
+		dateStr = time.Now().In(loc).Format("2006-01-02")
+	}
+	var profID int64
+	if raw := strings.TrimSpace(q.Get("professional_id")); raw != "" {
+		if id, err := strconv.ParseInt(raw, 10, 64); err == nil && id > 0 {
+			profID = id
+		}
+	}
+	viewMode := strings.TrimSpace(q.Get("view"))
+	if viewMode != "week" {
+		viewMode = "day"
+	}
+	v := a.baseClinicView(account)
+	v.AppointmentNew = true
+	v.AgendaView = viewMode
+	v.AgendaDate = dateStr
+	v.AgendaProfID = profID
+	v.Professionals = profs
+	v.CatalogItems = services
+	v.AgendaClients = cliList
+	v.AppointmentForm = AppointmentFormView{
+		ProfessionalID: profID,
+		Date:           dateStr,
+		StartTime:      strings.TrimSpace(q.Get("start_time")),
+	}
+	if r.Header.Get("HX-Request") == "true" {
+		renderFragment(w, http.StatusOK, "appointment-create-form", v)
+		return
+	}
+	render(w, http.StatusOK, v)
+}
+
+func (a *app) renderAppointmentCreateError(w http.ResponseWriter, r *http.Request, account identity.AccountSummary, form AppointmentFormView, filterView, filterDate string, filterProfID int64, issue *fault.Error) {
+	profs, services, cliList, err := a.loadAppointmentFormRefs(r, account)
+	if err != nil {
+		unavailable(w, fault.CodeDatabaseQueryFailed, "appointments.new", err)
+		return
+	}
+	if form.ClientID > 0 {
+		if d, dErr := a.clients.GetDetail(r.Context(), account.ClinicID, form.ClientID); dErr == nil {
+			form.ClientName = d.Name
+		}
+	}
+	v := a.baseClinicView(account)
+	v.AgendaView = filterView
+	v.AgendaDate = filterDate
+	v.AgendaProfID = filterProfID
+	v.Professionals = profs
+	v.CatalogItems = services
+	v.AgendaClients = cliList
+	v.AppointmentForm = form
+	v.Error = publicMessage(issue.Code, issue.Status)
+	w.Header().Set("HX-Retarget", "#modal-dialog [data-dialog-body]")
+	w.Header().Set("HX-Reswap", "innerHTML")
+	w.Header().Set("X-Error-Code", string(issue.Code))
+	w.Header().Set("X-Error-Fragment", "1")
+	renderFragment(w, issue.Status, "appointment-create-form", v)
+}
+
+func readAgendaFilterPost(r *http.Request, fallbackDate string) (mode, dateStr string, profID int64) {
+	mode = strings.TrimSpace(r.PostForm.Get("filter_view"))
+	if mode != "week" {
+		mode = "day"
+	}
+	dateStr = strings.TrimSpace(r.PostForm.Get("filter_date"))
+	if dateStr == "" {
+		dateStr = fallbackDate
+	}
+	if raw := strings.TrimSpace(r.PostForm.Get("filter_professional_id")); raw != "" {
+		if id, err := strconv.ParseInt(raw, 10, 64); err == nil && id > 0 {
+			profID = id
+		}
+	}
+	return mode, dateStr, profID
 }
 
 func (a *app) appointmentBook(w http.ResponseWriter, r *http.Request) {
@@ -207,35 +340,53 @@ func (a *app) appointmentBook(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	isHTMX := r.Header.Get("HX-Request") == "true"
 	r.Body = http.MaxBytesReader(w, r.Body, 4096)
 	if err := r.ParseForm(); err != nil {
 		reject(w, fault.CodeInvalidForm, "appointments.book", http.StatusBadRequest)
 		return
 	}
-	clientID, err := strconv.ParseInt(r.PostForm.Get("client_id"), 10, 64)
-	if err != nil || clientID <= 0 {
-		reject(w, fault.CodeInactiveReference, "appointments.book", http.StatusBadRequest)
+	clientID, _ := strconv.ParseInt(r.PostForm.Get("client_id"), 10, 64)
+	profID, _ := strconv.ParseInt(r.PostForm.Get("professional_id"), 10, 64)
+	serviceID, _ := strconv.ParseInt(r.PostForm.Get("service_id"), 10, 64)
+	dateStr := strings.TrimSpace(r.PostForm.Get("date"))
+	form := AppointmentFormView{
+		ClientID:       clientID,
+		ProfessionalID: profID,
+		ServiceID:      serviceID,
+		Date:           dateStr,
+		StartTime:      strings.TrimSpace(r.PostForm.Get("start_time")),
+		EndTime:        strings.TrimSpace(r.PostForm.Get("end_time")),
+		Notes:          r.PostForm.Get("notes"),
+	}
+	fView, fDate, fProf := readAgendaFilterPost(r, dateStr)
+
+	if clientID <= 0 || profID <= 0 || serviceID <= 0 {
+		issue := fault.New(fault.CodeInactiveReference, "appointments.book", http.StatusBadRequest, nil)
+		if isHTMX {
+			a.renderAppointmentCreateError(w, r, account, form, fView, fDate, fProf, issue)
+			return
+		}
+		respond(w, issue)
 		return
 	}
-	profID, err := strconv.ParseInt(r.PostForm.Get("professional_id"), 10, 64)
-	if err != nil || profID <= 0 {
-		reject(w, fault.CodeInactiveReference, "appointments.book", http.StatusBadRequest)
-		return
-	}
-	serviceID, err := strconv.ParseInt(r.PostForm.Get("service_id"), 10, 64)
-	if err != nil || serviceID <= 0 {
-		reject(w, fault.CodeInactiveReference, "appointments.book", http.StatusBadRequest)
-		return
-	}
-	dateStr := r.PostForm.Get("date")
-	startUTC, endUTC, err := parseLocalRange(dateStr, r.PostForm.Get("start_time"), r.PostForm.Get("end_time"), account.Timezone)
+	startUTC, endUTC, err := parseLocalRange(dateStr, form.StartTime, form.EndTime, account.Timezone)
 	if err != nil {
 		var fe *fault.Error
 		if errors.As(err, &fe) {
+			if isHTMX {
+				a.renderAppointmentCreateError(w, r, account, form, fView, fDate, fProf, fe)
+				return
+			}
 			respond(w, fe)
 			return
 		}
-		reject(w, fault.CodeInvalidSchedule, "appointments.book", http.StatusBadRequest)
+		issue := fault.New(fault.CodeInvalidSchedule, "appointments.book", http.StatusBadRequest, err)
+		if isHTMX {
+			a.renderAppointmentCreateError(w, r, account, form, fView, fDate, fProf, issue)
+			return
+		}
+		respond(w, issue)
 		return
 	}
 	_, err = a.appointments.Book(r.Context(), account.ClinicID, account.AccountID, appointments.BookInput{
@@ -244,45 +395,43 @@ func (a *app) appointmentBook(w http.ResponseWriter, r *http.Request) {
 		ServiceID:      serviceID,
 		StartAt:        startUTC,
 		EndAt:          endUTC,
-		Notes:          r.PostForm.Get("notes"),
+		Notes:          form.Notes,
 		IdempotencyKey: r.PostForm.Get("idempotency_key"),
 	})
 	if err != nil {
 		var fe *fault.Error
 		if errors.As(err, &fe) {
+			if isHTMX && fe.Status < 500 {
+				a.renderAppointmentCreateError(w, r, account, form, fView, fDate, fProf, fe)
+				return
+			}
 			respond(w, fe)
 			return
 		}
 		unavailable(w, fault.CodeDatabaseQueryFailed, "appointments.book", err)
 		return
 	}
+	if isHTMX {
+		v, err := a.buildAgendaView(r, account, fView, fDate, fProf)
+		if err != nil {
+			unavailable(w, fault.CodeDatabaseQueryFailed, "appointments.list", err)
+			return
+		}
+		setHXTriggerAfterSwap(w, true, "Agendamento criado com sucesso.", "success")
+		renderFragment(w, http.StatusOK, "agenda-results", v)
+		return
+	}
 	http.Redirect(w, r, "/appointments?view=day&date="+dateStr, http.StatusSeeOther)
 }
 
-func (a *app) appointmentDetailView(w http.ResponseWriter, r *http.Request, fragment bool) {
-	account, ok := a.requireClinic(w, r)
-	if !ok {
-		return
-	}
-	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	if err != nil || id <= 0 {
-		reject(w, fault.CodeInvalidForm, "appointments.detail", http.StatusBadRequest)
-		return
-	}
+func (a *app) buildAppointmentDetailView(r *http.Request, account identity.AccountSummary, id int64, filterView, filterDate string, filterProfID int64) (view, error) {
 	ap, events, err := a.appointments.GetDetail(r.Context(), account.ClinicID, id)
 	if err != nil {
-		var fe *fault.Error
-		if errors.As(err, &fe) {
-			respond(w, fe)
-			return
-		}
-		unavailable(w, fault.CodeDatabaseQueryFailed, "appointments.detail", err)
-		return
+		return view{}, err
 	}
 	profs, err := a.catalog.ListProfessionals(r.Context(), account.ClinicID, true)
 	if err != nil {
-		unavailable(w, fault.CodeDatabaseQueryFailed, "appointments.list_professionals", err)
-		return
+		return view{}, err
 	}
 	loc := dashboard.LoadLocation(account.Timezone)
 	ls, le := ap.StartAt.In(loc), ap.EndAt.In(loc)
@@ -314,12 +463,51 @@ func (a *app) appointmentDetailView(w http.ResponseWriter, r *http.Request, frag
 			OccurredLabel: ev.OccurredAt.In(loc).Format("02/01/2006 15:04"),
 		})
 	}
+	if filterView != "week" {
+		filterView = "day"
+	}
+	if filterDate == "" {
+		filterDate = av.DateValue
+	}
 	v := a.baseClinicView(account)
 	v.AppointmentDetail = true
 	v.Appointment = av
 	v.AppointmentEvents = evRows
 	v.AllowedTransitions = appointments.AllowedTransitions(ap.Status)
 	v.Professionals = profs
+	v.AgendaView = filterView
+	v.AgendaDate = filterDate
+	v.AgendaProfID = filterProfID
+	return v, nil
+}
+
+func (a *app) appointmentDetailView(w http.ResponseWriter, r *http.Request, fragment bool) {
+	account, ok := a.requireClinic(w, r)
+	if !ok {
+		return
+	}
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		reject(w, fault.CodeInvalidForm, "appointments.detail", http.StatusBadRequest)
+		return
+	}
+	q := r.URL.Query()
+	var filterProfID int64
+	if raw := strings.TrimSpace(q.Get("professional_id")); raw != "" {
+		if n, pErr := strconv.ParseInt(raw, 10, 64); pErr == nil && n > 0 {
+			filterProfID = n
+		}
+	}
+	v, err := a.buildAppointmentDetailView(r, account, id, q.Get("view"), strings.TrimSpace(q.Get("date")), filterProfID)
+	if err != nil {
+		var fe *fault.Error
+		if errors.As(err, &fe) {
+			respond(w, fe)
+			return
+		}
+		unavailable(w, fault.CodeDatabaseQueryFailed, "appointments.detail", err)
+		return
+	}
 	if fragment {
 		renderFragment(w, http.StatusOK, "appointment-detail-card", v)
 		return
@@ -340,6 +528,7 @@ func (a *app) appointmentTransition(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	isHTMX := r.Header.Get("HX-Request") == "true"
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id <= 0 {
 		reject(w, fault.CodeInvalidForm, "appointments.transition", http.StatusBadRequest)
@@ -350,13 +539,42 @@ func (a *app) appointmentTransition(w http.ResponseWriter, r *http.Request) {
 		reject(w, fault.CodeInvalidForm, "appointments.transition", http.StatusBadRequest)
 		return
 	}
+	fView, fDate, fProf := readAgendaFilterPost(r, "")
 	if err := a.appointments.Transition(r.Context(), account.ClinicID, account.AccountID, id, r.PostForm.Get("status"), r.PostForm.Get("note")); err != nil {
 		var fe *fault.Error
 		if errors.As(err, &fe) {
+			if isHTMX && fe.Status < 500 {
+				if v, vErr := a.buildAppointmentDetailView(r, account, id, fView, fDate, fProf); vErr == nil {
+					v.Error = publicMessage(fe.Code, fe.Status)
+					w.Header().Set("X-Error-Code", string(fe.Code))
+					w.Header().Set("X-Error-Fragment", "1")
+					renderFragment(w, fe.Status, "appointment-detail-card", v)
+					return
+				}
+			}
 			respond(w, fe)
 			return
 		}
 		unavailable(w, fault.CodeDatabaseQueryFailed, "appointments.transition", err)
+		return
+	}
+	if isHTMX {
+		v, err := a.buildAppointmentDetailView(r, account, id, fView, fDate, fProf)
+		if err != nil {
+			unavailable(w, fault.CodeDatabaseQueryFailed, "appointments.detail", err)
+			return
+		}
+		agV, agErr := a.buildAgendaView(r, account, v.AgendaView, v.AgendaDate, v.AgendaProfID)
+		if agErr != nil {
+			unavailable(w, fault.CodeDatabaseQueryFailed, "appointments.list", agErr)
+			return
+		}
+		v.AgendaItems = agV.AgendaItems
+		v.AgendaTotal = agV.AgendaTotal
+		v.AgendaAttended = agV.AgendaAttended
+		v.AgendaCompleted = agV.AgendaCompleted
+		setHXTriggerAfterSwap(w, false, "Status atualizado.", "success")
+		renderFragment(w, http.StatusOK, "appointment-detail-with-results-oob", v)
 		return
 	}
 	http.Redirect(w, r, "/appointments/"+strconv.FormatInt(id, 10), http.StatusSeeOther)
@@ -367,6 +585,7 @@ func (a *app) appointmentReschedule(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	isHTMX := r.Header.Get("HX-Request") == "true"
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id <= 0 {
 		reject(w, fault.CodeInvalidForm, "appointments.reschedule", http.StatusBadRequest)
@@ -377,6 +596,7 @@ func (a *app) appointmentReschedule(w http.ResponseWriter, r *http.Request) {
 		reject(w, fault.CodeInvalidForm, "appointments.reschedule", http.StatusBadRequest)
 		return
 	}
+	fView, fDate, fProf := readAgendaFilterPost(r, "")
 	var profID int64
 	if raw := strings.TrimSpace(r.PostForm.Get("professional_id")); raw != "" {
 		profID, err = strconv.ParseInt(raw, 10, 64)
@@ -389,6 +609,15 @@ func (a *app) appointmentReschedule(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		var fe *fault.Error
 		if errors.As(err, &fe) {
+			if isHTMX {
+				if v, vErr := a.buildAppointmentDetailView(r, account, id, fView, fDate, fProf); vErr == nil {
+					v.Error = publicMessage(fe.Code, fe.Status)
+					w.Header().Set("X-Error-Code", string(fe.Code))
+					w.Header().Set("X-Error-Fragment", "1")
+					renderFragment(w, fe.Status, "appointment-detail-card", v)
+					return
+				}
+			}
 			respond(w, fe)
 			return
 		}
@@ -399,10 +628,38 @@ func (a *app) appointmentReschedule(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		var fe *fault.Error
 		if errors.As(err, &fe) {
+			if isHTMX && fe.Status < 500 {
+				if v, vErr := a.buildAppointmentDetailView(r, account, id, fView, fDate, fProf); vErr == nil {
+					v.Error = publicMessage(fe.Code, fe.Status)
+					w.Header().Set("X-Error-Code", string(fe.Code))
+					w.Header().Set("X-Error-Fragment", "1")
+					renderFragment(w, fe.Status, "appointment-detail-card", v)
+					return
+				}
+			}
 			respond(w, fe)
 			return
 		}
 		unavailable(w, fault.CodeDatabaseQueryFailed, "appointments.reschedule", err)
+		return
+	}
+	if isHTMX {
+		v, err := a.buildAppointmentDetailView(r, account, newID, fView, fDate, fProf)
+		if err != nil {
+			unavailable(w, fault.CodeDatabaseQueryFailed, "appointments.detail", err)
+			return
+		}
+		agV, agErr := a.buildAgendaView(r, account, v.AgendaView, v.AgendaDate, v.AgendaProfID)
+		if agErr != nil {
+			unavailable(w, fault.CodeDatabaseQueryFailed, "appointments.list", agErr)
+			return
+		}
+		v.AgendaItems = agV.AgendaItems
+		v.AgendaTotal = agV.AgendaTotal
+		v.AgendaAttended = agV.AgendaAttended
+		v.AgendaCompleted = agV.AgendaCompleted
+		setHXTriggerAfterSwap(w, false, "Horário reagendado com sucesso.", "success")
+		renderFragment(w, http.StatusOK, "appointment-detail-with-results-oob", v)
 		return
 	}
 	http.Redirect(w, r, "/appointments/"+strconv.FormatInt(newID, 10), http.StatusSeeOther)

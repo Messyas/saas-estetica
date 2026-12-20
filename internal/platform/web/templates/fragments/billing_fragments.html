@@ -1,0 +1,194 @@
+{{define "billing-summary-inner"}}
+<div class="metrics metrics--hero">
+  <article class="metric metric--hero">
+    <div class="metric__header"><span class="metric__label">Faturado ({{.BillingIndicators.Month}})</span></div>
+    <span class="metric__value">{{moneyBRL .BillingIndicators.BilledCents}}</span>
+    <span class="metric__meta">{{.BillingIndicators.ValidSalesCount}} vendas · {{.BillingIndicators.DistinctBuyers}} compradores</span>
+  </article>
+  <article class="metric metric--hero">
+    <div class="metric__header"><span class="metric__label">Recebido ({{.BillingIndicators.Month}})</span></div>
+    <span class="metric__value">{{moneyBRL .BillingIndicators.ReceivedCents}}</span>
+    <span class="metric__meta">Caixa líquido do período</span>
+  </article>
+</div>
+<div class="metrics">
+  <article class="metric">
+    <div class="metric__header"><span class="metric__label">A receber (posição atual)</span></div>
+    <span class="metric__value">{{moneyBRL .BillingIndicators.ReceivableCents}}</span>
+    <span class="metric__meta">Vencido: {{moneyBRL .BillingIndicators.OverdueCents}}</span>
+  </article>
+  <article class="metric">
+    <div class="metric__header"><span class="metric__label">Ticket médio</span></div>
+    <span class="metric__value">{{if .BillingIndicators.HasAverageTicket}}{{moneyBRL .BillingIndicators.AverageTicketCents}}{{else}}—{{end}}</span>
+    <span class="metric__meta">Vendas líquidas positivas</span>
+  </article>
+</div>
+{{end}}
+
+{{define "sales-results-inner"}}
+{{if .SalePage.Items}}
+  <div class="data-table-wrap">
+    <table class="data-table">
+      <caption>Vendas confirmadas da clínica</caption>
+      <thead>
+        <tr>
+          <th scope="col">Cliente</th>
+          <th scope="col">Profissional</th>
+          <th scope="col" class="data-table__num">Líquido</th>
+          <th scope="col" class="data-table__actions">Ação</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .SalePage.Items}}
+          <tr data-sale-row="{{.ID}}">
+            <td data-label="Cliente"><span class="data-table__primary"><bdi>{{.ClientName}}</bdi></span></td>
+            <td data-label="Profissional"><bdi>{{.ProfessionalName}}</bdi></td>
+            <td data-label="Líquido" class="data-table__num">{{moneyBRL .NetCents}}</td>
+            <td data-label="Ação" class="data-table__actions">
+              <a class="button button--sm button--quiet" href="/sales/{{.ID}}"
+                 data-focus-key="sale-detail-{{.ID}}"
+                 hx-get="/sales/{{.ID}}/detail"
+                 hx-include="#billing-filters"
+                 hx-target="#sheet-dialog [data-dialog-body]"
+                 hx-swap="innerHTML">Detalhes</a>
+            </td>
+          </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  <nav class="table-pagination" aria-label="Paginação de vendas">
+    <span role="status">{{len .SalePage.Items}} vendas nesta página{{if .SalePage.HasNext}} · Mais resultados disponíveis{{end}}</span>
+    <div class="cluster">
+      {{if .SalePage.HasPrev}}
+        <a class="button button--sm" href="/billing?month={{.SaleFilter.Month}}&amp;professional_id={{.SaleFilter.ProfessionalID}}&amp;limit={{.SalePage.Limit}}&amp;before={{.SalePage.PrevCursor}}">Anterior</a>
+      {{end}}
+      {{if .SalePage.HasNext}}
+        <a class="button button--sm" href="/billing?month={{.SaleFilter.Month}}&amp;professional_id={{.SaleFilter.ProfessionalID}}&amp;limit={{.SalePage.Limit}}&amp;after={{.SalePage.NextCursor}}">Próximo</a>
+      {{end}}
+    </div>
+  </nav>
+{{else}}
+  <div class="empty stack">
+    <h3>Nenhuma venda confirmada</h3>
+    <p>Registre uma venda para acompanhar faturamento, recebimentos e parcelas.</p>
+  </div>
+{{end}}
+{{end}}
+
+{{define "billing-workspace"}}
+<div id="billing-workspace" class="stack">
+  <div id="billing-summary" class="stack">
+    {{template "billing-summary-inner" .}}
+  </div>
+  <section class="panel stack" aria-labelledby="sales-heading">
+    <div class="table-toolbar">
+      <h2 id="sales-heading" data-list-heading tabindex="-1">Vendas confirmadas</h2>
+      <form id="billing-filters" class="filter-bar" method="get" action="/billing"
+            hx-get="/billing" hx-trigger="change, submit" hx-sync="this:replace"
+            hx-target="#billing-workspace" hx-select="#billing-workspace" hx-swap="outerHTML" hx-replace-url="true">
+        <label class="field field--inline">Mês
+          <input type="month" name="month" value="{{.SaleFilter.Month}}">
+        </label>
+        {{if .Professionals}}
+          <label class="field field--inline">Profissional
+            <select name="professional_id">
+              <option value="0">Todas</option>
+              {{range .Professionals}}
+                <option value="{{.ID}}" {{if eq .ID $.SaleFilter.ProfessionalID}}selected{{end}}>{{.Name}}</option>
+              {{end}}
+            </select>
+          </label>
+        {{end}}
+        <button class="button button--sm" type="submit">Aplicar</button>
+      </form>
+    </div>
+    <div id="sales-results" class="stack">
+      {{template "sales-results-inner" .}}
+    </div>
+  </section>
+</div>
+{{end}}
+
+{{define "billing-summary-sales-oob"}}
+<div id="billing-summary" hx-swap-oob="outerHTML" class="stack">
+  {{template "billing-summary-inner" .}}
+</div>
+<div id="sales-results" hx-swap-oob="outerHTML" class="stack">
+  {{template "sales-results-inner" .}}
+</div>
+{{end}}
+
+{{define "sale-create-form"}}
+<div data-dialog-title="Registrar venda" class="stack">
+  {{if .Error}}<p role="alert" class="notice notice--danger">{{.Error}}</p>{{end}}
+  <form class="form form--wide" method="post" action="/sales"
+        hx-post="/sales"
+        hx-target="#billing-workspace"
+        hx-swap="outerHTML">
+    <input type="hidden" name="idempotency_key" value="{{.SaleIdempotencyKey}}">
+    <input type="hidden" name="filter_month" value="{{.SaleFilter.Month}}">
+    <input type="hidden" name="filter_professional_id" value="{{.SaleFilter.ProfessionalID}}">
+    <div class="field">
+      <label for="sale-client-input">Cliente</label>
+      {{template "client-combobox" (dict "ID" "sale-client" "Clients" .AgendaClients "SelectedID" .SaleForm.ClientID "SelectedName" .SaleForm.ClientName)}}
+    </div>
+    <div class="form-grid">
+      <label class="field" for="sale-prof">Profissional
+        <select id="sale-prof" name="professional_id" required>
+          {{range .Professionals}}
+            <option value="{{.ID}}"{{if eq .ID $.SaleForm.ProfessionalID}} selected{{end}}>{{.Name}}</option>
+          {{end}}
+        </select>
+      </label>
+      <label class="field" for="sale-item">Item do catálogo
+        <select id="sale-item" name="catalog_item_id" required>
+          {{range .CatalogItems}}
+            <option value="{{.ID}}"{{if eq .ID $.SaleForm.CatalogItemID}} selected{{end}}>{{.Name}} ({{moneyBRL .PriceCents}})</option>
+          {{end}}
+        </select>
+      </label>
+    </div>
+    <div class="form-grid">
+      <label class="field" for="sale-qty">Quantidade
+        <input id="sale-qty" type="number" name="quantity" min="1" value="{{if .SaleForm.Quantity}}{{.SaleForm.Quantity}}{{else}}1{{end}}" required>
+      </label>
+      <label class="field" for="sale-discount">Desconto (R$)
+        <input id="sale-discount" name="discount" value="{{if .SaleForm.Discount}}{{.SaleForm.Discount}}{{else}}0,00{{end}}">
+      </label>
+      <label class="field" for="sale-installments">Parcelas (1–24)
+        <input id="sale-installments" type="number" name="installments" min="1" max="24" value="{{if .SaleForm.Installments}}{{.SaleForm.Installments}}{{else}}1{{end}}" required>
+      </label>
+      <label class="field" for="sale-first-due">1º vencimento
+        <input id="sale-first-due" type="date" name="first_due_on" value="{{.SaleForm.FirstDueOn}}">
+      </label>
+    </div>
+    <label class="field" for="sale-notes">Observação (opcional)
+      <input id="sale-notes" name="notes" value="{{.SaleForm.Notes}}" maxlength="1000">
+    </label>
+    <div class="dialog__footer">
+      <button type="button" class="button button--quiet" data-dialog-close>Cancelar</button>
+      <button type="submit" class="button button--primary">Confirmar venda</button>
+    </div>
+  </form>
+</div>
+{{end}}
+
+{{define "sale-new-page"}}
+<div class="page-header">
+  <div class="page-header__titles">
+    <small><a href="/billing">← Voltar para financeiro</a></small>
+    <h1>Registrar venda</h1>
+  </div>
+</div>
+<section class="panel stack">
+  {{if and .Professionals .CatalogItems .AgendaClients}}
+    {{template "sale-create-form" .}}
+  {{else}}
+    <div class="empty stack">
+      <h3>Complete o cadastro inicial</h3>
+      <p>É necessário ter pelo menos uma profissional, um item de catálogo ativo e um cliente cadastrado.</p>
+    </div>
+  {{end}}
+</section>
+{{end}}

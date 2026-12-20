@@ -1,10 +1,11 @@
 {{define "client-detail-card"}}
-<section class="panel stack" aria-labelledby="client-card-heading">
+<div data-dialog-title="{{.Client.Name}}" class="stack">
   <div class="cluster">
     <h2 id="client-card-heading"><bdi>{{.Client.Name}}</bdi></h2>
     <span class="badge" data-state="{{if .Client.Active}}confirmed{{else}}cancelled{{end}}">{{if .Client.Active}}Ativo{{else}}Arquivado{{end}}</span>
   </div>
-  {{if .Notice}}<p role="status" class="notice">{{.Notice}}</p>{{end}}
+  {{if .Error}}<p role="alert" class="notice notice--danger">{{.Error}}</p>{{end}}
+  {{if .Notice}}<p role="status" class="notice notice--positive">{{.Notice}}</p>{{end}}
   <p>Telefone: {{if .Client.PhoneE164}}{{.Client.PhoneE164}}{{else}}—{{end}} · E-mail: {{if .Client.Email}}{{.Client.Email}}{{else}}—{{end}}</p>
   <p>Canal preferido: {{if eq .Client.PreferredChannel "whatsapp"}}WhatsApp{{else if eq .Client.PreferredChannel "email"}}E-mail{{else}}Nenhum{{end}} · Profissional: {{if .Client.OwnerProfessionalName}}<bdi>{{.Client.OwnerProfessionalName}}</bdi>{{else}}—{{end}}</p>
   <p>Retorno previsto: {{if .Client.ReturnDueOn}}{{.Client.ReturnDueOn}}{{else}}—{{end}}</p>
@@ -20,67 +21,82 @@
   {{if .ClientAppointments}}
     <div class="stack">
       <h3>Histórico recente de agendamentos</h3>
-      <table class="schedule">
-        <thead>
-          <tr><th scope="col">Data</th><th scope="col">Horário</th><th scope="col">Serviço</th><th scope="col">Profissional</th><th scope="col">Status</th></tr>
-        </thead>
-        <tbody>
-          {{range .ClientAppointments}}
-            <tr>
-              <td>{{.DateLabel}}</td>
-              <td>{{.TimeLabel}}</td>
-              <td><bdi>{{.ServiceName}}</bdi></td>
-              <td><bdi>{{.ProfessionalName}}</bdi></td>
-              <td><a href="/appointments/{{.ID}}">{{stateLabel .Status}}</a></td>
-            </tr>
-          {{end}}
-        </tbody>
-      </table>
+      <div class="data-table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th scope="col">Data</th><th scope="col">Horário</th><th scope="col">Serviço</th><th scope="col">Profissional</th><th scope="col">Status</th></tr>
+          </thead>
+          <tbody>
+            {{range .ClientAppointments}}
+              <tr>
+                <td data-label="Data">{{.DateLabel}}</td>
+                <td data-label="Horário">{{.TimeLabel}}</td>
+                <td data-label="Serviço"><bdi>{{.ServiceName}}</bdi></td>
+                <td data-label="Profissional"><bdi>{{.ProfessionalName}}</bdi></td>
+                <td data-label="Status"><a class="badge" data-state="{{.Status}}" href="/appointments/{{.ID}}">{{stateLabel .Status}}</a></td>
+              </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
     </div>
   {{end}}
   {{if and (or .Roles.Owner .Roles.Finance) .ClientSales}}
     <div class="stack">
       <h3>Vendas recentes</h3>
-      <table class="schedule">
-        <thead>
-          <tr><th scope="col">Venda</th><th scope="col">Profissional</th><th scope="col">Líquido</th><th scope="col">Status</th></tr>
-        </thead>
-        <tbody>
-          {{range .ClientSales}}
-            <tr>
-              <td><a href="/sales/{{.ID}}">#{{.ID}}</a></td>
-              <td><bdi>{{.ProfessionalName}}</bdi></td>
-              <td>{{moneyBRL .NetCents}}</td>
-              <td>{{.Status}}</td>
-            </tr>
-          {{end}}
-        </tbody>
-      </table>
+      <div class="data-table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th scope="col">Venda</th><th scope="col">Profissional</th><th scope="col" class="data-table__num">Líquido</th><th scope="col">Status</th></tr>
+          </thead>
+          <tbody>
+            {{range .ClientSales}}
+              <tr>
+                <td data-label="Venda"><a href="/sales/{{.ID}}">#{{.ID}}</a></td>
+                <td data-label="Profissional"><bdi>{{.ProfessionalName}}</bdi></td>
+                <td data-label="Líquido" class="data-table__num">{{moneyBRL .NetCents}}</td>
+                <td data-label="Status">{{.Status}}</td>
+              </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
     </div>
   {{end}}
   {{if or .Roles.Owner .Roles.Operator}}
     <details class="disclosure">
       <summary>Editar cliente</summary>
-      <form class="form" method="post" action="/clients/{{.Client.ID}}/edit">
+      <form class="form form--wide" method="post" action="/clients/{{.Client.ID}}/edit"
+            hx-post="/clients/{{.Client.ID}}/edit"
+            hx-include="#clients-filters"
+            hx-target="#sheet-dialog [data-dialog-body]"
+            hx-swap="innerHTML">
         <label class="field">Nome
           <input name="name" value="{{.Client.Name}}" required maxlength="160">
         </label>
-        <label class="field">Telefone internacional (opcional)
-          <input name="phone" value="{{.Client.PhoneE164}}">
-        </label>
-        <label class="field">E-mail (opcional)
-          <input type="email" name="email" value="{{.Client.Email}}">
-        </label>
-        <label class="field">Canal preferido
-          <select name="preferred_channel">
-            <option value="whatsapp" {{if eq .Client.PreferredChannel "whatsapp"}}selected{{end}}>WhatsApp</option>
-            <option value="email" {{if eq .Client.PreferredChannel "email"}}selected{{end}}>E-mail</option>
-            <option value="none" {{if eq .Client.PreferredChannel "none"}}selected{{end}}>Nenhum</option>
-          </select>
-        </label>
+        <div class="form-grid">
+          <label class="field">Telefone internacional (opcional)
+            <input name="phone" value="{{.Client.PhoneE164}}">
+          </label>
+          <label class="field">E-mail (opcional)
+            <input type="email" name="email" value="{{.Client.Email}}">
+          </label>
+        </div>
+        <div class="form-grid">
+          <label class="field">Canal preferido
+            <select name="preferred_channel">
+              <option value="whatsapp" {{if eq .Client.PreferredChannel "whatsapp"}}selected{{end}}>WhatsApp</option>
+              <option value="email" {{if eq .Client.PreferredChannel "email"}}selected{{end}}>E-mail</option>
+              <option value="none" {{if eq .Client.PreferredChannel "none"}}selected{{end}}>Nenhum</option>
+            </select>
+          </label>
+          <label class="field">Data prevista de retorno (opcional)
+            <input type="date" name="return_due_on" value="{{.Client.ReturnDueOn}}">
+          </label>
+        </div>
         <div class="cluster">
-          <label><input type="checkbox" name="marketing_consent" {{if .Client.MarketingConsent}}checked{{end}}> Consentimento de marketing</label>
-          <label><input type="checkbox" name="marketing_opt_out" {{if .Client.MarketingOptOut}}checked{{end}}> Opt-out</label>
+          <label class="checkbox-row"><input type="checkbox" name="marketing_consent" {{if .Client.MarketingConsent}}checked{{end}}> Consentimento de marketing</label>
+          <label class="checkbox-row"><input type="checkbox" name="marketing_opt_out" {{if .Client.MarketingOptOut}}checked{{end}}> Opt-out</label>
         </div>
         {{if .Professionals}}
           <label class="field">Profissional responsável (opcional)
@@ -92,26 +108,39 @@
             </select>
           </label>
         {{end}}
-        <label class="field">Data prevista de retorno (opcional)
-          <input type="date" name="return_due_on" value="{{.Client.ReturnDueOn}}">
-        </label>
         <label class="field">Observação operacional (opcional)
           <input name="notes" value="{{.Client.Notes}}" maxlength="2000">
         </label>
         <button class="button button--primary" type="submit">Salvar alterações</button>
       </form>
     </details>
-    <form method="post" action="/clients/{{.Client.ID}}/{{if .Client.Active}}archive{{else}}restore{{end}}">
+    <form method="post" action="/clients/{{.Client.ID}}/{{if .Client.Active}}archive{{else}}restore{{end}}"
+          hx-post="/clients/{{.Client.ID}}/{{if .Client.Active}}archive{{else}}restore{{end}}"
+          hx-include="#clients-filters"
+          hx-target="#clients-results"
+          hx-swap="outerHTML"
+          data-confirm-title="{{if .Client.Active}}Arquivar cliente{{else}}Restaurar cliente{{end}}"
+          data-confirm="{{if .Client.Active}}Deseja arquivar {{.Client.Name}}? O histórico será preservado.{{else}}Deseja restaurar {{.Client.Name}} para a lista ativa?{{end}}"
+          data-confirm-label="{{if .Client.Active}}Arquivar{{else}}Restaurar{{end}}">
       <button class="button button--quiet" type="submit">{{if .Client.Active}}Arquivar cliente{{else}}Restaurar cliente{{end}}</button>
     </form>
   {{end}}
-</section>
+</div>
 {{end}}
 
 {{define "client-detail"}}
-<div>
-  <small><a href="/clients">← Voltar para clientes</a></small>
-  <h1>Ficha do cliente</h1>
+<div class="page-header">
+  <div class="page-header__titles">
+    <small><a href="/clients">← Voltar para clientes</a></small>
+    <h1>Ficha do cliente</h1>
+  </div>
 </div>
+<section class="panel stack">
+  {{template "client-detail-card" .}}
+</section>
+{{end}}
+
+{{define "client-detail-with-results-oob"}}
 {{template "client-detail-card" .}}
+{{template "client-results-oob" .}}
 {{end}}
