@@ -7,9 +7,11 @@ import (
 	"net/http"
 
 	"estetica/internal/billing"
+	"estetica/internal/campaigns"
 	"estetica/internal/catalog"
 	"estetica/internal/clients"
 	"estetica/internal/identity"
+	"estetica/internal/messaging"
 	"estetica/internal/platform/fault"
 )
 
@@ -34,6 +36,7 @@ type view struct {
 	Catalog, Clients, ClientDetail        bool
 	AppointmentDetail                     bool
 	Billing, SaleDetail                   bool
+	Campaigns, CampaignDetail, Templates  bool
 	ClientSearchPOST                      bool
 	HasClinic                             bool
 	Roles                                 identity.Roles
@@ -65,6 +68,16 @@ type view struct {
 	SalePage                              billing.Page
 	SaleFilter                            billing.Filter
 	Sale                                  billing.SaleDetail
+	CampaignYear                          int
+	CampaignList                          []campaigns.Campaign
+	Campaign                              campaigns.Campaign
+	CampaignOccurrences                   []campaigns.Occurrence
+	CampaignEligible                      []campaigns.EligibleClient
+	CampaignTasks                         []campaigns.Task
+	CampaignResults                       campaigns.Results
+	CampaignTransitions                   []string
+	MessageTemplates                      []messaging.Template
+	WhatsAppPreview                       *WhatsAppPreview
 	Demo                                  bool
 	Rows                                  [][4]string
 }

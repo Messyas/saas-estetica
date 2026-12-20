@@ -1,0 +1,95 @@
+{{define "campaign-detail"}}
+<div>
+  <small><a href="/campaigns">← Voltar para campanhas</a></small>
+  <h1><bdi>{{.Campaign.Name}}</bdi></h1>
+</div>
+{{template "feedback" .}}
+{{if .Notice}}<p role="status" class="notice">{{.Notice}}</p>{{end}}
+{{if .WhatsAppPreview}}
+  <section class="panel stack" aria-labelledby="wa-preview-heading">
+    <h2 id="wa-preview-heading">WhatsApp manual — <bdi>{{.WhatsAppPreview.ClientName}}</bdi></h2>
+    <p>{{.WhatsAppPreview.Message}}</p>
+    <div class="cluster">
+      <a class="button button--primary" href="{{.WhatsAppPreview.URL}}" target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>
+      <form method="post" action="/contacts/{{.WhatsAppPreview.TaskID}}/mark-sent">
+        <button class="button" type="submit">Enviei</button>
+      </form>
+    </div>
+    <small>O envio não é automático; confirme "Enviei" apenas após enviar a mensagem manualmente.</small>
+  </section>
+{{end}}
+<section class="panel stack" aria-labelledby="campaign-summary-heading">
+  <div class="cluster">
+    <h2 id="campaign-summary-heading">Resumo e resultados</h2>
+    <span class="badge" data-state="{{.Campaign.Status}}">{{.Campaign.Status}}</span>
+  </div>
+  <p>Período: {{.Campaign.StartsOn}} – {{.Campaign.EndsOn}} · Objetivo: {{.Campaign.Objective}} · Canal: {{.Campaign.Channel}} · Modelo: {{if .Campaign.TemplateTitle}}<bdi>{{.Campaign.TemplateTitle}}</bdi>{{else}}—{{end}}</p>
+  <div class="metrics">
+    <div class="metric"><small>Elegíveis (prévia atual)</small><strong>{{len .CampaignEligible}}</strong></div>
+    <div class="metric"><small>Tarefas pendentes</small><strong>{{.CampaignResults.PendingTasks}}</strong></div>
+    <div class="metric"><small>Aberturas WhatsApp</small><strong>{{.CampaignResults.WhatsAppOpens}}</strong></div>
+    <div class="metric"><small>Envios declarados</small><strong>{{.CampaignResults.DeclaredSends}}</strong></div>
+    <div class="metric"><small>E-mails aceitos</small><strong>{{.CampaignResults.AcceptedEmails}}</strong></div>
+    <div class="metric"><small>Reservas / Presenças</small><strong>{{.CampaignResults.AttributedAppointments}} / {{.CampaignResults.AttributedPresences}}</strong></div>
+    <div class="metric"><small>Compradores únicos</small><strong>{{.CampaignResults.DistinctBuyers}}</strong></div>
+    {{if or .Roles.Owner .Roles.Finance}}
+      <div class="metric"><small>Faturamento atribuído</small><strong>{{moneyBRL .CampaignResults.AttributedRevenueCents}}</strong></div>
+    {{end}}
+  </div>
+  <div class="cluster">
+    {{range .CampaignTransitions}}
+      <form method="post" action="/campaigns/{{$.Campaign.ID}}/transition">
+        <input type="hidden" name="to" value="{{.}}">
+        <button class="button" type="submit">Mudar para {{.}}</button>
+      </form>
+    {{end}}
+    <form method="post" action="/campaigns/{{.Campaign.ID}}/duplicate">
+      <button class="button button--quiet" type="submit">Duplicar como rascunho</button>
+    </form>
+    {{if and (eq .Campaign.Status "active") .CampaignOccurrences}}
+      <form method="post" action="/campaigns/{{.Campaign.ID}}/materialize">
+        <input type="hidden" name="occurrence_id" value="{{(index .CampaignOccurrences 0).ID}}">
+        <button class="button button--primary" type="submit">Gerar fila de tarefas</button>
+      </form>
+    {{end}}
+  </div>
+</section>
+<section class="panel stack" aria-labelledby="campaign-tasks-heading">
+  <h2 id="campaign-tasks-heading">Fila de contatos</h2>
+  {{if .CampaignTasks}}
+    <table class="schedule">
+      <thead>
+        <tr>
+          <th scope="col">Cliente</th>
+          <th scope="col">Canal</th>
+          <th scope="col">Status</th>
+          <th scope="col">Ações</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .CampaignTasks}}
+          <tr>
+            <td class="schedule__name"><bdi>{{.ClientName}}</bdi></td>
+            <td>{{.Channel}}</td>
+            <td><span class="badge" data-state="{{.Status}}">{{.Status}}</span>{{if .SkipReason}} ({{.SkipReason}}){{end}}</td>
+            <td>
+              {{if and (eq .Channel "whatsapp") (or (eq .Status "pending") (eq .Status "opened"))}}
+                <div class="cluster">
+                  <form method="post" action="/contacts/{{.ID}}/open-whatsapp">
+                    <button class="button button--primary" type="submit">Preparar WhatsApp</button>
+                  </form>
+                  <form method="post" action="/contacts/{{.ID}}/mark-sent">
+                    <button class="button" type="submit">Enviei</button>
+                  </form>
+                </div>
+              {{else}}—{{end}}
+            </td>
+          </tr>
+        {{end}}
+      </tbody>
+    </table>
+  {{else}}
+    <div class="empty"><p>Nenhuma tarefa gerada ainda.</p></div>
+  {{end}}
+</section>
+{{end}}

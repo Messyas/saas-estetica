@@ -97,7 +97,8 @@ func (s Store) CreateAndConfirmSale(ctx context.Context, clinicID, actorID int64
 	var appt sql.NullInt64
 	if in.AppointmentID > 0 {
 		var found int64
-		err := tx.QueryRowContext(ctx, `SELECT id FROM appointments WHERE clinic_id=$1 AND id=$2`, clinicID, in.AppointmentID).Scan(&found)
+		var apptCampaign sql.NullInt64
+		err := tx.QueryRowContext(ctx, `SELECT id, source_campaign_id FROM appointments WHERE clinic_id=$1 AND id=$2`, clinicID, in.AppointmentID).Scan(&found, &apptCampaign)
 		if errors.Is(err, sql.ErrNoRows) {
 			return 0, fault.New(fault.CodeResourceNotFound, op, 404, nil)
 		}
@@ -105,6 +106,9 @@ func (s Store) CreateAndConfirmSale(ctx context.Context, clinicID, actorID int64
 			return 0, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
 		}
 		appt = sql.NullInt64{Int64: found, Valid: true}
+		if in.SourceCampaignID == 0 && apptCampaign.Valid {
+			in.SourceCampaignID = apptCampaign.Int64
+		}
 	}
 
 	type resolvedItem struct {

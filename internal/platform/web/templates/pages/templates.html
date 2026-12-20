@@ -1,0 +1,58 @@
+{{define "templates"}}
+<div>
+  <small>Comunicação</small>
+  <h1>Modelos de mensagem</h1>
+</div>
+{{template "feedback" .}}
+<section class="panel stack" aria-labelledby="templates-list-heading">
+  <h2 id="templates-list-heading">Modelos cadastrados</h2>
+  <p>Variáveis permitidas: <code>{nome}</code>, <code>{profissional}</code>, <code>{data}</code>, <code>{hora}</code>.</p>
+  {{if .MessageTemplates}}
+    <table class="schedule">
+      <thead>
+        <tr>
+          <th scope="col">Título</th>
+          <th scope="col">Canal</th>
+          <th scope="col">Versão</th>
+          <th scope="col">Texto</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .MessageTemplates}}
+          <tr>
+            <td class="schedule__name"><bdi>{{.Title}}</bdi></td>
+            <td>{{.Channel}}</td>
+            <td>v{{.Version}}</td>
+            <td><bdi>{{.Body}}</bdi></td>
+          </tr>
+        {{end}}
+      </tbody>
+    </table>
+  {{else}}
+    <div class="empty"><p>Nenhum modelo cadastrado ainda.</p></div>
+  {{end}}
+</section>
+<section class="panel stack" aria-labelledby="new-template-heading">
+  <details class="disclosure">
+    <summary id="new-template-heading">Novo modelo</summary>
+    <form class="form" method="post" action="/templates">
+      <label class="field">Título
+        <input name="title" required maxlength="120">
+      </label>
+      <label class="field">Canal
+        <select name="channel">
+          <option value="whatsapp">WhatsApp</option>
+          <option value="email">E-mail</option>
+        </select>
+      </label>
+      <label class="field">Finalidade
+        <input name="purpose" maxlength="120" placeholder="Confirmação, retorno, recompra...">
+      </label>
+      <label class="field">Texto (simples, sem HTML)
+        <textarea name="body" required maxlength="2000" rows="4"></textarea>
+      </label>
+      <button class="button button--primary" type="submit">Salvar modelo</button>
+    </form>
+  </details>
+</section>
+{{end}}

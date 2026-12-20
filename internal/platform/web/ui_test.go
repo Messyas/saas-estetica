@@ -6,9 +6,11 @@ import (
 	"testing"
 
 	"estetica/internal/billing"
+	"estetica/internal/campaigns"
 	"estetica/internal/catalog"
 	"estetica/internal/clients"
 	"estetica/internal/identity"
+	"estetica/internal/messaging"
 )
 
 func TestDashboardWithoutDemoData(t *testing.T) {
@@ -45,6 +47,9 @@ func TestLayoutContracts(t *testing.T) {
 		{"appointment_detail", view{Clinic: "Clínica <A>", AppointmentDetail: true, Roles: identity.Roles{Operator: true}, Appointment: AppointmentView{ID: 5, ClientID: 2, ClientName: "Ana", ServiceName: "Limpeza", ProfessionalName: "Dra. Sol", Status: "scheduled", StartLabel: "20/12/2026 09:00", EndLabel: "10:00"}, AllowedTransitions: []string{"confirmed", "cancelled"}}, []string{"Atendimento", `action="/appointments/5/transition"`, `action="/appointments/5/reschedule"`}},
 		{"billing", view{Clinic: "Clínica <A>", Billing: true, Roles: identity.Roles{Finance: true}, BillingIndicators: billing.Indicators{Month: "2026-12", BilledCents: 60000, ReceivedCents: 20000, ReceivableCents: 40000, ValidSalesCount: 1, DistinctBuyers: 1, AverageTicketCents: 60000, HasAverageTicket: true}, SalePage: billing.Page{Limit: 25, Items: []billing.SaleSummary{{ID: 3, ClientName: "Clara", ProfessionalName: "Dra. Bia", NetCents: 60000}}}}, []string{"Financeiro", "R$ 600,00", "R$ 200,00", "R$ 400,00", `hx-get="/sales/3/detail"`}},
 		{"sale_detail", view{Clinic: "Clínica <A>", SaleDetail: true, Roles: identity.Roles{Finance: true}, Sale: billing.SaleDetail{ID: 3, ClientName: "Clara", ProfessionalName: "Dra. Bia", GrossCents: 60000, NetCents: 60000, Installments: []billing.Installment{{ID: 9, SequenceNo: 1, DueOn: "2026-12-20", AmountCents: 20000}}}}, []string{"Detalhe da venda", "R$ 600,00", `action="/installments/9/payments"`, `action="/sales/3/adjustments"`}},
+		{"campaigns", view{Clinic: "Clínica <A>", Campaigns: true, CampaignYear: 2026, Roles: identity.Roles{Operator: true}, CampaignList: []campaigns.Campaign{{ID: 4, Name: "Recompra <script>", Objective: "repurchase", Status: "draft", StartsOn: "2026-04-01", EndsOn: "2026-04-30", Channel: "whatsapp"}}}, []string{"Campanhas", "Recompra &lt;script&gt;", `action="/campaigns"`}},
+		{"campaign_detail", view{Clinic: "Clínica <A>", CampaignDetail: true, Roles: identity.Roles{Operator: true}, Campaign: campaigns.Campaign{ID: 4, Name: "Recompra", Status: "active", StartsOn: "2026-04-01", EndsOn: "2026-04-30", Channel: "whatsapp"}, CampaignTasks: []campaigns.Task{{ID: 8, ClientName: "Ana", Channel: "whatsapp", Status: "pending"}}}, []string{"Fila de contatos", `action="/contacts/8/open-whatsapp"`, `action="/contacts/8/mark-sent"`}},
+		{"templates", view{Clinic: "Clínica <A>", Templates: true, Roles: identity.Roles{Operator: true}, MessageTemplates: []messaging.Template{{ID: 1, Title: "Retorno", Channel: "whatsapp", Version: 1, Body: "Oi, {nome}!"}}}, []string{"Modelos de mensagem", "Oi, {nome}!", `action="/templates"`}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := httptest.NewRecorder()

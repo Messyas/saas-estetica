@@ -238,8 +238,9 @@ func (s Store) TrackMonth(ctx context.Context, codec pagination.Codec, clinicID 
 		outerWhere = append(outerWhere, "t.overdue_cents > 0")
 	}
 	if f.Contact == "contacted" {
-		// No contacts table exists until Phase 6; do not fabricate contacted rows.
-		outerWhere = append(outerWhere, "false")
+		outerWhere = append(outerWhere, "t.last_contact_at IS NOT NULL")
+	} else if f.Contact == "no_contact" {
+		outerWhere = append(outerWhere, "t.last_contact_at IS NULL")
 	}
 
 	backward := f.Dir == "before"
@@ -285,6 +286,7 @@ WITH base_clients AS (
 tracked AS (
   SELECT
     bc.id, bc.name, bc.phone_e164, bc.email, bc.preferred_channel, bc.active, bc.created_at,
+    (SELECT MAX(ct.occurred_at) FROM contacts ct WHERE ct.clinic_id = bc.clinic_id AND ct.client_id = bc.id AND ct.occurred_at <= $7) AS last_contact_at,
     (SELECT MAX(a.came_at) FROM appointments a WHERE a.clinic_id = bc.clinic_id AND a.client_id = bc.id AND a.came_at IS NOT NULL AND a.came_at <= $7) AS last_visit_at,
     (SELECT MIN(a.start_at) FROM appointments a WHERE a.clinic_id = bc.clinic_id AND a.client_id = bc.id AND a.start_at >= $6 AND a.status IN ('scheduled','confirmed','waiting','in_progress')) AS next_appt_at,
     CASE WHEN $8 THEN false ELSE EXISTS (
@@ -328,7 +330,7 @@ normalized AS (
   FROM tracked t
 )
 SELECT t.id, t.name, t.phone_e164, t.email, t.preferred_channel, t.active, t.created_at,
-       t.last_visit_at, t.next_appt_at, t.came_in_month, t.no_show_in_month,
+       t.last_contact_at, t.last_visit_at, t.next_appt_at, t.came_in_month, t.no_show_in_month,
        t.purchased_cents, t.open_balance_cents, t.overdue_cents
 FROM normalized t
 WHERE %s
@@ -349,13 +351,17 @@ LIMIT $%d`,
 	var items []TrackingRow
 	for rows.Next() {
 		var r TrackingRow
-		var lastVisit, nextAppt sql.NullTime
+		var lastContact, lastVisit, nextAppt sql.NullTime
 		if err := rows.Scan(
 			&r.ID, &r.Name, &r.PhoneE164, &r.Email, &r.PreferredChannel, &r.Active, &r.CreatedAt,
-			&lastVisit, &nextAppt, &r.CameInMonth, &r.NoShowInMonth,
+			&lastContact, &lastVisit, &nextAppt, &r.CameInMonth, &r.NoShowInMonth,
 			&r.PurchasedCents, &r.OpenBalanceCents, &r.OverdueCents,
 		); err != nil {
 			return TrackingPage{}, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+		}
+		if lastContact.Valid {
+			t := lastContact.Time
+			r.LastContactAt = &t
 		}
 		if lastVisit.Valid {
 			t := lastVisit.Time

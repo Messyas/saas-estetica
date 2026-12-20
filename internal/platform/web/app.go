@@ -12,9 +12,11 @@ import (
 
 	"estetica/internal/appointments"
 	"estetica/internal/billing"
+	"estetica/internal/campaigns"
 	"estetica/internal/catalog"
 	"estetica/internal/clients"
 	"estetica/internal/identity"
+	"estetica/internal/messaging"
 	"estetica/internal/platform/fault"
 	"estetica/internal/platform/pagination"
 )
@@ -25,6 +27,8 @@ type app struct {
 	clients      clients.Store
 	appointments appointments.Store
 	billing      billing.Store
+	campaigns    campaigns.Store
+	messaging    messaging.Store
 	pager        pagination.Codec
 	secure       bool
 	slots        chan bool
@@ -48,6 +52,8 @@ func New(db *sql.DB, log *slog.Logger, secure bool) http.Handler {
 		clients:      clients.NewStore(db),
 		appointments: appointments.NewStore(db, time.Now),
 		billing:      billing.NewStore(db, time.Now),
+		campaigns:    campaigns.NewStore(db, time.Now),
+		messaging:    messaging.NewStore(db, time.Now),
 		pager:        pagination.NewCodec(cursorKey(), time.Now),
 		secure:       secure,
 		slots:        make(chan bool, 4),
@@ -105,6 +111,18 @@ func New(db *sql.DB, log *slog.Logger, secure bool) http.Handler {
 	m.HandleFunc("POST /installments/{id}/payments", a.installmentPay)
 	m.HandleFunc("POST /sales/{id}/adjustments", a.saleAdjust)
 	m.HandleFunc("POST /packages/{id}/consume", a.packageConsume)
+	m.HandleFunc("GET /campaigns", a.campaignsPage)
+	m.HandleFunc("POST /campaigns", a.campaignCreate)
+	m.HandleFunc("GET /campaigns/{id}", a.campaignDetailPage)
+	m.HandleFunc("POST /campaigns/{id}/edit", a.campaignEdit)
+	m.HandleFunc("POST /campaigns/{id}/transition", a.campaignTransition)
+	m.HandleFunc("POST /campaigns/{id}/duplicate", a.campaignDuplicate)
+	m.HandleFunc("POST /campaigns/{id}/materialize", a.campaignMaterialize)
+	m.HandleFunc("GET /templates", a.templatesPage)
+	m.HandleFunc("POST /templates", a.templateCreate)
+	m.HandleFunc("POST /templates/{id}/edit", a.templateEdit)
+	m.HandleFunc("POST /contacts/{task_id}/open-whatsapp", a.contactOpenWhatsApp)
+	m.HandleFunc("POST /contacts/{task_id}/mark-sent", a.contactMarkSent)
 	m.HandleFunc("GET /admin/dashboard", a.adminDashboard)
 	m.HandleFunc("GET /second-factor", func(w http.ResponseWriter, r *http.Request) { render(w, 200, view{Challenge: true}) })
 	m.HandleFunc("POST /second-factor", a.security)
