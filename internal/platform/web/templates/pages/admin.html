@@ -2,20 +2,14 @@
 <div id="admin-workspace" class="stack">
   <div class="page-header">
     <div class="page-header__titles">
-      <small>Escopo global · {{.AdminSnap.Month}}</small>
       <h1>Administração da plataforma</h1>
+      <small>Sessão autenticada com 2FA · <bdi>{{.Email}}</bdi></small>
     </div>
     <div class="page-header__actions">
-      <a class="button button--quiet button--sm" href="/admin/clinics">Listar clínicas</a>
+      <span class="badge" data-state="{{if .AdminFinance}}confirmed{{else}}waiting{{end}}">Financeiro global: {{if .AdminFinance}}Autorizada{{else}}Restrita{{end}}</span>
+      <a class="button button--primary button--sm" href="/admin/clinics">Listar clínicas</a>
     </div>
   </div>
-  <section class="panel stack" aria-labelledby="admin-scope-heading">
-    <div class="cluster">
-      <h2 id="admin-scope-heading">Acesso e segurança</h2>
-      <span class="badge" data-state="{{if .AdminFinance}}confirmed{{else}}waiting{{end}}">Financeiro global: {{if .AdminFinance}}Autorizada{{else}}Restrita{{end}}</span>
-    </div>
-    <p>Sessão autenticada com segundo fator obrigatório para <bdi>{{.Email}}</bdi>.</p>
-  </section>
   {{template "admin-summary" .}}
 </div>
 {{end}}

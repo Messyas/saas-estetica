@@ -1,5 +1,5 @@
 {{define "dashboard-summary"}}
-<section id="dashboard-summary" class="stack" aria-live="polite"
+<section id="dashboard-summary" class="stack stack--md" aria-live="polite"
   {{if .DashboardPoll}}data-summary-poll="true" data-poll="true" data-refresh-url="{{.DashboardRefreshURL}}" hx-get="{{.DashboardRefreshURL}}" hx-trigger="load delay:5s" hx-target="this" hx-swap="outerHTML" hx-sync="this:drop"{{end}}>
   <div class="cluster">
     <span class="badge" data-state="{{.DashboardSnap.Freshness}}">{{.DashboardFreshText}}</span>
@@ -8,53 +8,74 @@
             {{if not .DashboardTimedOut}}hidden{{end}}>Atualizar agora</button>
   </div>
   {{if eq .DashboardSnap.Freshness "unavailable"}}
-    <div class="panel empty stack">
+    <div class="panel empty">
       <h2>Estamos atualizando seus indicadores.</h2>
       <p>{{if .DashboardTimedOut}}A atualização demorou mais do que o esperado. Use “Atualizar agora” para consultar novamente.{{else}}Assim que os dados deste período forem consolidados, os resumos serão exibidos automaticamente.{{end}}</p>
     </div>
   {{else}}
     {{if or .Roles.Owner .Roles.Finance}}
-      <div class="metrics metrics--hero">
-        <article class="metric metric--hero">
-          <div class="metric__header"><span class="metric__label">Faturamento do mês</span></div>
-          <span class="metric__value" data-metric="billed">{{moneyBRL .DashboardSnap.MonthBilledCents}}</span>
-          <span class="metric__meta">Competência · {{.DashboardSnap.MonthDistinctBuyers}} compradores únicos</span>
+      <div class="kpi-strip" aria-label="Resumo financeiro e operacional">
+        <article class="kpi-cell">
+          <span class="kpi-cell__label">Faturamento do mês</span>
+          <span class="kpi-cell__value" data-metric="billed">{{moneyBRL .DashboardSnap.MonthBilledCents}}</span>
+          <span class="kpi-cell__meta">Competência · {{.DashboardSnap.MonthDistinctBuyers}} compradoras</span>
         </article>
-        <article class="metric metric--hero">
-          <div class="metric__header"><span class="metric__label">Recebido no mês</span></div>
-          <span class="metric__value">{{moneyBRL .DashboardSnap.MonthReceivedCents}}</span>
-          <span class="metric__meta">A receber: {{moneyBRL .DashboardSnap.MonthReceivableCents}} (vencido {{moneyBRL .DashboardSnap.MonthOverdueCents}})</span>
+        <article class="kpi-cell">
+          <span class="kpi-cell__label">Recebido no caixa</span>
+          <span class="kpi-cell__value">{{moneyBRL .DashboardSnap.MonthReceivedCents}}</span>
+          {{if gt .DashboardSnap.MonthBilledCents 0}}
+            {{$p := pct .DashboardSnap.MonthReceivedCents .DashboardSnap.MonthBilledCents}}
+            <progress class="meter meter--positive" value="{{$p}}" max="100" aria-label="{{$p}}% do faturamento recebido">{{$p}}%</progress>
+            <span class="kpi-cell__meta">{{$p}}% do faturamento</span>
+          {{else}}
+            <span class="kpi-cell__meta">Caixa líquido do período</span>
+          {{end}}
+        </article>
+        <article class="kpi-cell">
+          <span class="kpi-cell__label">A receber</span>
+          <span class="kpi-cell__value">{{moneyBRL .DashboardSnap.MonthReceivableCents}}</span>
+          {{if gt .DashboardSnap.MonthOverdueCents 0}}
+            <span class="kpi-cell__meta kpi-cell__meta--danger">Vencido: {{moneyBRL .DashboardSnap.MonthOverdueCents}}</span>
+          {{else}}
+            <span class="kpi-cell__meta">Sem valores vencidos</span>
+          {{end}}
+        </article>
+        <article class="kpi-cell">
+          <span class="kpi-cell__label">Atendimentos hoje</span>
+          <span class="kpi-cell__value"><a href="/appointments">{{.DashboardSnap.TodayScheduled}} / {{.DashboardSnap.TodayAttended}}</a></span>
+          <span class="kpi-cell__meta">Agendados / presenças</span>
+        </article>
+      </div>
+    {{else}}
+      <div class="kpi-strip" aria-label="Resumo operacional">
+        <article class="kpi-cell">
+          <span class="kpi-cell__label">Atendimentos hoje</span>
+          <span class="kpi-cell__value"><a href="/appointments">{{.DashboardSnap.TodayScheduled}} / {{.DashboardSnap.TodayAttended}}</a></span>
+          <span class="kpi-cell__meta">Agendados / presenças</span>
+        </article>
+        <article class="kpi-cell">
+          <span class="kpi-cell__label">No mês</span>
+          <span class="kpi-cell__value">{{.DashboardSnap.MonthAttended}} / {{.DashboardSnap.MonthNoShow}}</span>
+          <span class="kpi-cell__meta">Presenças / faltas</span>
+        </article>
+        <article class="kpi-cell">
+          <span class="kpi-cell__label">Alertas abertos</span>
+          <span class="kpi-cell__value"><a href="/alerts">{{.DashboardSnap.OpenAlerts}}</a></span>
+          <span class="kpi-cell__meta">Ações pendentes</span>
+        </article>
+        <article class="kpi-cell">
+          <span class="kpi-cell__label">Campanhas ativas</span>
+          <span class="kpi-cell__value"><a href="/campaigns">{{.DashboardSnap.ActiveCampaigns}}</a></span>
+          <span class="kpi-cell__meta">Em andamento</span>
         </article>
       </div>
     {{end}}
-    <div class="metrics">
-      <article class="metric">
-        <div class="metric__header"><span class="metric__label">Atendimentos hoje</span></div>
-        <span class="metric__value">{{.DashboardSnap.TodayScheduled}} / {{.DashboardSnap.TodayAttended}}</span>
-        <span class="metric__meta">Agendados / presenças</span>
-      </article>
-      <article class="metric">
-        <div class="metric__header"><span class="metric__label">No mês</span></div>
-        <span class="metric__value">{{.DashboardSnap.MonthAttended}} / {{.DashboardSnap.MonthNoShow}}</span>
-        <span class="metric__meta">Presenças / faltas</span>
-      </article>
-      <article class="metric">
-        <div class="metric__header"><span class="metric__label">Alertas abertos</span></div>
-        <span class="metric__value"><a href="/alerts">{{.DashboardSnap.OpenAlerts}}</a></span>
-        <span class="metric__meta">Ações pendentes</span>
-      </article>
-      <article class="metric">
-        <div class="metric__header"><span class="metric__label">Campanhas ativas</span></div>
-        <span class="metric__value"><a href="/campaigns">{{.DashboardSnap.ActiveCampaigns}}</a></span>
-        <span class="metric__meta">Em andamento</span>
-      </article>
-    </div>
   {{end}}
 </section>
 {{end}}
 
 {{define "admin-summary"}}
-<section id="admin-summary" class="panel stack" aria-labelledby="admin-status-heading" aria-live="polite"
+<section id="admin-summary" class="stack stack--md" aria-labelledby="admin-status-heading" aria-live="polite"
   {{if .DashboardPoll}}data-summary-poll="true" data-poll="true" data-refresh-url="{{.DashboardRefreshURL}}" hx-get="{{.DashboardRefreshURL}}" hx-trigger="load delay:5s" hx-target="this" hx-swap="outerHTML" hx-sync="this:drop"{{end}}>
   <div class="table-toolbar">
     <h2 id="admin-status-heading">Indicadores globais</h2>
@@ -66,44 +87,56 @@
     </div>
   </div>
   {{if eq .AdminSnap.Freshness "unavailable"}}
-    <div class="empty stack">
+    <div class="panel empty">
       <h3>Estamos atualizando os indicadores globais.</h3>
       <p>{{if .DashboardTimedOut}}A atualização demorou mais do que o esperado. Use “Atualizar agora” para consultar novamente.{{else}}Os dados consolidados aparecerão assim que a atualização concluir.{{end}}</p>
     </div>
   {{else}}
-    <div class="metrics">
-      <article class="metric">
-        <div class="metric__header"><span class="metric__label">Clínicas ativas / inativas</span></div>
-        <span class="metric__value">{{.AdminSnap.ActiveClinics}} / {{.AdminSnap.InactiveClinics}}</span>
+    <div class="kpi-strip">
+      <article class="kpi-cell">
+        <span class="kpi-cell__label">Clínicas ativas / inativas</span>
+        <span class="kpi-cell__value">{{.AdminSnap.ActiveClinics}} / {{.AdminSnap.InactiveClinics}}</span>
+        <span class="kpi-cell__meta">Instâncias registradas</span>
       </article>
-      <article class="metric">
-        <div class="metric__header"><span class="metric__label">Membros ativos / em sessão</span></div>
-        <span class="metric__value">{{.AdminSnap.ActiveMembers}} / {{.AdminSnap.ActiveUsers}}</span>
+      <article class="kpi-cell">
+        <span class="kpi-cell__label">Membros ativos / em sessão</span>
+        <span class="kpi-cell__value">{{.AdminSnap.ActiveMembers}} / {{.AdminSnap.ActiveUsers}}</span>
+        <span class="kpi-cell__meta">Operação na plataforma</span>
       </article>
-      <article class="metric">
-        <div class="metric__header"><span class="metric__label">Reservas / presenças no período</span></div>
-        <span class="metric__value">{{.AdminSnap.AppointmentsTotal}} / {{.AdminSnap.AttendedTotal}}</span>
+      <article class="kpi-cell">
+        <span class="kpi-cell__label">Reservas / presenças</span>
+        <span class="kpi-cell__value">{{.AdminSnap.AppointmentsTotal}} / {{.AdminSnap.AttendedTotal}}</span>
+        <span class="kpi-cell__meta">Período {{.AdminSnap.Month}}</span>
       </article>
-      <article class="metric">
-        <div class="metric__header"><span class="metric__label">Fila de e-mail</span></div>
-        <span class="metric__value">{{.AdminSnap.OutboxQueued}} / {{.AdminSnap.OutboxFailed}} / {{.AdminSnap.OutboxUnknown}}</span>
-        <span class="metric__meta">Fila / falha / ambíguo</span>
+      <article class="kpi-cell">
+        <span class="kpi-cell__label">Fila de e-mail</span>
+        <span class="kpi-cell__value">{{.AdminSnap.OutboxQueued}} / {{.AdminSnap.OutboxFailed}} / {{.AdminSnap.OutboxUnknown}}</span>
+        <span class="kpi-cell__meta">Fila / falha / ambíguo</span>
       </article>
     </div>
   {{end}}
   {{if .AdminFinance}}
-    <div class="metrics metrics--hero">
-      <article class="metric metric--hero">
-        <div class="metric__header"><span class="metric__label">Faturamento agregado das clínicas (BRL)</span></div>
-        <span class="metric__value" data-metric="billed">{{moneyBRL .AdminSnap.BilledCents}}</span>
+    <div class="kpi-strip kpi-strip--3">
+      <article class="kpi-cell">
+        <span class="kpi-cell__label">Faturamento agregado das clínicas (BRL)</span>
+        <span class="kpi-cell__value" data-metric="billed">{{moneyBRL .AdminSnap.BilledCents}}</span>
+        <span class="kpi-cell__meta">Valores comerciais das clínicas</span>
       </article>
-      <article class="metric metric--hero">
-        <div class="metric__header"><span class="metric__label">Recebido agregado das clínicas (BRL)</span></div>
-        <span class="metric__value">{{moneyBRL .AdminSnap.ReceivedCents}}</span>
-        <span class="metric__meta">Saldo a receber: {{moneyBRL .AdminSnap.ReceivableCents}}</span>
+      <article class="kpi-cell">
+        <span class="kpi-cell__label">Recebido agregado (BRL)</span>
+        <span class="kpi-cell__value">{{moneyBRL .AdminSnap.ReceivedCents}}</span>
+        {{if gt .AdminSnap.BilledCents 0}}
+          {{$ap := pct .AdminSnap.ReceivedCents .AdminSnap.BilledCents}}
+          <progress class="meter meter--positive" value="{{$ap}}" max="100" aria-label="{{$ap}}% recebido">{{$ap}}%</progress>
+          <span class="kpi-cell__meta">{{$ap}}% realizado</span>
+        {{end}}
+      </article>
+      <article class="kpi-cell">
+        <span class="kpi-cell__label">Saldo a receber (BRL)</span>
+        <span class="kpi-cell__value">{{moneyBRL .AdminSnap.ReceivableCents}}</span>
+        <span class="kpi-cell__meta">Assinaturas do SaaS fora do MVP</span>
       </article>
     </div>
-    <small>Valores comerciais das clínicas. Assinaturas do SaaS não fazem parte do MVP.</small>
   {{end}}
 </section>
 {{end}}

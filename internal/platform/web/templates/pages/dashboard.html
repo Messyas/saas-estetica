@@ -2,7 +2,6 @@
 <div id="dashboard-workspace" class="stack">
   <div class="page-header">
     <div class="page-header__titles">
-      <small>Visão operacional · {{.DashboardSnap.Month}}</small>
       <h1>Dashboard da clínica</h1>
     </div>
     <div class="page-header__actions">
@@ -12,45 +11,93 @@
         <label class="field field--inline">Mês
           <input type="month" name="month" value="{{.DashboardSnap.Month}}">
         </label>
-        <button class="button button--sm" type="submit">Consultar</button>
+        <button class="button button--sm button--quiet" type="submit">Consultar</button>
       </form>
+      <a class="button button--primary button--sm" href="/appointments">Abrir agenda</a>
     </div>
   </div>
   {{template "dashboard-summary" .}}
-  <section class="panel stack" aria-labelledby="dash-upcoming-heading">
-    <div class="table-toolbar">
-      <h2 id="dash-upcoming-heading">Próximos atendimentos</h2>
-      <a class="button button--quiet button--sm" href="/">Abrir agenda</a>
-    </div>
-    {{if .DashboardUpcoming}}
-      <div class="data-table-wrap">
-        <table class="data-table">
-          <caption>Próximos horários confirmados ou agendados</caption>
-          <thead>
-            <tr>
-              <th scope="col">Horário</th>
-              <th scope="col">Cliente</th>
-              <th scope="col">Serviço</th>
-              <th scope="col">Profissional</th>
-              <th scope="col">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {{range .DashboardUpcoming}}
-              <tr>
-                <td data-label="Horário">{{.TimeLabel}}</td>
-                <td data-label="Cliente"><span class="data-table__primary"><bdi>{{.ClientName}}</bdi></span></td>
-                <td data-label="Serviço"><bdi>{{.ServiceName}}</bdi></td>
-                <td data-label="Profissional"><bdi>{{.ProfessionalName}}</bdi></td>
-                <td data-label="Status"><a class="badge" data-state="{{.Status}}" href="/appointments/{{.ID}}">{{stateLabel .Status}}</a></td>
-              </tr>
-            {{end}}
-          </tbody>
-        </table>
+  <div class="split">
+    <section class="panel stack" aria-labelledby="dash-upcoming-heading">
+      <div class="table-toolbar">
+        <h2 id="dash-upcoming-heading">Próximos atendimentos</h2>
+        <a class="button button--quiet button--sm" href="/">Ver grade</a>
       </div>
-    {{else}}
-      <div class="empty"><p>Nenhum horário futuro agendado.</p></div>
-    {{end}}
-  </section>
+      {{if .DashboardUpcoming}}
+        <div class="data-table-wrap">
+          <table class="data-table">
+            <caption>Próximos horários confirmados ou agendados</caption>
+            <thead>
+              <tr>
+                <th scope="col">Horário</th>
+                <th scope="col">Cliente</th>
+                <th scope="col">Serviço</th>
+                <th scope="col">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {{range .DashboardUpcoming}}
+                <tr>
+                  <td data-label="Horário" class="nowrap tnum">{{.TimeLabel}}</td>
+                  <td data-label="Cliente">
+                    <div class="person-cell">
+                      <span class="avatar avatar--sm" aria-hidden="true">{{nameInitials .ClientName}}</span>
+                      <div class="person-cell__body">
+                        <span class="data-table__primary"><bdi>{{.ClientName}}</bdi></span>
+                        <span class="data-table__sub"><bdi>{{.ProfessionalName}}</bdi></span>
+                      </div>
+                    </div>
+                  </td>
+                  <td data-label="Serviço"><bdi>{{.ServiceName}}</bdi></td>
+                  <td data-label="Status"><a class="badge" data-state="{{.Status}}" href="/appointments/{{.ID}}">{{stateLabel .Status}}</a></td>
+                </tr>
+              {{end}}
+            </tbody>
+          </table>
+        </div>
+      {{else}}
+        <div class="empty">
+          <strong>Nenhum horário futuro agendado</strong>
+          <p>Use a agenda para registrar novos atendimentos.</p>
+        </div>
+      {{end}}
+    </section>
+
+    <section class="panel stack" aria-labelledby="dash-ops-heading">
+      <h2 id="dash-ops-heading">Atenção e relacionamento</h2>
+      <div class="stack stack--sm">
+        <div class="cluster cluster--between">
+          <div>
+            <strong>Alertas abertos</strong>
+            <p>Pendências operacionais e retornos</p>
+          </div>
+          <a class="button button--sm button--quiet" href="/alerts">{{.DashboardSnap.OpenAlerts}} abertos</a>
+        </div>
+        <div class="cluster cluster--between">
+          <div>
+            <strong>Campanhas ativas</strong>
+            <p>Ações de relacionamento em andamento</p>
+          </div>
+          <a class="button button--sm button--quiet" href="/campaigns">{{.DashboardSnap.ActiveCampaigns}} ativas</a>
+        </div>
+        <div class="cluster cluster--between">
+          <div>
+            <strong>Comparecimento no mês</strong>
+            <p>Presenças registradas versus faltas</p>
+          </div>
+          <span class="badge badge--plain tnum">{{.DashboardSnap.MonthAttended}} / {{.DashboardSnap.MonthNoShow}}</span>
+        </div>
+        {{if or .Roles.Owner .Roles.Finance}}
+          <div class="cluster cluster--between">
+            <div>
+              <strong>Financeiro do período</strong>
+              <p>Parcelas, recebimentos e estornos</p>
+            </div>
+            <a class="button button--sm button--quiet" href="/billing?month={{.DashboardSnap.Month}}">Abrir financeiro</a>
+          </div>
+        {{end}}
+      </div>
+    </section>
+  </div>
 </div>
 {{end}}

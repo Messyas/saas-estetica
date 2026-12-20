@@ -24,7 +24,17 @@ var files embed.FS
 var tmpl = template.Must(template.New("layout.html").Funcs(template.FuncMap{
 	"nameInitials": nameInitials,
 	"stateLabel":   stateLabel,
-	"moneyBRL":   catalog.FormatMoneyBRL,
+	"moneyBRL":     catalog.FormatMoneyBRL,
+	"pct": func(part, total int64) int {
+		if total <= 0 || part <= 0 {
+			return 0
+		}
+		v := int((part * 100) / total)
+		if v > 100 {
+			return 100
+		}
+		return v
+	},
 	"dict": func(pairs ...any) map[string]any {
 		m := make(map[string]any, len(pairs)/2)
 		for i := 0; i+1 < len(pairs); i += 2 {
