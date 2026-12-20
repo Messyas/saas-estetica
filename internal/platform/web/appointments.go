@@ -414,9 +414,21 @@ func (a *app) appointmentBook(w http.ResponseWriter, r *http.Request) {
 		reject(w, fault.CodeInvalidForm, "clients.selection", 400)
 		return
 	}
-	clientID, _ := strconv.ParseInt(r.PostForm.Get("client_id"), 10, 64)
-	profID, _ := strconv.ParseInt(r.PostForm.Get("professional_id"), 10, 64)
-	serviceID, _ := strconv.ParseInt(r.PostForm.Get("service_id"), 10, 64)
+	parseOptID := func(raw string) (int64, bool) {
+		raw = strings.TrimSpace(raw)
+		if raw == "" {
+			return 0, true
+		}
+		v, err := strconv.ParseInt(raw, 10, 64)
+		return v, err == nil && v >= 0
+	}
+	clientID, cOK := parseOptID(r.PostForm.Get("client_id"))
+	profID, pOK := parseOptID(r.PostForm.Get("professional_id"))
+	serviceID, sOK := parseOptID(r.PostForm.Get("service_id"))
+	if !cOK || !pOK || !sOK {
+		reject(w, fault.CodeInvalidForm, "appointments.book", http.StatusBadRequest)
+		return
+	}
 	dateStr := strings.TrimSpace(r.PostForm.Get("date"))
 	form := AppointmentFormView{
 		ClientID:       clientID,

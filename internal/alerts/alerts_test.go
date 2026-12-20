@@ -120,3 +120,98 @@ func TestAlertsDedupSnoozeAutoResolveAndIsolation(t *testing.T) {
 		t.Fatalf("expected payment_overdue alert auto-resolved, got %+v", resPage.Items)
 	}
 }
+
+func TestEvaluateClinicDoesNotAutoResolveOverdueAlertsBeyond200(t *testing.T) {
+	dsn := os.Getenv("TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("disposable PostgreSQL is unavailable")
+	}
+	admin, err := sql.Open("postgres", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer admin.Close()
+	ctx := context.Background()
+	const schema = "studio_alerts_205"
+	_, _ = admin.ExecContext(ctx, "DROP SCHEMA IF EXISTS "+schema+" CASCADE")
+	if _, err := admin.ExecContext(ctx, "CREATE SCHEMA "+schema); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _, _ = admin.ExecContext(ctx, "DROP SCHEMA IF EXISTS "+schema+" CASCADE") }()
+	u, _ := url.Parse(dsn)
+	q := u.Query()
+	q.Set("search_path", schema)
+	u.RawQuery = q.Encode()
+	db, err := sql.Open("postgres", u.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if err := database.Migrate(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+
+	now := time.Date(2026, 5, 10, 14, 0, 0, 0, time.UTC)
+	clock := func() time.Time { return now }
+	idStore := identity.NewStore(db)
+	if err := idStore.Create(ctx, "Clínica Grande", "big@example.test", "uma-frase-longa-unica"); err != nil {
+		t.Fatal(err)
+	}
+	acc, _ := idStore.AccountByEmail(ctx, "big@example.test")
+	cl, _ := idStore.ListAccountClinics(ctx, acc)
+	clinicID := cl[0].ClinicID
+
+	cat := catalog.NewStore(db)
+	profID, _ := cat.CreateProfessional(ctx, clinicID, acc, "Dra. Ana", 0)
+	svcID, _ := cat.CreateItem(ctx, clinicID, acc, catalog.ItemInput{Kind: catalog.KindService, Name: "Limpeza", PriceCents: 10000, DurationMinutes: 60})
+	clStore := clients.NewStore(db)
+	clientID, _ := clStore.Create(ctx, clinicID, acc, clients.Input{Name: "Cliente Volume"})
+
+	// Insert 1 confirmed sale with 205 overdue unpaid installments directly for speed.
+	var saleID int64
+	if err := db.QueryRowContext(ctx,
+		`INSERT INTO sales(clinic_id, client_id, professional_id, gross_cents, discount_cents, net_cents, status, confirmed_at)
+		 VALUES($1,$2,$3,2050000,0,2050000,'confirmed',$4) RETURNING id`,
+		clinicID, clientID, profID, now.AddDate(0, -2, 0),
+	).Scan(&saleID); err != nil {
+		t.Fatal(err)
+	}
+	_ = svcID
+	if _, err := db.ExecContext(ctx,
+		`INSERT INTO installments(clinic_id, sale_id, sequence_no, due_on, amount_cents)
+		 SELECT $1, $2, g, '2026-05-01'::date, 10000 FROM generate_series(1, 205) g`,
+		clinicID, saleID,
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	alStore := alerts.NewStore(db, clock)
+	// First tick opens alerts for all overdue installments.
+	if err := alStore.EvaluateClinic(ctx, clinicID, "UTC", now); err != nil {
+		t.Fatal(err)
+	}
+	// Pre-seed alert for installment #205 if not opened yet, then verify a second EvaluateClinic
+	// NEVER falsely auto-resolves ANY of the 205 unpaid installments.
+	var openCount, resolvedCount int
+	if err := db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM alerts WHERE clinic_id=$1 AND rule_key=$2 AND status='open'`,
+		clinicID, alerts.RulePaymentOverdue,
+	).Scan(&openCount); err != nil {
+		t.Fatal(err)
+	}
+	if openCount != 205 {
+		t.Fatalf("expected all 205 overdue alerts opened, got %d", openCount)
+	}
+	if err := alStore.EvaluateClinic(ctx, clinicID, "UTC", now); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM alerts WHERE clinic_id=$1 AND rule_key=$2 AND status='resolved'`,
+		clinicID, alerts.RulePaymentOverdue,
+	).Scan(&resolvedCount); err != nil {
+		t.Fatal(err)
+	}
+	if resolvedCount != 0 {
+		t.Fatalf("expected 0 falsely auto-resolved overdue alerts, got %d", resolvedCount)
+	}
+}

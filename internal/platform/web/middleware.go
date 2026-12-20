@@ -64,7 +64,11 @@ func protect(mux *http.ServeMux, log *slog.Logger) http.Handler {
 		start := time.Now()
 		id := rand.Text()
 		w.Header().Set("X-Request-ID", id)
-		w.Header().Set("Cache-Control", "private, no-store")
+		if strings.HasPrefix(r.URL.Path, "/assets/") {
+			w.Header().Set("Cache-Control", "no-cache")
+		} else {
+			w.Header().Set("Cache-Control", "private, no-store")
+		}
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
 		rw := &recorder{ResponseWriter: w, code: 200, logger: log}

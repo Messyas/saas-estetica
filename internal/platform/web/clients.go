@@ -723,7 +723,9 @@ func (a *app) clientsLookup(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write([]byte(buf.String()))
+	if _, err := w.Write([]byte(buf.String())); err != nil {
+		report(w, fault.New(fault.CodeResponseWriteFailed, "clients.lookup", http.StatusServiceUnavailable, err))
+	}
 }
 
 // clientPickerPage keeps the plain HTML path bounded. Only the search routes

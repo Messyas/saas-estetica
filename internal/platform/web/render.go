@@ -183,8 +183,6 @@ func (v view) PageTitle() string {
 		return "Proposta visual"
 	case v.DevComponents:
 		return "Componentes"
-	case v.DevComponents || v.DevProposal != "":
-		return ""
 	case v.AdminClinics:
 		return "Clínicas da plataforma"
 	case v.Admin:

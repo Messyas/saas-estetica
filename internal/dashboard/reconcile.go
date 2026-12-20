@@ -72,7 +72,9 @@ func ReconcileClinic(ctx context.Context, db *sql.DB, clinicID int64, timezone, 
 		return DriftReport{HadDrift: true}, err
 	}
 	// Process cascading admin period bucket created by monthly publish.
-	_, _ = w.ProcessOnce(ctx, 20)
+	if _, err := w.ProcessOnce(ctx, 20); err != nil {
+		return DriftReport{HadDrift: true, Repaired: false}, err
+	}
 	return DriftReport{HadDrift: true, Repaired: true}, nil
 }
 
@@ -102,38 +104,63 @@ func ReconcileAdmin(ctx context.Context, db *sql.DB, month string, now time.Time
 	return DriftReport{HadDrift: true, Repaired: err == nil}, err
 }
 
-// EnqueueRolloverBuckets marks current day/month buckets for active clinics so rollover
-// updates overdue/date-sensitive read models even without new writes.
+// EnqueueRolloverBuckets marks current day/month buckets for all active clinics using keyset
+// pagination so rollover updates overdue/date-sensitive read models beyond 200 clinics.
 func EnqueueRolloverBuckets(ctx context.Context, db *sql.DB, now time.Time) error {
 	if now.IsZero() {
 		now = time.Now()
 	}
-	rows, err := db.QueryContext(ctx, `SELECT id, timezone FROM clinics WHERE active=true ORDER BY id ASC LIMIT 200`)
-	if err != nil {
-		return err
-	}
-	type cl struct {
-		id int64
-		tz string
-	}
-	var list []cl
-	for rows.Next() {
-		var c cl
-		if rows.Scan(&c.id, &c.tz) == nil {
+	const batchSize = 200
+	var lastID int64
+	for {
+		rows, err := db.QueryContext(ctx, `SELECT id, timezone FROM clinics WHERE active=true AND id > $1 ORDER BY id ASC LIMIT $2`, lastID, batchSize)
+		if err != nil {
+			return err
+		}
+		type cl struct {
+			id int64
+			tz string
+		}
+		var list []cl
+		for rows.Next() {
+			var c cl
+			if err := rows.Scan(&c.id, &c.tz); err != nil {
+				_ = rows.Close()
+				return err
+			}
 			list = append(list, c)
 		}
+		rErr := rows.Err()
+		_ = rows.Close()
+		if rErr != nil {
+			return rErr
+		}
+		if len(list) == 0 {
+			break
+		}
+		tx, err := db.BeginTx(ctx, nil)
+		if err != nil {
+			return err
+		}
+		for _, c := range list {
+			if err := MarkClinicAppointmentBucketsTx(ctx, tx, c.id, c.tz, now); err != nil {
+				_ = tx.Rollback()
+				return err
+			}
+			lastID = c.id
+		}
+		if err := tx.Commit(); err != nil {
+			return err
+		}
+		if len(list) < batchSize {
+			break
+		}
 	}
-	rows.Close()
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	for _, c := range list {
-		if err := MarkClinicAppointmentBucketsTx(ctx, tx, c.id, c.tz, now); err != nil {
-			return err
-		}
-	}
 	uNow := now.UTC()
 	periodStart := time.Date(uNow.Year(), uNow.Month(), 1, 0, 0, 0, 0, time.UTC).Format("2006-01-02")
 	if err := MarkDirtyTx(ctx, tx, KindAdminPeriod, "monthly", periodStart); err != nil {

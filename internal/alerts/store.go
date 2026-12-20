@@ -66,7 +66,9 @@ func (s Store) UpsertOpen(ctx context.Context, clinicID int64, in UpsertInput) (
 		clinicID, in.RuleKey, in.OccurrenceKey, in.EntityType, in.EntityID, nullableInt64(in.OwnerProfessionalID), in.Reason, due,
 	).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
-		_ = s.db.QueryRowContext(ctx, `SELECT id FROM alerts WHERE clinic_id=$1 AND rule_key=$2 AND occurrence_key=$3`, clinicID, in.RuleKey, in.OccurrenceKey).Scan(&id)
+		if err := s.db.QueryRowContext(ctx, `SELECT id FROM alerts WHERE clinic_id=$1 AND rule_key=$2 AND occurrence_key=$3`, clinicID, in.RuleKey, in.OccurrenceKey).Scan(&id); err != nil {
+			return 0, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+		}
 		return id, nil
 	}
 	if err != nil {
@@ -101,11 +103,16 @@ func (s Store) Snooze(ctx context.Context, clinicID, actorID, id int64, until ti
 	if err != nil {
 		return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
 	}
-	n, _ := res.RowsAffected()
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+	}
 	if n == 0 {
 		return fault.New(fault.CodeAlertNotFound, op, 404, nil)
 	}
-	_, _ = s.db.ExecContext(ctx, `INSERT INTO audit_events(clinic_id, actor_account_id, action, resource_type, resource_id) VALUES($1,$2,'alert.snoozed','alert',$3)`, clinicID, nullableInt64(actorID), id)
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO audit_events(clinic_id, actor_account_id, action, resource_type, resource_id) VALUES($1,$2,'alert.snoozed','alert',$3)`, clinicID, nullableInt64(actorID), id); err != nil {
+		return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+	}
 	return nil
 }
 
@@ -125,11 +132,16 @@ func (s Store) Resolve(ctx context.Context, clinicID, actorID, id int64, reason 
 	if err != nil {
 		return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
 	}
-	n, _ := res.RowsAffected()
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+	}
 	if n == 0 {
 		return fault.New(fault.CodeAlertNotFound, op, 404, nil)
 	}
-	_, _ = s.db.ExecContext(ctx, `INSERT INTO audit_events(clinic_id, actor_account_id, action, resource_type, resource_id) VALUES($1,$2,'alert.resolved','alert',$3)`, clinicID, nullableInt64(actorID), id)
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO audit_events(clinic_id, actor_account_id, action, resource_type, resource_id) VALUES($1,$2,'alert.resolved','alert',$3)`, clinicID, nullableInt64(actorID), id); err != nil {
+		return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+	}
 	return nil
 }
 
@@ -156,97 +168,78 @@ func (s Store) EvaluateClinic(ctx context.Context, clinicID int64, tz string, no
 	mEnd := mStart.AddDate(0, 1, 0)
 	nowUTC := now.UTC()
 
-	// Reopen expired snoozed alerts.
-	_, _ = s.db.ExecContext(ctx, `UPDATE alerts SET status='open', updated_at=$2 WHERE clinic_id=$1 AND status='snoozed' AND snoozed_until <= $2`, clinicID, nowUTC)
+	var errs []error
 
-	// 1. Overdue installments -> alert + auto-resolve when paid/cancelled.
-	rows, err := s.db.QueryContext(
+	// Reopen expired snoozed alerts.
+	if _, err := s.db.ExecContext(ctx, `UPDATE alerts SET status='open', updated_at=$2 WHERE clinic_id=$1 AND status='snoozed' AND snoozed_until <= $2`, clinicID, nowUTC); err != nil {
+		errs = append(errs, err)
+	}
+
+	// 1. Overdue installments -> set-based insert + set-based auto-resolve (no LIMIT 200 truncation).
+	if _, err := s.db.ExecContext(
 		ctx,
-		`SELECT i.id, s.professional_id, i.due_on::text
+		`INSERT INTO alerts(clinic_id, rule_key, occurrence_key, entity_type, entity_id, owner_professional_id, reason, due_at, status)
+		 SELECT i.clinic_id, $3, 'inst:' || i.id::text, 'installment', i.id, NULLIF(s.professional_id, 0),
+		        'Parcela vencida em aberto', (i.due_on::timestamp AT TIME ZONE $4), 'open'
 		 FROM installments i
 		 JOIN sales s ON s.clinic_id = i.clinic_id AND s.id = i.sale_id
-		 WHERE i.clinic_id=$1 AND s.status='confirmed' AND i.due_on < $2 AND (i.amount_cents - i.paid_cents - i.cancelled_cents) > 0
-		 LIMIT 200`,
-		clinicID, todayLocal,
-	)
-	if err == nil {
-		var openKeys = map[string]struct{}{}
-		for rows.Next() {
-			var instID, profID int64
-			var dueOn string
-			if err := rows.Scan(&instID, &profID, &dueOn); err == nil {
-				key := fmt.Sprintf("inst:%d", instID)
-				openKeys[key] = struct{}{}
-				dueT, _ := time.ParseInLocation("2006-01-02", dueOn, loc)
-				_, _ = s.UpsertOpen(ctx, clinicID, UpsertInput{
-					RuleKey: RulePaymentOverdue, OccurrenceKey: key, EntityType: "installment",
-					EntityID: instID, OwnerProfessionalID: profID, Reason: "Parcela vencida em aberto", DueAt: &dueT,
-				})
-			}
-		}
-		rows.Close()
-		// Auto-resolve payment_overdue alerts whose installment is no longer open.
-		ar, aErr := s.db.QueryContext(ctx, `SELECT id, occurrence_key FROM alerts WHERE clinic_id=$1 AND rule_key=$2 AND status <> 'resolved'`, clinicID, RulePaymentOverdue)
-		if aErr == nil {
-			for ar.Next() {
-				var aid int64
-				var key string
-				if ar.Scan(&aid, &key) == nil {
-					if _, stillOpen := openKeys[key]; !stillOpen {
-						_ = s.ResolveByOccurrence(ctx, clinicID, RulePaymentOverdue, key, "payment_settled")
-					}
-				}
-			}
-			ar.Close()
-		}
+		 WHERE i.clinic_id = $1
+		   AND s.status = 'confirmed'
+		   AND i.due_on < $2
+		   AND (i.amount_cents - i.paid_cents - i.cancelled_cents) > 0
+		 ON CONFLICT (clinic_id, rule_key, occurrence_key) DO NOTHING`,
+		clinicID, todayLocal, RulePaymentOverdue, loc.String(),
+	); err != nil {
+		errs = append(errs, err)
+	}
+	if _, err := s.db.ExecContext(
+		ctx,
+		`UPDATE alerts a
+		 SET status = 'resolved', resolved_at = $4, resolved_reason = 'payment_settled', updated_at = $4
+		 WHERE a.clinic_id = $1
+		   AND a.rule_key = $2
+		   AND a.status <> 'resolved'
+		   AND NOT EXISTS (
+		     SELECT 1
+		     FROM installments i
+		     JOIN sales s ON s.clinic_id = i.clinic_id AND s.id = i.sale_id
+		     WHERE i.clinic_id = a.clinic_id
+		       AND 'inst:' || i.id::text = a.occurrence_key
+		       AND s.status = 'confirmed'
+		       AND i.due_on < $3
+		       AND (i.amount_cents - i.paid_cents - i.cancelled_cents) > 0
+		   )`,
+		clinicID, RulePaymentOverdue, todayLocal, nowUTC,
+	); err != nil {
+		errs = append(errs, err)
 	}
 
-	// 2. Return due clients.
-	rRows, err := s.db.QueryContext(
+	// 2. Return due clients (set-based, no silent LIMIT 200).
+	if _, err := s.db.ExecContext(
 		ctx,
-		`SELECT id, COALESCE(owner_professional_id, 0), return_due_on::text
-		 FROM clients
-		 WHERE clinic_id=$1 AND active=true AND return_due_on IS NOT NULL AND return_due_on <= $2
-		 LIMIT 200`,
-		clinicID, todayLocal,
-	)
-	if err == nil {
-		for rRows.Next() {
-			var cid, profID int64
-			var dueOn string
-			if rRows.Scan(&cid, &profID, &dueOn) == nil {
-				dueT, _ := time.ParseInLocation("2006-01-02", dueOn, loc)
-				_, _ = s.UpsertOpen(ctx, clinicID, UpsertInput{
-					RuleKey: RuleReturnDue, OccurrenceKey: fmt.Sprintf("client:%d:%s", cid, dueOn),
-					EntityType: "client", EntityID: cid, OwnerProfessionalID: profID,
-					Reason: "Retorno previsto vencido", DueAt: &dueT,
-				})
-			}
-		}
-		rRows.Close()
+		`INSERT INTO alerts(clinic_id, rule_key, occurrence_key, entity_type, entity_id, owner_professional_id, reason, due_at, status)
+		 SELECT c.clinic_id, $3, 'client:' || c.id::text || ':' || c.return_due_on::text, 'client', c.id,
+		        c.owner_professional_id, 'Retorno previsto vencido', (c.return_due_on::timestamp AT TIME ZONE $4), 'open'
+		 FROM clients c
+		 WHERE c.clinic_id = $1 AND c.active = true AND c.return_due_on IS NOT NULL AND c.return_due_on <= $2
+		 ON CONFLICT (clinic_id, rule_key, occurrence_key) DO NOTHING`,
+		clinicID, todayLocal, RuleReturnDue, loc.String(),
+	); err != nil {
+		errs = append(errs, err)
 	}
 
-	// 3. Recent no-shows (last 7 days).
-	nsRows, err := s.db.QueryContext(
+	// 3. Recent no-shows (last 7 days, set-based, no silent LIMIT 100).
+	if _, err := s.db.ExecContext(
 		ctx,
-		`SELECT id, professional_id, start_at FROM appointments
-		 WHERE clinic_id=$1 AND status='no_show' AND start_at >= $2 AND start_at <= $3
-		 LIMIT 100`,
-		clinicID, nowUTC.Add(-7*24*time.Hour), nowUTC,
-	)
-	if err == nil {
-		for nsRows.Next() {
-			var aid, profID int64
-			var st time.Time
-			if nsRows.Scan(&aid, &profID, &st) == nil {
-				_, _ = s.UpsertOpen(ctx, clinicID, UpsertInput{
-					RuleKey: RuleNoShow, OccurrenceKey: fmt.Sprintf("appt:%d", aid),
-					EntityType: "appointment", EntityID: aid, OwnerProfessionalID: profID,
-					Reason: "Cliente faltou ao atendimento", DueAt: &st,
-				})
-			}
-		}
-		nsRows.Close()
+		`INSERT INTO alerts(clinic_id, rule_key, occurrence_key, entity_type, entity_id, owner_professional_id, reason, due_at, status)
+		 SELECT a.clinic_id, $4, 'appt:' || a.id::text, 'appointment', a.id, NULLIF(a.professional_id, 0),
+		        'Cliente faltou ao atendimento', a.start_at, 'open'
+		 FROM appointments a
+		 WHERE a.clinic_id = $1 AND a.status = 'no_show' AND a.start_at >= $2 AND a.start_at <= $3
+		 ON CONFLICT (clinic_id, rule_key, occurrence_key) DO NOTHING`,
+		clinicID, nowUTC.Add(-7*24*time.Hour), nowUTC, RuleNoShow,
+	); err != nil {
+		errs = append(errs, err)
 	}
 
 	// 4. Grouped no_buy_month alert (avoid spamming thousands of individual alerts).
@@ -261,16 +254,20 @@ func (s Store) EvaluateClinic(ctx context.Context, clinicID int64, tz string, no
 		       AND s.confirmed_at >= $2 AND s.confirmed_at < $3 AND s.net_cents > 0
 		   )`,
 		clinicID, mStart.UTC(), mEnd.UTC(),
-	).Scan(&noBuyCount); err == nil {
+	).Scan(&noBuyCount); err != nil {
+		errs = append(errs, err)
+	} else {
 		occKey := "month:" + monthKey
 		if noBuyCount > 0 {
-			_, _ = s.UpsertOpen(ctx, clinicID, UpsertInput{
+			if _, err := s.UpsertOpen(ctx, clinicID, UpsertInput{
 				RuleKey: RuleNoBuyMonth, OccurrenceKey: occKey,
 				EntityType: "month", EntityID: 0,
 				Reason: fmt.Sprintf("%d clientes ativos sem compra em %s", noBuyCount, monthKey),
-			})
-		} else {
-			_ = s.ResolveByOccurrence(ctx, clinicID, RuleNoBuyMonth, occKey, "all_clients_bought")
+			}); err != nil {
+				errs = append(errs, err)
+			}
+		} else if err := s.ResolveByOccurrence(ctx, clinicID, RuleNoBuyMonth, occKey, "all_clients_bought"); err != nil {
+			errs = append(errs, err)
 		}
 	}
 
@@ -280,19 +277,23 @@ func (s Store) EvaluateClinic(ctx context.Context, clinicID int64, tz string, no
 		ctx,
 		`SELECT COUNT(*) FROM campaign_tasks WHERE clinic_id=$1 AND status IN ('pending','opened')`,
 		clinicID,
-	).Scan(&openTasks); err == nil {
+	).Scan(&openTasks); err != nil {
+		errs = append(errs, err)
+	} else {
 		occKey := "open_tasks:" + todayLocal
 		if openTasks > 0 {
-			_, _ = s.UpsertOpen(ctx, clinicID, UpsertInput{
+			if _, err := s.UpsertOpen(ctx, clinicID, UpsertInput{
 				RuleKey: RuleCampaignTaskOpen, OccurrenceKey: occKey,
 				EntityType: "campaign_tasks", EntityID: 0,
 				Reason: fmt.Sprintf("%d tarefas de campanha em aberto", openTasks),
-			})
-		} else {
-			_ = s.ResolveByOccurrence(ctx, clinicID, RuleCampaignTaskOpen, occKey, "tasks_completed")
+			}); err != nil {
+				errs = append(errs, err)
+			}
+		} else if err := s.ResolveByOccurrence(ctx, clinicID, RuleCampaignTaskOpen, occKey, "tasks_completed"); err != nil {
+			errs = append(errs, err)
 		}
 	}
-	return nil
+	return errors.Join(errs...)
 }
 
 func (s Store) ListPage(ctx context.Context, codec pagination.Codec, clinicID int64, roleScope string, f Filter) (Page, error) {

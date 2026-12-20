@@ -450,7 +450,10 @@ func (a *app) contactOpenWhatsApp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 4096)
-	_ = r.ParseForm()
+	if err := r.ParseForm(); err != nil {
+		reject(w, fault.CodeInvalidForm, "contacts.open_whatsapp", http.StatusBadRequest)
+		return
+	}
 	task, err := a.campaigns.ReevaluateTask(r.Context(), account.ClinicID, account.Timezone, time.Now(), taskID)
 	if err != nil {
 		var fe *fault.Error

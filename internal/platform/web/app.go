@@ -47,7 +47,9 @@ func cursorKey() []byte {
 		return sum[:]
 	}
 	k := make([]byte, 32)
-	_, _ = rand.Read(k)
+	if _, err := rand.Read(k); err != nil {
+		panic("cursorKey: crypto/rand failed: " + err.Error())
+	}
 	return k
 }
 

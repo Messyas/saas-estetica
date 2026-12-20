@@ -265,9 +265,21 @@ func (a *app) saleCreate(w http.ResponseWriter, r *http.Request) {
 		reject(w, fault.CodeInvalidForm, "clients.selection", 400)
 		return
 	}
-	clientID, _ := strconv.ParseInt(r.PostForm.Get("client_id"), 10, 64)
-	profID, _ := strconv.ParseInt(r.PostForm.Get("professional_id"), 10, 64)
-	itemID, _ := strconv.ParseInt(r.PostForm.Get("catalog_item_id"), 10, 64)
+	parseOptID := func(raw string) (int64, bool) {
+		raw = strings.TrimSpace(raw)
+		if raw == "" {
+			return 0, true
+		}
+		v, err := strconv.ParseInt(raw, 10, 64)
+		return v, err == nil && v >= 0
+	}
+	clientID, cOK := parseOptID(r.PostForm.Get("client_id"))
+	profID, pOK := parseOptID(r.PostForm.Get("professional_id"))
+	itemID, iOK := parseOptID(r.PostForm.Get("catalog_item_id"))
+	if !cOK || !pOK || !iOK {
+		reject(w, fault.CodeInvalidForm, "billing.create_sale", http.StatusBadRequest)
+		return
+	}
 	qty := 1
 	if raw := strings.TrimSpace(r.PostForm.Get("quantity")); raw != "" {
 		if n, err := strconv.Atoi(raw); err == nil {
@@ -525,7 +537,14 @@ func (a *app) installmentPay(w http.ResponseWriter, r *http.Request) {
 		reject(w, fault.CodeInvalidForm, "billing.record_payment", http.StatusBadRequest)
 		return
 	}
-	saleID, _ := strconv.ParseInt(r.PostForm.Get("sale_id"), 10, 64)
+	var saleID int64
+	if raw := strings.TrimSpace(r.PostForm.Get("sale_id")); raw != "" {
+		saleID, err = strconv.ParseInt(raw, 10, 64)
+		if err != nil || saleID < 0 {
+			reject(w, fault.CodeInvalidForm, "billing.record_payment", http.StatusBadRequest)
+			return
+		}
+	}
 	filter := readBillingFilterPost(r)
 	cents, err := catalog.ParseMoneyBRL(r.PostForm.Get("amount"))
 	if err != nil {
@@ -658,7 +677,14 @@ func (a *app) packageConsume(w http.ResponseWriter, r *http.Request) {
 		reject(w, fault.CodeInvalidForm, "billing.consume_package", http.StatusBadRequest)
 		return
 	}
-	saleID, _ := strconv.ParseInt(r.PostForm.Get("sale_id"), 10, 64)
+	var saleID int64
+	if raw := strings.TrimSpace(r.PostForm.Get("sale_id")); raw != "" {
+		saleID, err = strconv.ParseInt(raw, 10, 64)
+		if err != nil || saleID < 0 {
+			reject(w, fault.CodeInvalidForm, "billing.consume_package", http.StatusBadRequest)
+			return
+		}
+	}
 	filter := readBillingFilterPost(r)
 	var apptID int64
 	if raw := strings.TrimSpace(r.PostForm.Get("appointment_id")); raw != "" {

@@ -209,17 +209,21 @@ func (s Store) Enqueue(ctx context.Context, clinicID int64, alStore alerts.Store
 		status, in.MaxAttempts, nextAt.UTC(), errCode, s.now().UTC(),
 	).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
-		_ = s.db.QueryRowContext(ctx, `SELECT id FROM email_outbox WHERE clinic_id=$1 AND idempotency_key=$2`, clinicID, in.IdempotencyKey).Scan(&id)
+		if err := s.db.QueryRowContext(ctx, `SELECT id FROM email_outbox WHERE clinic_id=$1 AND idempotency_key=$2`, clinicID, in.IdempotencyKey).Scan(&id); err != nil {
+			return 0, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+		}
 		return id, nil
 	}
 	if err != nil {
 		return 0, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
 	}
 	if status == OutboxFailed && errCode == "missing_email" {
-		_, _ = alStore.UpsertOpen(ctx, clinicID, alerts.UpsertInput{
+		if _, err := alStore.UpsertOpen(ctx, clinicID, alerts.UpsertInput{
 			RuleKey: alerts.RuleMissingEmail, OccurrenceKey: "outbox:" + in.IdempotencyKey,
 			EntityType: in.EntityType, EntityID: in.EntityID, Reason: "Destinatário sem e-mail cadastrado",
-		})
+		}); err != nil {
+			return id, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+		}
 	}
 	return id, nil
 }
@@ -281,20 +285,44 @@ func (s Store) ProcessBatch(ctx context.Context, sender Sender, alStore alerts.S
 		return 0, err
 	}
 
+	execRetry := func(query string, args ...any) error {
+		var lastErr error
+		for attempt := 0; attempt < 3; attempt++ {
+			if _, err := s.db.ExecContext(ctx, query, args...); err == nil {
+				return nil
+			} else {
+				lastErr = err
+			}
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(time.Duration(attempt+1) * 25 * time.Millisecond):
+			}
+		}
+		return lastErr
+	}
+
+	var batchErrs []error
 	processed := 0
 	for _, j := range jobs {
 		processed++
 		// Stale cutoff protection: never blast retroactively after long downtime.
 		if now.Sub(j.CreatedAt) > DefaultStaleCutoff {
-			_, _ = s.db.ExecContext(ctx, `UPDATE email_outbox SET status='cancelled', last_error_code='stale_cutoff', lease_until=NULL, updated_at=$2 WHERE id=$1`, j.ID, now)
-			_, _ = alStore.UpsertOpen(ctx, j.ClinicID, alerts.UpsertInput{
+			if err := execRetry(`UPDATE email_outbox SET status='cancelled', last_error_code='stale_cutoff', lease_until=NULL, updated_at=$2 WHERE id=$1`, j.ID, now); err != nil {
+				batchErrs = append(batchErrs, err)
+			}
+			if _, err := alStore.UpsertOpen(ctx, j.ClinicID, alerts.UpsertInput{
 				RuleKey: alerts.RuleEmailFailed, OccurrenceKey: fmt.Sprintf("outbox_stale:%d", j.ID),
 				EntityType: "email_outbox", EntityID: j.ID, Reason: "Envio atrasado cancelado para revisão manual",
-			})
+			}); err != nil {
+				batchErrs = append(batchErrs, err)
+			}
 			continue
 		}
 		if reason := s.revalidateJob(ctx, j); reason != "" {
-			_, _ = s.db.ExecContext(ctx, `UPDATE email_outbox SET status='cancelled', last_error_code=$2, lease_until=NULL, updated_at=$3 WHERE id=$1`, j.ID, reason, now)
+			if err := execRetry(`UPDATE email_outbox SET status='cancelled', last_error_code=$2, lease_until=NULL, updated_at=$3 WHERE id=$1`, j.ID, reason, now); err != nil {
+				batchErrs = append(batchErrs, err)
+			}
 			continue
 		}
 		sendCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
@@ -302,7 +330,9 @@ func (s Store) ProcessBatch(ctx context.Context, sender Sender, alStore alerts.S
 		cancel()
 
 		if err == nil {
-			_, _ = s.db.ExecContext(ctx, `UPDATE email_outbox SET status='accepted', attempts=attempts+1, last_error_code='', lease_until=NULL, updated_at=$2 WHERE id=$1`, j.ID, now)
+			if dbErr := execRetry(`UPDATE email_outbox SET status='accepted', attempts=attempts+1, last_error_code='', lease_until=NULL, updated_at=$2 WHERE id=$1`, j.ID, now); dbErr != nil {
+				batchErrs = append(batchErrs, fmt.Errorf("outbox.mark_accepted id=%d: %w", j.ID, dbErr))
+			}
 			if j.EntityType == "client" && j.EntityID > 0 {
 				var camp, task sql.NullInt64
 				if j.CampaignID > 0 {
@@ -311,7 +341,9 @@ func (s Store) ProcessBatch(ctx context.Context, sender Sender, alStore alerts.S
 				if j.CampaignTaskID > 0 {
 					task = sql.NullInt64{Int64: j.CampaignTaskID, Valid: true}
 				}
-				_, _ = s.db.ExecContext(ctx, `INSERT INTO contacts(clinic_id, client_id, campaign_id, campaign_task_id, channel, event_kind, occurred_at) VALUES($1,$2,$3,$4,'email','email_accepted',$5)`, j.ClinicID, j.EntityID, camp, task, now)
+				if dbErr := execRetry(`INSERT INTO contacts(clinic_id, client_id, campaign_id, campaign_task_id, channel, event_kind, occurred_at) VALUES($1,$2,$3,$4,'email','email_accepted',$5)`, j.ClinicID, j.EntityID, camp, task, now); dbErr != nil {
+					batchErrs = append(batchErrs, fmt.Errorf("outbox.record_contact id=%d: %w", j.ID, dbErr))
+				}
 			}
 			continue
 		}
@@ -320,34 +352,48 @@ func (s Store) ProcessBatch(ctx context.Context, sender Sender, alStore alerts.S
 			switch se.Kind {
 			case SendErrAmbiguous:
 				// NEVER blindly retry ambiguous acceptance.
-				_, _ = s.db.ExecContext(ctx, `UPDATE email_outbox SET status='unknown', attempts=attempts+1, last_error_code=$2, lease_until=NULL, updated_at=$3 WHERE id=$1`, j.ID, se.Code, now)
-				_, _ = alStore.UpsertOpen(ctx, j.ClinicID, alerts.UpsertInput{
+				if dbErr := execRetry(`UPDATE email_outbox SET status='unknown', attempts=attempts+1, last_error_code=$2, lease_until=NULL, updated_at=$3 WHERE id=$1`, j.ID, se.Code, now); dbErr != nil {
+					batchErrs = append(batchErrs, fmt.Errorf("outbox.mark_unknown id=%d: %w", j.ID, dbErr))
+				}
+				if _, aErr := alStore.UpsertOpen(ctx, j.ClinicID, alerts.UpsertInput{
 					RuleKey: alerts.RuleEmailUnknown, OccurrenceKey: fmt.Sprintf("outbox_unknown:%d", j.ID),
 					EntityType: "email_outbox", EntityID: j.ID, Reason: "Resultado de e-mail ambíguo; revise antes de reenviar",
-				})
+				}); aErr != nil {
+					batchErrs = append(batchErrs, aErr)
+				}
 				continue
 			case SendErrPermanent:
-				_, _ = s.db.ExecContext(ctx, `UPDATE email_outbox SET status='failed', attempts=attempts+1, last_error_code=$2, lease_until=NULL, updated_at=$3 WHERE id=$1`, j.ID, se.Code, now)
-				_, _ = alStore.UpsertOpen(ctx, j.ClinicID, alerts.UpsertInput{
+				if dbErr := execRetry(`UPDATE email_outbox SET status='failed', attempts=attempts+1, last_error_code=$2, lease_until=NULL, updated_at=$3 WHERE id=$1`, j.ID, se.Code, now); dbErr != nil {
+					batchErrs = append(batchErrs, fmt.Errorf("outbox.mark_failed id=%d: %w", j.ID, dbErr))
+				}
+				if _, aErr := alStore.UpsertOpen(ctx, j.ClinicID, alerts.UpsertInput{
 					RuleKey: alerts.RuleEmailFailed, OccurrenceKey: fmt.Sprintf("outbox_fail:%d", j.ID),
 					EntityType: "email_outbox", EntityID: j.ID, Reason: "Falha permanente no envio de e-mail",
-				})
+				}); aErr != nil {
+					batchErrs = append(batchErrs, aErr)
+				}
 				continue
 			}
 		}
 		nextAttempts := j.Attempts + 1
 		if nextAttempts >= j.MaxAttempts {
-			_, _ = s.db.ExecContext(ctx, `UPDATE email_outbox SET status='failed', attempts=$2, last_error_code='max_attempts', lease_until=NULL, updated_at=$3 WHERE id=$1`, j.ID, nextAttempts, now)
-			_, _ = alStore.UpsertOpen(ctx, j.ClinicID, alerts.UpsertInput{
+			if dbErr := execRetry(`UPDATE email_outbox SET status='failed', attempts=$2, last_error_code='max_attempts', lease_until=NULL, updated_at=$3 WHERE id=$1`, j.ID, nextAttempts, now); dbErr != nil {
+				batchErrs = append(batchErrs, fmt.Errorf("outbox.mark_max_attempts id=%d: %w", j.ID, dbErr))
+			}
+			if _, aErr := alStore.UpsertOpen(ctx, j.ClinicID, alerts.UpsertInput{
 				RuleKey: alerts.RuleEmailFailed, OccurrenceKey: fmt.Sprintf("outbox_fail:%d", j.ID),
 				EntityType: "email_outbox", EntityID: j.ID, Reason: "Falha no envio de e-mail após tentativas",
-			})
+			}); aErr != nil {
+				batchErrs = append(batchErrs, aErr)
+			}
 			continue
 		}
 		backoff := time.Duration(1<<uint(nextAttempts)) * time.Minute
-		_, _ = s.db.ExecContext(ctx, `UPDATE email_outbox SET attempts=$2, next_attempt_at=$3, last_error_code='transient_retry', lease_until=NULL, updated_at=$4 WHERE id=$1`, j.ID, nextAttempts, now.Add(backoff), now)
+		if dbErr := execRetry(`UPDATE email_outbox SET attempts=$2, next_attempt_at=$3, last_error_code='transient_retry', lease_until=NULL, updated_at=$4 WHERE id=$1`, j.ID, nextAttempts, now.Add(backoff), now); dbErr != nil {
+			batchErrs = append(batchErrs, fmt.Errorf("outbox.schedule_retry id=%d: %w", j.ID, dbErr))
+		}
 	}
-	return processed, nil
+	return processed, errors.Join(batchErrs...)
 }
 
 func (s Store) revalidateJob(ctx context.Context, j OutboxJob) string {

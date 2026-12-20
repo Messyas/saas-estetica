@@ -36,7 +36,12 @@ func (a *app) alertsPage(w http.ResponseWriter, r *http.Request) {
 	}
 	var profID int64
 	if raw := strings.TrimSpace(q.Get("professional_id")); raw != "" {
-		profID, _ = strconv.ParseInt(raw, 10, 64)
+		var err error
+		profID, err = strconv.ParseInt(raw, 10, 64)
+		if err != nil || profID < 0 {
+			reject(w, fault.CodeInvalidForm, "alerts.list", http.StatusBadRequest)
+			return
+		}
 	}
 	page, err := a.alerts.ListPage(r.Context(), a.pager, account.ClinicID, roleScope(account.Roles), alerts.Filter{
 		Status:         status,
