@@ -1,0 +1,44 @@
+{{define "admin-clinics"}}
+<div>
+  <small><a href="/admin/dashboard">← Voltar ao painel global</a></small>
+  <h1>Clínicas da plataforma</h1>
+</div>
+<section class="panel stack" aria-labelledby="admin-clinics-heading">
+  <h2 id="admin-clinics-heading">Lista agregada ({{.AdminClinicMonth}})</h2>
+  <p>Sem dados pessoais de clientes ou valores financeiros individuais.</p>
+  {{if .AdminClinicPage.Items}}
+    <table class="schedule">
+      <thead>
+        <tr>
+          <th scope="col">ID</th>
+          <th scope="col">Clínica</th>
+          <th scope="col">Status</th>
+          <th scope="col">Membros ativos</th>
+          <th scope="col">Reservas no mês</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .AdminClinicPage.Items}}
+          <tr>
+            <td>#{{.ID}}</td>
+            <td class="schedule__name"><bdi>{{.Name}}</bdi></td>
+            <td><span class="badge" data-state="{{if .Active}}confirmed{{else}}cancelled{{end}}">{{if .Active}}Ativa{{else}}Inativa{{end}}</span></td>
+            <td>{{.MemberCount}}</td>
+            <td>{{.MonthlyAppointments}}</td>
+          </tr>
+        {{end}}
+      </tbody>
+    </table>
+    <nav class="cluster" aria-label="Paginação">
+      {{if .AdminClinicPage.HasPrev}}
+        <a class="button" href="/admin/clinics?month={{.AdminClinicMonth}}&amp;limit={{.AdminClinicPage.Limit}}&amp;before={{.AdminClinicPage.PrevCursor}}">Anterior</a>
+      {{end}}
+      {{if .AdminClinicPage.HasNext}}
+        <a class="button" href="/admin/clinics?month={{.AdminClinicMonth}}&amp;limit={{.AdminClinicPage.Limit}}&amp;after={{.AdminClinicPage.NextCursor}}">Próximo</a>
+      {{end}}
+    </nav>
+  {{else}}
+    <div class="empty"><p>Nenhuma clínica cadastrada.</p></div>
+  {{end}}
+</section>
+{{end}}

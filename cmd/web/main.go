@@ -16,6 +16,7 @@ import (
 	"syscall"
 	"time"
 
+	"estetica/internal/dashboard"
 	"estetica/internal/identity"
 	"estetica/internal/platform/database"
 	"estetica/internal/platform/fault"
@@ -65,6 +66,17 @@ func run(ctx context.Context, logger *slog.Logger, args []string, input io.Reade
 		return fault.New(fault.CodeSchemaMigrationFailed, "startup.migrate", 500, err)
 	}
 	if len(args) > 0 {
+		if args[0] == "reconcile-dashboards" {
+			month := time.Now().UTC().Format("2006-01")
+			if len(args) > 1 {
+				month = args[1]
+			}
+			if _, err := dashboard.ReconcileAdmin(ctx, db, month, time.Now()); err != nil {
+				return fault.New(fault.CodeDatabaseQueryFailed, "cli.reconcile_dashboards", 503, err)
+			}
+			logger.Info("dashboards_reconciled", "month", month)
+			return nil
+		}
 		return runCLI(ctx, logger, identity.NewStore(db), args, input)
 	}
 	cert, key := os.Getenv("TLS_CERT_FILE"), os.Getenv("TLS_KEY_FILE")

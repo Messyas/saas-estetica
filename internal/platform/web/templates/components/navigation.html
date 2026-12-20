@@ -6,7 +6,7 @@
 <nav class="sidebar" id="side" aria-label="Principal"
   {{if not .Demo}}hx-boost="true" hx-select="#shell" hx-target="#shell" hx-swap="outerHTML"{{end}}>
   {{template "brand"}}
-  <a href="{{if .Demo}}#agenda{{else}}/{{end}}" {{if and (not .Account) (not .Team) (not .Catalog) (not .Clients) (not .ClientDetail) (not .AppointmentDetail) (not .Billing) (not .SaleDetail) (not .Campaigns) (not .CampaignDetail) (not .Templates) (not .Alerts) (not .Notifications)}}aria-current="page"{{end}}>
+  <a href="{{if .Demo}}#agenda{{else}}/{{end}}" {{if and (not .Account) (not .Team) (not .Catalog) (not .Clients) (not .ClientDetail) (not .AppointmentDetail) (not .Billing) (not .SaleDetail) (not .Campaigns) (not .CampaignDetail) (not .Templates) (not .Alerts) (not .Notifications) (not .ClinicDashboard)}}aria-current="page"{{end}}>
     <svg aria-hidden="true" viewBox="0 0 24 24">
       <rect x="3" y="5" width="18" height="16" rx="3"/>
       <path d="M3 10h18M8 3v4m8-4v4"/>
@@ -16,6 +16,12 @@
   {{if .Demo}}
     <a href="#schedule">Horários</a>
   {{else}}
+    <a href="/dashboard" {{if .ClinicDashboard}}aria-current="page"{{end}}>
+      <svg aria-hidden="true" viewBox="0 0 24 24">
+        <path d="M4 13h6v7H4zM14 4h6v16h-6zM4 4h6v5H4z"/>
+      </svg>
+      Dashboard
+    </a>
     <a href="/clients" {{if or .Clients .ClientDetail}}aria-current="page"{{end}}>
       <svg aria-hidden="true" viewBox="0 0 24 24">
         <circle cx="12" cy="8" r="4"/>
@@ -86,12 +92,13 @@
 <nav class="sidebar" id="side" aria-label="Administração da plataforma"
   hx-boost="true" hx-select="#shell" hx-target="#shell" hx-swap="outerHTML">
   {{template "brand"}}
-  <a href="/admin/dashboard" aria-current="page">
+  <a href="/admin/dashboard"{{if not .AdminClinics}} aria-current="page"{{end}}>
     <svg aria-hidden="true" viewBox="0 0 24 24">
       <path d="M12 3l8 4v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7l8-4z"/>
     </svg>
     Plataforma
   </a>
+  <a href="/admin/clinics"{{if .AdminClinics}} aria-current="page"{{end}}>Clínicas</a>
   {{if .HasClinic}}
     <a href="/">Voltar à clínica</a>
   {{end}}
@@ -112,7 +119,7 @@
     <button class="button button--quiet" type="button" id="toggle" hidden
             aria-expanded="true" aria-controls="side" aria-label="Alternar menu">☰</button>
     <bdi>{{.Clinic}}</bdi>
-    <span class="topbar__path">/　{{if .Account}}Minha conta{{else if .Team}}Equipe{{else if .Catalog}}Catálogo{{else if or .Clients .ClientDetail}}Clientes{{else if or .Billing .SaleDetail}}Financeiro{{else if or .Campaigns .CampaignDetail}}Campanhas{{else if .Templates}}Modelos{{else if .Alerts}}Alertas{{else if .Notifications}}E-mails{{else}}Agenda{{end}}</span>
+    <span class="topbar__path">/　{{if .Account}}Minha conta{{else if .ClinicDashboard}}Dashboard{{else if .Team}}Equipe{{else if .Catalog}}Catálogo{{else if or .Clients .ClientDetail}}Clientes{{else if or .Billing .SaleDetail}}Financeiro{{else if or .Campaigns .CampaignDetail}}Campanhas{{else if .Templates}}Modelos{{else if .Alerts}}Alertas{{else if .Notifications}}E-mails{{else}}Agenda{{end}}</span>
   {{else}}
     {{template "brand"}}
   {{end}}

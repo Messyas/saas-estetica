@@ -10,6 +10,7 @@ import (
 	"estetica/internal/campaigns"
 	"estetica/internal/catalog"
 	"estetica/internal/clients"
+	"estetica/internal/dashboard"
 	"estetica/internal/identity"
 	"estetica/internal/messaging"
 )
@@ -53,6 +54,8 @@ func TestLayoutContracts(t *testing.T) {
 		{"templates", view{Clinic: "Clínica <A>", Templates: true, Roles: identity.Roles{Operator: true}, MessageTemplates: []messaging.Template{{ID: 1, Title: "Retorno", Channel: "whatsapp", Version: 1, Body: "Oi, {nome}!"}}}, []string{"Modelos de mensagem", "Oi, {nome}!", `action="/templates"`}},
 		{"alerts", view{Clinic: "Clínica <A>", Alerts: true, AlertStatus: "open", OpenAlertCount: 2, Roles: identity.Roles{Operator: true}, AlertPage: alerts.Page{Items: []alerts.Alert{{ID: 5, RuleKey: "return_due", EntityType: "client", EntityID: 9, Reason: "Retorno vencido", Status: "open"}}}}, []string{"Central de alertas", "Alertas (2)", `action="/alerts/5/snooze"`, `action="/alerts/5/resolve"`}},
 		{"notifications", view{Clinic: "Clínica <A>", Notifications: true, Roles: identity.Roles{Operator: true}, OutboxJobs: []messaging.OutboxJob{{ID: 7, Subject: "Lembrete", Status: "unknown", Attempts: 1, MaxAttempts: 3}}}, []string{"E-mails e regras", `action="/notifications/rules"`, `action="/outbox/7/resolve-unknown"`}},
+		{"dashboard", view{Clinic: "Clínica <A>", ClinicDashboard: true, Roles: identity.Roles{Operator: true}, DashboardSnap: dashboard.ClinicDashboard{Month: "2026-12", Freshness: dashboard.FreshnessFresh, TodayScheduled: 3, TodayAttended: 2}, DashboardFreshText: "Atualizado às 10:00"}, []string{"Dashboard da clínica", "Atualizado às 10:00", "3 / 2"}},
+		{"admin_clinics", view{Admin: true, AdminClinics: true, Email: "admin@example.test", MFA: true, AdminClinicMonth: "2026-12", AdminClinicPage: dashboard.AdminClinicPage{Items: []dashboard.AdminClinicRow{{ID: 1, Name: "Clínica X", Active: true, MemberCount: 2, MonthlyAppointments: 10}}}}, []string{"Clínicas da plataforma", "Clínica X"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := httptest.NewRecorder()

@@ -11,6 +11,7 @@ import (
 	"estetica/internal/campaigns"
 	"estetica/internal/catalog"
 	"estetica/internal/clients"
+	"estetica/internal/dashboard"
 	"estetica/internal/identity"
 	"estetica/internal/messaging"
 	"estetica/internal/platform/fault"
@@ -34,6 +35,7 @@ type view struct {
 	ClinicID                              int64
 	Clinic, Email, Error, Notice          string
 	Account, Team, Admin, AdminFinance    bool
+	AdminClinics, ClinicDashboard         bool
 	Catalog, Clients, ClientDetail        bool
 	AppointmentDetail                     bool
 	Billing, SaleDetail                   bool
@@ -86,6 +88,12 @@ type view struct {
 	AlertRule                             string
 	NotificationRules                     []messaging.NotificationRule
 	OutboxJobs                            []messaging.OutboxJob
+	DashboardSnap                         dashboard.ClinicDashboard
+	DashboardFreshText                    string
+	DashboardUpcoming                     []UpcomingRowView
+	AdminSnap                             dashboard.AdminDashboard
+	AdminClinicPage                       dashboard.AdminClinicPage
+	AdminClinicMonth                      string
 	Demo                                  bool
 	Rows                                  [][4]string
 }

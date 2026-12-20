@@ -23,6 +23,7 @@ import (
 )
 
 type app struct {
+	db           *sql.DB
 	store        identity.Store
 	catalog      catalog.Store
 	clients      clients.Store
@@ -49,6 +50,7 @@ func cursorKey() []byte {
 
 func New(db *sql.DB, log *slog.Logger, secure bool) http.Handler {
 	a := app{
+		db:           db,
 		store:        identity.NewStore(db),
 		catalog:      catalog.NewStore(db),
 		clients:      clients.NewStore(db),
@@ -81,6 +83,7 @@ func New(db *sql.DB, log *slog.Logger, secure bool) http.Handler {
 	m.HandleFunc("POST /login", a.login)
 	m.HandleFunc("POST /logout", a.logout)
 	m.HandleFunc("GET /{$}", a.panel)
+	m.HandleFunc("GET /dashboard", a.clinicDashboard)
 	m.HandleFunc("GET /account", a.panel)
 	m.HandleFunc("POST /account/clinic", a.switchClinic)
 	m.HandleFunc("GET /team", a.team)
@@ -133,6 +136,7 @@ func New(db *sql.DB, log *slog.Logger, secure bool) http.Handler {
 	m.HandleFunc("POST /notifications/rules", a.notificationRuleUpsert)
 	m.HandleFunc("POST /outbox/{id}/resolve-unknown", a.outboxResolveUnknown)
 	m.HandleFunc("GET /admin/dashboard", a.adminDashboard)
+	m.HandleFunc("GET /admin/clinics", a.adminClinicsPage)
 	m.HandleFunc("GET /second-factor", func(w http.ResponseWriter, r *http.Request) { render(w, 200, view{Challenge: true}) })
 	m.HandleFunc("POST /second-factor", a.security)
 	m.HandleFunc("POST /security/{action}", a.security)

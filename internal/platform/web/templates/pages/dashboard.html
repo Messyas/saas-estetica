@@ -1,0 +1,65 @@
+{{define "dashboard"}}
+<div>
+  <small>Visão operacional · {{.DashboardSnap.Month}}</small>
+  <h1>Dashboard da clínica</h1>
+</div>
+<section class="panel stack" aria-labelledby="dash-status-heading">
+  <div class="cluster">
+    <h2 id="dash-status-heading">Resumo do período</h2>
+    <span class="badge" data-state="{{.DashboardSnap.Freshness}}">{{.DashboardFreshText}}</span>
+  </div>
+  <form class="cluster" method="get" action="/dashboard">
+    <label class="field field--inline">Mês
+      <input type="month" name="month" value="{{.DashboardSnap.Month}}">
+    </label>
+    <button class="button" type="submit">Consultar</button>
+  </form>
+  {{if eq .DashboardSnap.Freshness "unavailable"}}
+    <div class="empty stack">
+      <h3>Consolidação pendente</h3>
+      <p>Ainda não há snapshot publicado para este período. Os dados serão exibidos assim que o worker concluir o cálculo.</p>
+    </div>
+  {{else}}
+    <div class="metrics">
+      <div class="metric"><small>Atendimentos hoje (agendados / presença)</small><strong>{{.DashboardSnap.TodayScheduled}} / {{.DashboardSnap.TodayAttended}}</strong></div>
+      <div class="metric"><small>No mês (presenças / faltas)</small><strong>{{.DashboardSnap.MonthAttended}} / {{.DashboardSnap.MonthNoShow}}</strong></div>
+      <div class="metric"><small>Alertas abertos</small><strong><a href="/alerts">{{.DashboardSnap.OpenAlerts}}</a></strong></div>
+      <div class="metric"><small>Campanhas ativas</small><strong><a href="/campaigns">{{.DashboardSnap.ActiveCampaigns}}</a></strong></div>
+    </div>
+    {{if or .Roles.Owner .Roles.Finance}}
+      <div class="metrics">
+        <div class="metric"><small>Faturamento do mês (competência)</small><strong>{{moneyBRL .DashboardSnap.MonthBilledCents}}</strong></div>
+        <div class="metric"><small>Recebido no mês (caixa)</small><strong>{{moneyBRL .DashboardSnap.MonthReceivedCents}}</strong></div>
+        <div class="metric"><small>A receber (vencido)</small><strong>{{moneyBRL .DashboardSnap.MonthReceivableCents}} ({{moneyBRL .DashboardSnap.MonthOverdueCents}})</strong></div>
+        <div class="metric"><small>Compradores únicos no mês</small><strong>{{.DashboardSnap.MonthDistinctBuyers}}</strong></div>
+      </div>
+    {{end}}
+  {{end}}
+</section>
+<section class="panel stack" aria-labelledby="dash-upcoming-heading">
+  <div class="cluster">
+    <h2 id="dash-upcoming-heading">Próximos atendimentos</h2>
+    <a class="button button--quiet" href="/">Abrir agenda</a>
+  </div>
+  {{if .DashboardUpcoming}}
+    <table class="schedule">
+      <thead>
+        <tr><th scope="col">Horário</th><th scope="col">Cliente</th><th scope="col">Serviço</th><th scope="col">Profissional</th><th scope="col">Status</th></tr>
+      </thead>
+      <tbody>
+        {{range .DashboardUpcoming}}
+          <tr>
+            <td>{{.TimeLabel}}</td>
+            <td class="schedule__name"><bdi>{{.ClientName}}</bdi></td>
+            <td><bdi>{{.ServiceName}}</bdi></td>
+            <td><bdi>{{.ProfessionalName}}</bdi></td>
+            <td><a href="/appointments/{{.ID}}">{{stateLabel .Status}}</a></td>
+          </tr>
+        {{end}}
+      </tbody>
+    </table>
+  {{else}}
+    <div class="empty"><p>Nenhum horário futuro agendado.</p></div>
+  {{end}}
+</section>
+{{end}}

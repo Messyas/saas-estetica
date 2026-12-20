@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"historyCacheSize":0,"historyRestoreAsHxRequest":false}'>
-  <title>Estúdio · {{if .Admin}}Administração da plataforma{{else if .Team}}Equipe{{else if .Catalog}}Catálogo{{else if .ClientDetail}}Ficha do cliente{{else if .Clients}}Clientes{{else if .AppointmentDetail}}Atendimento{{else if .SaleDetail}}Detalhe da venda{{else if .Billing}}Financeiro{{else if .CampaignDetail}}Campanha{{else if .Campaigns}}Campanhas{{else if .Templates}}Modelos{{else if .Alerts}}Alertas{{else if .Notifications}}E-mails{{else if .Account}}Minha conta{{else if .Clinic}}Agenda{{else}}Acesso{{end}}</title>
+  <title>Estúdio · {{if .AdminClinics}}Clínicas da plataforma{{else if .Admin}}Administração da plataforma{{else if .ClinicDashboard}}Dashboard{{else if .Team}}Equipe{{else if .Catalog}}Catálogo{{else if .ClientDetail}}Ficha do cliente{{else if .Clients}}Clientes{{else if .AppointmentDetail}}Atendimento{{else if .SaleDetail}}Detalhe da venda{{else if .Billing}}Financeiro{{else if .CampaignDetail}}Campanha{{else if .Campaigns}}Campanhas{{else if .Templates}}Modelos{{else if .Alerts}}Alertas{{else if .Notifications}}E-mails{{else if .Account}}Minha conta{{else if .Clinic}}Agenda{{else}}Acesso{{end}}</title>
   <link rel="stylesheet" href="/assets/ui.css">
   <script src="/assets/theme.js"></script>
   {{if not .Demo}}<script defer src="/assets/htmx.min.js"></script>{{end}}
@@ -15,7 +15,9 @@
     <main class="workspace" id="agenda">
       {{template "topbar" .}}
       <div class="workspace__body stack">
-        {{if .Admin}}{{template "admin" .}}
+        {{if .AdminClinics}}{{template "admin-clinics" .}}
+        {{else if .Admin}}{{template "admin" .}}
+        {{else if .ClinicDashboard}}{{template "dashboard" .}}
         {{else if .Team}}{{template "team" .}}
         {{else if .Catalog}}{{template "catalog" .}}
         {{else if .ClientDetail}}{{template "client-detail" .}}
