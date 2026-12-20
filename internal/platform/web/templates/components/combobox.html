@@ -1,21 +1,36 @@
 {{define "client-combobox"}}
-<div class="combobox" data-combobox data-lookup-url="/clients/lookup">
-  <input type="hidden" name="client_id" value="" data-combobox-value>
-  <input type="text"
-         autocomplete="off"
-         role="combobox"
-         aria-expanded="false"
-         aria-autocomplete="list"
-         placeholder="Digite nome, telefone ou e-mail do cliente…"
-         data-combobox-input
-         required>
-  <div class="combobox__results" role="listbox" data-combobox-results hidden></div>
+{{$prefix := "cb"}}
+{{if index . "ID"}}{{$prefix = index . "ID"}}{{end}}
+{{$clients := index . "Clients"}}
+{{$selectedID := index . "SelectedID"}}
+{{$selectedName := index . "SelectedName"}}
+<div class="combobox" data-combobox data-lookup-url="/clients/lookup" data-prefix="{{$prefix}}">
+  <div data-fallback>
+    <select name="client_id" required aria-label="Cliente">
+      <option value="">Selecione um cliente</option>
+      {{range $clients}}
+        <option value="{{.ID}}"{{if and $selectedID (eq .ID $selectedID)}} selected{{end}}>{{.Name}}</option>
+      {{end}}
+    </select>
+  </div>
+  <div data-enhanced hidden>
+    <input type="hidden" name="client_id" value="{{if $selectedID}}{{$selectedID}}{{end}}" data-combobox-value disabled>
+    <input id="{{$prefix}}-input"
+           type="text"
+           autocomplete="off"
+           role="combobox"
+           aria-autocomplete="list"
+           aria-controls="{{$prefix}}-options"
+           aria-expanded="false"
+           aria-activedescendant=""
+           placeholder="Digite nome, telefone ou e-mail do cliente…"
+           value="{{$selectedName}}"
+           data-combobox-input
+           required
+           disabled>
+    <div id="{{$prefix}}-options" class="combobox__results" role="listbox" data-combobox-results hidden></div>
+    <button type="button" class="button button--quiet button--sm combobox__more" data-combobox-more hidden>Carregar mais clientes</button>
+    <span id="{{$prefix}}-status" class="visually-hidden" aria-live="polite" data-combobox-status></span>
+  </div>
 </div>
-<noscript>
-  <select name="client_id" required>
-    {{range .AgendaClients}}
-      <option value="{{.ID}}">{{.Name}}</option>
-    {{end}}
-  </select>
-</noscript>
 {{end}}

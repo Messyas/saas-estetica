@@ -1,15 +1,17 @@
 {{define "combobox-options"}}
+<div data-lookup-meta data-next-cursor="{{if .HasNext}}{{.NextCursor}}{{end}}" hidden></div>
 {{if .Items}}
   {{range .Items}}
-    <button type="button" class="combobox__option" role="option" aria-selected="false"
-            data-combobox-option data-value="{{.ID}}" data-label="{{.Name}}">
+    <button type="button"
+            id="{{$.Prefix}}-opt-{{.ID}}"
+            class="combobox__option"
+            role="option"
+            aria-selected="false"
+            data-combobox-option
+            data-value="{{.ID}}"
+            data-label="{{.Name}}">
       <span><bdi>{{.Name}}</bdi></span>
       {{if or .PhoneE164 .Email}}<small>{{if .PhoneE164}}{{.PhoneE164}}{{end}}{{if and .PhoneE164 .Email}} · {{end}}{{if .Email}}<bdi>{{.Email}}</bdi>{{end}}</small>{{end}}
-    </button>
-  {{end}}
-  {{if .HasNext}}
-    <button type="button" class="combobox__option" data-combobox-more data-cursor="{{.NextCursor}}">
-      <strong>Carregar mais clientes…</strong>
     </button>
   {{end}}
 {{else}}

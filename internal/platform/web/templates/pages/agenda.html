@@ -127,7 +127,7 @@
           <summary id="new-appt-heading">Novo agendamento</summary>
           <form class="form" method="post" action="/appointments">
             <label class="field">Cliente
-              {{template "client-combobox" .}}
+              {{template "client-combobox" (dict "ID" "appt-client" "Clients" .AgendaClients)}}
             </label>
             <div class="form-grid">
               <label class="field">Profissional

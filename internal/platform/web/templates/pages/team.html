@@ -9,6 +9,7 @@
   </div>
   <div class="page-header__actions">
     <a class="button button--primary" href="/team/new"
+       data-focus-key="team-add-btn"
        hx-get="/team/new"
        hx-target="#modal-dialog [data-dialog-body]"
        hx-swap="innerHTML">Adicionar membro</a>
@@ -18,14 +19,15 @@
 {{if .Notice}}<p role="status" class="notice notice--positive">{{.Notice}}</p>{{end}}
 <section class="panel stack" aria-labelledby="members-heading">
   <div class="table-toolbar">
-    <h2 id="members-heading">Membros da clínica</h2>
-    <form class="filter-bar" method="get" action="/team"
-          hx-get="/team" hx-target="#team-table" hx-select="#team-table" hx-swap="outerHTML" hx-push-url="true">
+    <h2 id="members-heading" data-list-heading tabindex="-1">Membros da clínica</h2>
+    <form id="team-filters" class="filter-bar" method="get" action="/team"
+          hx-get="/team" hx-trigger="change, submit" hx-sync="this:replace"
+          hx-target="#team-table" hx-select="#team-table" hx-swap="outerHTML" hx-replace-url="true">
       <label class="field field--inline">Buscar
-        <input name="q" value="{{.TeamQuery}}" placeholder="E-mail" autocomplete="off">
+        <input name="filter_q" value="{{.TeamQuery}}" placeholder="E-mail" autocomplete="off">
       </label>
       <label class="field field--inline">Papel
-        <select name="role">
+        <select name="filter_role">
           <option value="">Todos</option>
           <option value="owner" {{if eq .TeamRole "owner"}}selected{{end}}>Proprietária</option>
           <option value="operator" {{if eq .TeamRole "operator"}}selected{{end}}>Operação</option>
@@ -33,7 +35,7 @@
         </select>
       </label>
       <label class="field field--inline">Situação
-        <select name="status">
+        <select name="filter_status">
           <option value="">Todos</option>
           <option value="active" {{if eq .TeamStatus "active"}}selected{{end}}>Ativos</option>
           <option value="inactive" {{if eq .TeamStatus "inactive"}}selected{{end}}>Inativos</option>

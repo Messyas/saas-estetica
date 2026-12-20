@@ -65,8 +65,14 @@ func New(db *sql.DB, log *slog.Logger, secure bool) http.Handler {
 		logger:       log,
 	}
 	m := http.NewServeMux()
-	for _, name := range []string{"ui.css", "theme.js", "ui.js", "htmx.min.js"} {
-		m.HandleFunc("GET /assets/"+name, func(w http.ResponseWriter, r *http.Request) { http.ServeFileFS(w, r, files, "assets/"+name) })
+	for _, name := range []string{"ui.css", "theme.js", "ui.js", "htmx.min.js", "js/dialog.js", "js/combobox.js", "js/dashboard.js"} {
+		asset := name
+		m.HandleFunc("GET /assets/"+asset, func(w http.ResponseWriter, r *http.Request) {
+			if len(asset) > 3 && asset[len(asset)-3:] == ".js" {
+				w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+			}
+			http.ServeFileFS(w, r, files, "assets/"+asset)
+		})
 	}
 	m.HandleFunc("GET /_dev/components", func(w http.ResponseWriter, r *http.Request) {
 		if os.Getenv("APP_ENV") != "local" {

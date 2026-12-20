@@ -418,7 +418,7 @@ func (a *app) clientsLookup(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var rawQ, after string
+	var rawQ, after, prefix string
 	if r.Method == http.MethodPost {
 		r.Body = http.MaxBytesReader(w, r.Body, 4096)
 		if err := r.ParseForm(); err != nil {
@@ -427,9 +427,14 @@ func (a *app) clientsLookup(w http.ResponseWriter, r *http.Request) {
 		}
 		rawQ = strings.TrimSpace(r.PostForm.Get("q"))
 		after = strings.TrimSpace(r.PostForm.Get("after"))
+		prefix = strings.TrimSpace(r.PostForm.Get("prefix"))
 	} else {
 		rawQ = strings.TrimSpace(r.URL.Query().Get("q"))
 		after = strings.TrimSpace(r.URL.Query().Get("after"))
+		prefix = strings.TrimSpace(r.URL.Query().Get("prefix"))
+	}
+	if prefix == "" || len(prefix) > 32 {
+		prefix = "cb"
 	}
 	dir := ""
 	if after != "" {
@@ -452,8 +457,19 @@ func (a *app) clientsLookup(w http.ResponseWriter, r *http.Request) {
 		unavailable(w, fault.CodeDatabaseQueryFailed, "clients.lookup", err)
 		return
 	}
+	data := struct {
+		Prefix     string
+		Items      []clients.Summary
+		HasNext    bool
+		NextCursor string
+	}{
+		Prefix:     prefix,
+		Items:      page.Items,
+		HasNext:    page.HasNext,
+		NextCursor: page.NextCursor,
+	}
 	var buf strings.Builder
-	if err := tmpl.ExecuteTemplate(&buf, "combobox-options", page); err != nil {
+	if err := tmpl.ExecuteTemplate(&buf, "combobox-options", data); err != nil {
 		unavailable(w, fault.CodeTemplateRenderFailed, "clients.lookup", err)
 		return
 	}

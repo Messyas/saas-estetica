@@ -24,6 +24,15 @@ var files embed.FS
 var tmpl = template.Must(template.New("layout.html").Funcs(template.FuncMap{
 	"stateLabel": stateLabel,
 	"moneyBRL":   catalog.FormatMoneyBRL,
+	"dict": func(pairs ...any) map[string]any {
+		m := make(map[string]any, len(pairs)/2)
+		for i := 0; i+1 < len(pairs); i += 2 {
+			if k, ok := pairs[i].(string); ok {
+				m[k] = pairs[i+1]
+			}
+		}
+		return m
+	},
 }).ParseFS(files, "templates/layout.html", "templates/components/*.html", "templates/pages/*.html", "templates/fragments/*.html"))
 
 type view struct {
@@ -37,8 +46,13 @@ type view struct {
 	Account, Team, TeamNew, TeamRolesPage bool
 	Admin, AdminFinance                   bool
 	TeamCount                             int
+	TeamFilteredCount                     int
+	TeamHasFilter                         bool
 	TeamQuery, TeamRole, TeamStatus       string
 	TeamFormEmail                         string
+	TeamEmailError                        string
+	TeamPasswordError                     string
+	TeamRolesError                        string
 	TeamTarget                            identity.Member
 	AdminClinics, ClinicDashboard         bool
 	Catalog, Clients, ClientDetail        bool

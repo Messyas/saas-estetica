@@ -109,7 +109,7 @@
       <form class="form" method="post" action="/sales">
         <input type="hidden" name="idempotency_key" value="{{.SaleIdempotencyKey}}">
         <label class="field">Cliente
-          {{template "client-combobox" .}}
+          {{template "client-combobox" (dict "ID" "sale-client" "Clients" .AgendaClients)}}
         </label>
         <div class="form-grid">
           <label class="field">Profissional

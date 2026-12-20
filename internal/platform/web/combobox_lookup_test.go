@@ -55,14 +55,21 @@ func TestClientComboboxLookup2000ClientsAndCrossClinicGuard(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Initial agenda & billing HTML must NOT dump 2,000 <option> rows (bounded <= 25 noscript options).
-	for _, path := range []string{"/appointments", "/billing"} {
-		w := webReq(h, "GET", path, nil, cA, false)
+	// Initial agenda & billing HTML must NOT dump 2,000 <option> rows, use unique per-instance IDs, and separate fallback/enhanced controls.
+	for _, tc := range []struct {
+		path    string
+		inputID string
+	}{
+		{"/appointments", `id="appt-client-input"`},
+		{"/billing", `id="sale-client-input"`},
+	} {
+		w := webReq(h, "GET", tc.path, nil, cA, false)
+		body := w.Body.String()
 		if w.Code != 200 {
-			t.Fatalf("GET %s failed: %d", path, w.Code)
+			t.Fatalf("GET %s failed: %d", tc.path, w.Code)
 		}
-		if strings.Count(w.Body.String(), "Cliente 0") > 30 || !strings.Contains(w.Body.String(), "data-combobox") {
-			t.Fatalf("GET %s should render combobox with bounded noscript fallback", path)
+		if strings.Count(body, "Cliente 0") > 30 || !strings.Contains(body, "data-combobox") || !strings.Contains(body, tc.inputID) || !strings.Contains(body, "data-fallback") || !strings.Contains(body, "data-enhanced") {
+			t.Fatalf("GET %s should render enhanced combobox with unique ID %s and bounded fallback", tc.path, tc.inputID)
 		}
 	}
 
@@ -70,8 +77,8 @@ func TestClientComboboxLookup2000ClientsAndCrossClinicGuard(t *testing.T) {
 	var client2000ID int64
 	for _, pos := range []int{1, 25, 100, 101, 500, 2000} {
 		label := fmt.Sprintf("Cliente %04d", pos)
-		w := webReq(h, "POST", "/clients/lookup", url.Values{"q": {label}}, cA, true)
-		if w.Code != 200 || !strings.Contains(w.Body.String(), label) || strings.Contains(w.Body.String(), "Estrangeira") {
+		w := webReq(h, "POST", "/clients/lookup", url.Values{"q": {label}, "prefix": {"appt-client"}}, cA, true)
+		if w.Code != 200 || !strings.Contains(w.Body.String(), label) || !strings.Contains(w.Body.String(), `id="appt-client-opt-`) || strings.Contains(w.Body.String(), "Estrangeira") {
 			t.Fatalf("lookup failed for position %d (%s): code=%d", pos, label, w.Code)
 		}
 		if pos == 2000 {
@@ -81,10 +88,11 @@ func TestClientComboboxLookup2000ClientsAndCrossClinicGuard(t *testing.T) {
 		}
 	}
 
-	// Empty query paginates via opaque cursor (first 25 results + Load More button).
-	wPage1 := webReq(h, "POST", "/clients/lookup", url.Values{"q": {""}}, cA, true)
-	if wPage1.Code != 200 || !strings.Contains(wPage1.Body.String(), "data-combobox-more") || strings.Contains(wPage1.Body.String(), "Cliente 0101") {
-		t.Fatalf("expected bounded first combobox page with load-more cursor: code=%d", wPage1.Code)
+	// Empty query paginates via opaque cursor (first 25 results + non-empty data-next-cursor metadata).
+	wPage1 := webReq(h, "POST", "/clients/lookup", url.Values{"q": {""}, "prefix": {"sale-client"}}, cA, true)
+	p1Body := wPage1.Body.String()
+	if wPage1.Code != 200 || !strings.Contains(p1Body, "data-lookup-meta") || strings.Contains(p1Body, `data-next-cursor=""`) || strings.Contains(p1Body, "Cliente 0101") {
+		t.Fatalf("expected bounded first combobox page with opaque next cursor: code=%d", wPage1.Code)
 	}
 
 	var profID, svcID int64

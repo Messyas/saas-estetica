@@ -40,31 +40,57 @@ func TestTeamReferenceScreenFlows(t *testing.T) {
 		t.Fatalf("expected full page fallback for non-HTMX GET /team/new, got code=%d", wFull.Code)
 	}
 
-	// HTMX invalid submit (no role selected) keeps modal open (400), preserves email, NEVER echoes password.
+	// HTMX invalid submit (no role selected) keeps modal open (400), marks field invalid, preserves email, NEVER echoes password.
 	const secretPass = "senha-secreta-nao-ecoar-999"
 	wBad := webReq(h, "POST", "/team", url.Values{
 		"email":    {"nova-op@example.test"},
 		"password": {secretPass},
 	}, cOwner, true)
-	if wBad.Code != 400 || !strings.Contains(wBad.Body.String(), "nova-op@example.test") || strings.Contains(wBad.Body.String(), secretPass) {
-		t.Fatalf("invalid HTMX team create mishandled: code=%d leakedPass=%v", wBad.Code, strings.Contains(wBad.Body.String(), secretPass))
+	badBody := wBad.Body.String()
+	if wBad.Code != 400 || wBad.Header().Get("X-Error-Fragment") != "1" || !strings.Contains(badBody, `aria-invalid="true"`) || !strings.Contains(badBody, "nova-op@example.test") || strings.Contains(badBody, secretPass) {
+		t.Fatalf("invalid HTMX team create mishandled: code=%d xErr=%q leakedPass=%v", wBad.Code, wBad.Header().Get("X-Error-Fragment"), strings.Contains(badBody, secretPass))
 	}
 
-	// HTMX valid submit updates #team-table + OOB #team-count=2 + closeOverlay & showToast trigger.
+	// HTMX valid submit updates #team-table + OOB #team-count=2 + closeOverlay & showToast via HX-Trigger-After-Swap.
 	wOK := webReq(h, "POST", "/team", url.Values{
 		"email":         {"nova-op@example.test"},
 		"password":      {pass},
 		"role_operator": {"on"},
 	}, cOwner, true)
-	trig := wOK.Header().Get("HX-Trigger")
+	trig := wOK.Header().Get("HX-Trigger-After-Swap")
 	if wOK.Code != 200 || !strings.Contains(trig, "closeOverlay") || !strings.Contains(trig, "showToast") || !strings.Contains(wOK.Body.String(), `id="team-count" hx-swap-oob="true"`) || !strings.Contains(wOK.Body.String(), ">2</span>") {
 		t.Fatalf("valid HTMX team create wrong: code=%d trigger=%q", wOK.Code, trig)
 	}
 
-	// Query/role filtering works server-side.
+	// Query/role filtering works server-side and displays filtered count.
 	wFilt := webReq(h, "GET", "/team?q=nova-op&role=operator&status=active", nil, cOwner, false)
-	if wFilt.Code != 200 || !strings.Contains(wFilt.Body.String(), "nova-op@example.test") || strings.Contains(wFilt.Body.String(), `data-member-row="`+strconv.FormatInt(sumOwner.AccountID, 10)+`"`) {
+	if wFilt.Code != 200 || !strings.Contains(wFilt.Body.String(), "nova-op@example.test") || !strings.Contains(wFilt.Body.String(), `id="team-filtered-count"`) || !strings.Contains(wFilt.Body.String(), "Exibindo 1 de 2 membros.") || strings.Contains(wFilt.Body.String(), `data-member-row="`+strconv.FormatInt(sumOwner.AccountID, 10)+`"`) {
 		t.Fatalf("team filter failed: code=%d", wFilt.Code)
+	}
+
+	// Editing a member's roles while filtered preserves active filter: row drops out of filtered list while total count stays 2.
+	var opID int64
+	members, err := store.ListMembers(ctx, sumOwner.ClinicID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range members {
+		if m.Email == "nova-op@example.test" {
+			opID = m.AccountID
+		}
+	}
+	if opID == 0 {
+		t.Fatal("created operator member not found")
+	}
+	wEditFilt := webReq(h, "POST", "/team/"+strconv.FormatInt(opID, 10)+"/roles", url.Values{
+		"role_finance":  {"on"},
+		"filter_q":      {"nova-op"},
+		"filter_role":   {"operator"},
+		"filter_status": {"active"},
+	}, cOwner, true)
+	editBody := wEditFilt.Body.String()
+	if wEditFilt.Code != 200 || strings.Contains(editBody, `data-member-row="`+strconv.FormatInt(opID, 10)+`"`) || !strings.Contains(editBody, "Exibindo 0 de 2 membros.") || !strings.Contains(editBody, `id="team-count" hx-swap-oob="true" class="badge badge--count">2</span>`) {
+		t.Fatalf("role edit did not preserve active filter coherently: code=%d", wEditFilt.Code)
 	}
 
 	// Last-owner protection blocks disabling the only owner.

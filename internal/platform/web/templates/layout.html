@@ -7,7 +7,7 @@
   <title>Estúdio · {{.PageTitle}}</title>
   <link rel="stylesheet" href="/assets/ui.css">
   <script src="/assets/theme.js"></script>
-  {{if not .Demo}}<script defer src="/assets/htmx.min.js"></script><script defer src="/assets/ui.js"></script>{{end}}
+  {{if not .Demo}}<script defer src="/assets/htmx.min.js"></script><script type="module" src="/assets/ui.js"></script>{{end}}
 </head>
 <body hx-history="false">
   <div id="shell" class="shell{{if and (not .Clinic) (not .Admin) (not .Account) (not .DevComponents)}} shell--auth{{end}}">

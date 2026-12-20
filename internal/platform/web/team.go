@@ -22,6 +22,21 @@ func parseFormRoles(r *http.Request) identity.Roles {
 	}
 }
 
+func readTeamFilters(r *http.Request) (q, role, status string) {
+	firstNonEmpty := func(keys ...string) string {
+		for _, k := range keys {
+			if v := strings.TrimSpace(r.PostForm.Get(k)); v != "" {
+				return v
+			}
+			if v := strings.TrimSpace(r.URL.Query().Get(k)); v != "" {
+				return v
+			}
+		}
+		return ""
+	}
+	return firstNonEmpty("filter_q", "q"), firstNonEmpty("filter_role", "role"), firstNonEmpty("filter_status", "status")
+}
+
 func filterMembers(all []identity.Member, q, role, status string) []identity.Member {
 	q = strings.ToLower(strings.TrimSpace(q))
 	role = strings.TrimSpace(role)
@@ -60,10 +75,10 @@ func filterMembers(all []identity.Member, q, role, status string) []identity.Mem
 	return out
 }
 
-func setHXTrigger(w http.ResponseWriter, closeOverlay bool, toastMsg, toastKind string) {
+func setHXTriggerAfterSwap(w http.ResponseWriter, closeOverlay bool, toastMsg, toastKind string) {
 	payload := map[string]any{}
 	if closeOverlay {
-		payload["closeOverlay"] = true
+		payload["closeOverlay"] = map[string]any{}
 	}
 	if toastMsg != "" {
 		payload["showToast"] = map[string]string{"message": toastMsg, "kind": toastKind}
@@ -72,7 +87,7 @@ func setHXTrigger(w http.ResponseWriter, closeOverlay bool, toastMsg, toastKind 
 		return
 	}
 	if b, err := json.Marshal(payload); err == nil {
-		w.Header().Set("HX-Trigger", string(b))
+		w.Header().Set("HX-Trigger-After-Swap", string(b))
 	}
 }
 
@@ -109,6 +124,24 @@ func (a *app) baseClinicView(account identity.AccountSummary) view {
 	}
 }
 
+func (a *app) buildTeamTableView(ctx context.Context, account identity.AccountSummary, q, role, status string) (view, error) {
+	all, err := a.store.ListMembers(ctx, account.ClinicID)
+	if err != nil {
+		return view{}, err
+	}
+	filtered := filterMembers(all, q, role, status)
+	v := a.baseClinicView(account)
+	v.Team = true
+	v.TeamCount = len(all)
+	v.TeamFilteredCount = len(filtered)
+	v.TeamHasFilter = q != "" || role != "" || status != ""
+	v.TeamQuery = q
+	v.TeamRole = role
+	v.TeamStatus = status
+	v.Members = filtered
+	return v, nil
+}
+
 func (a *app) switchClinic(w http.ResponseWriter, r *http.Request) {
 	_, ok := a.loadSession(w, r)
 	if !ok {
@@ -141,20 +174,12 @@ func (a *app) team(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	all, err := a.store.ListMembers(r.Context(), account.ClinicID)
+	fq, frole, fstatus := readTeamFilters(r)
+	v, err := a.buildTeamTableView(r.Context(), account, fq, frole, fstatus)
 	if err != nil {
 		unavailable(w, fault.CodeDatabaseQueryFailed, "team.list", err)
 		return
 	}
-	q := r.URL.Query()
-	query, role, status := q.Get("q"), q.Get("role"), q.Get("status")
-	v := a.baseClinicView(account)
-	v.Team = true
-	v.TeamCount = len(all)
-	v.TeamQuery = query
-	v.TeamRole = role
-	v.TeamStatus = status
-	v.Members = filterMembers(all, query, role, status)
 	render(w, http.StatusOK, v)
 }
 
@@ -209,30 +234,44 @@ func (a *app) teamRolesPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) teamRenderError(w http.ResponseWriter, r *http.Request, account identity.AccountSummary, issue *fault.Error) {
-	members, err := a.store.ListMembers(r.Context(), account.ClinicID)
+	fq, frole, fstatus := readTeamFilters(r)
+	v, err := a.buildTeamTableView(r.Context(), account, fq, frole, fstatus)
 	if err != nil {
 		unavailable(w, fault.CodeDatabaseQueryFailed, "team.list", err)
 		return
 	}
-	v := a.baseClinicView(account)
-	v.Team = true
-	v.TeamCount = len(members)
-	v.Members = members
 	renderError(w, issue, v)
 }
 
 func (a *app) teamRenderTableSuccess(w http.ResponseWriter, r *http.Request, account identity.AccountSummary, closeOverlay bool, toast string) {
-	members, err := a.store.ListMembers(r.Context(), account.ClinicID)
+	fq, frole, fstatus := readTeamFilters(r)
+	v, err := a.buildTeamTableView(r.Context(), account, fq, frole, fstatus)
 	if err != nil {
 		unavailable(w, fault.CodeDatabaseQueryFailed, "team.list", err)
 		return
 	}
-	v := a.baseClinicView(account)
-	v.Team = true
-	v.TeamCount = len(members)
-	v.Members = members
-	setHXTrigger(w, closeOverlay, toast, "success")
+	setHXTriggerAfterSwap(w, closeOverlay, toast, "success")
 	renderFragment(w, http.StatusOK, "team-table-oob", v)
+}
+
+func (a *app) renderTeamCreateFormError(w http.ResponseWriter, account identity.AccountSummary, email string, issue *fault.Error) {
+	v := a.baseClinicView(account)
+	v.TeamFormEmail = email
+	msg := publicMessage(issue.Code, issue.Status)
+	v.Error = msg
+	switch issue.Code {
+	case fault.CodeInvalidEmail, fault.CodeAccountAlreadyExists:
+		v.TeamEmailError = msg
+	case fault.CodePasswordPolicyViolation, fault.CodePasswordInputRequired:
+		v.TeamPasswordError = msg
+	case fault.CodeInvalidRole:
+		v.TeamRolesError = msg
+	}
+	w.Header().Set("HX-Retarget", "#modal-dialog [data-dialog-body]")
+	w.Header().Set("HX-Reswap", "innerHTML")
+	w.Header().Set("X-Error-Code", string(issue.Code))
+	w.Header().Set("X-Error-Fragment", "1")
+	renderFragment(w, issue.Status, "team-create-form", v)
 }
 
 func (a *app) teamCreate(w http.ResponseWriter, r *http.Request) {
@@ -247,18 +286,11 @@ func (a *app) teamCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	email := strings.TrimSpace(r.PostForm.Get("email"))
-	// Never read or accept any platform_admin field from clinic forms.
 	roles := parseFormRoles(r)
 	if !roles.Valid() {
 		issue := fault.New(fault.CodeInvalidRole, "team.create", http.StatusBadRequest, nil)
 		if isHTMX {
-			v := a.baseClinicView(account)
-			v.TeamFormEmail = email
-			w.Header().Set("HX-Retarget", "#modal-dialog [data-dialog-body]")
-			w.Header().Set("HX-Reswap", "innerHTML")
-			w.Header().Set("X-Error-Code", string(issue.Code))
-			v.Error = publicMessage(issue.Code, issue.Status)
-			renderFragment(w, issue.Status, "team-create-form", v)
+			a.renderTeamCreateFormError(w, account, email, issue)
 			return
 		}
 		a.teamRenderError(w, r, account, issue)
@@ -280,13 +312,7 @@ func (a *app) teamCreate(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			if isHTMX {
-				v := a.baseClinicView(account)
-				v.TeamFormEmail = email
-				w.Header().Set("HX-Retarget", "#modal-dialog [data-dialog-body]")
-				w.Header().Set("HX-Reswap", "innerHTML")
-				w.Header().Set("X-Error-Code", string(issue.Code))
-				v.Error = publicMessage(issue.Code, issue.Status)
-				renderFragment(w, issue.Status, "team-create-form", v)
+				a.renderTeamCreateFormError(w, account, email, issue)
 				return
 			}
 			a.teamRenderError(w, r, account, issue)
@@ -300,6 +326,31 @@ func (a *app) teamCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, "/team", http.StatusSeeOther)
+}
+
+func (a *app) renderTeamRolesFormError(w http.ResponseWriter, ctx context.Context, account identity.AccountSummary, targetID int64, issue *fault.Error) {
+	all, err := a.store.ListMembers(ctx, account.ClinicID)
+	if err != nil {
+		unavailable(w, fault.CodeDatabaseQueryFailed, "team.list", err)
+		return
+	}
+	var target identity.Member
+	for _, m := range all {
+		if m.AccountID == targetID {
+			target = m
+			break
+		}
+	}
+	v := a.baseClinicView(account)
+	v.TeamTarget = target
+	msg := publicMessage(issue.Code, issue.Status)
+	v.Error = msg
+	v.TeamRolesError = msg
+	w.Header().Set("HX-Retarget", "#modal-dialog [data-dialog-body]")
+	w.Header().Set("HX-Reswap", "innerHTML")
+	w.Header().Set("X-Error-Code", string(issue.Code))
+	w.Header().Set("X-Error-Fragment", "1")
+	renderFragment(w, issue.Status, "team-roles-form", v)
 }
 
 func (a *app) teamRoles(w http.ResponseWriter, r *http.Request) {
@@ -322,9 +373,7 @@ func (a *app) teamRoles(w http.ResponseWriter, r *http.Request) {
 	if !roles.Valid() {
 		issue := fault.New(fault.CodeInvalidRole, "team.update_roles", http.StatusBadRequest, nil)
 		if isHTMX {
-			setHXTrigger(w, false, publicMessage(issue.Code, issue.Status), "error")
-			w.Header().Set("X-Error-Code", string(issue.Code))
-			respond(w, issue)
+			a.renderTeamRolesFormError(w, r.Context(), account, targetID, issue)
 			return
 		}
 		a.teamRenderError(w, r, account, issue)
@@ -338,9 +387,7 @@ func (a *app) teamRoles(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			if isHTMX {
-				setHXTrigger(w, false, publicMessage(issue.Code, issue.Status), "error")
-				w.Header().Set("X-Error-Code", string(issue.Code))
-				a.teamRenderError(w, r, account, issue)
+				a.renderTeamRolesFormError(w, r.Context(), account, targetID, issue)
 				return
 			}
 			a.teamRenderError(w, r, account, issue)
@@ -367,6 +414,11 @@ func (a *app) teamToggle(w http.ResponseWriter, r *http.Request, active bool) {
 		reject(w, fault.CodeInvalidForm, "team.toggle_active", http.StatusBadRequest)
 		return
 	}
+	r.Body = http.MaxBytesReader(w, r.Body, 4096)
+	if err := r.ParseForm(); err != nil {
+		reject(w, fault.CodeInvalidForm, "team.toggle_active", http.StatusBadRequest)
+		return
+	}
 	if err := a.store.SetMemberActive(r.Context(), account.ClinicID, targetID, account.AccountID, active); err != nil {
 		var issue *fault.Error
 		if errors.As(err, &issue) {
@@ -375,7 +427,7 @@ func (a *app) teamToggle(w http.ResponseWriter, r *http.Request, active bool) {
 				return
 			}
 			if isHTMX {
-				setHXTrigger(w, false, publicMessage(issue.Code, issue.Status), "error")
+				setHXTriggerAfterSwap(w, false, publicMessage(issue.Code, issue.Status), "error")
 				a.teamRenderError(w, r, account, issue)
 				return
 			}
