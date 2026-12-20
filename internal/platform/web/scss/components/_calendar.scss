@@ -234,7 +234,7 @@
     z-index: 2;
     top: var(--ev-top, 0px);
     height: var(--ev-height, 48px);
-    left: calc(var(--lane-idx, 0) * (100% / var(--lane-cnt, 1)) + 3px);
+    inset-inline-start: calc(var(--lane-idx, 0) * (100% / var(--lane-cnt, 1)) + 3px);
     width: calc((100% / var(--lane-cnt, 1)) - 6px);
   }
 
@@ -375,4 +375,27 @@
     color: var(--muted);
     padding: .5rem .25rem;
   }
+}
+
+// Keep the chronological cards usable until the grid has actual coordinates.
+.cal-desktop:not(:has(.cal-grid--positioned)) {
+  display: none;
+
+  + .cal-mobile {
+    display: grid;
+    gap: var(--sm);
+  }
+}
+
+.cal-event__time {
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-event--compact {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--sm);
+
+  .cal-event__service { display: none; }
+  .cal-event__time { flex-shrink: 0; }
 }

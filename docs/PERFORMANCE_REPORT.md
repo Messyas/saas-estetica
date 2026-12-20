@@ -80,3 +80,9 @@ Each of ten sequential transactions inserts a confirmed sale of BRL 101.37 and i
 Nearest-rank p95 is the maximum of ten observations. This small serial test measures commit to observable HTML, excluding browser rendering and the application's full mixed worker workload. The browser test separately verifies that polling actually stops. Repeat at sustained concurrent write load before drawing production conclusions.
 
 The same run estimated initial assets by gzip compression of the served files. CSS was 5,482 bytes and initial JS was 25,206 bytes. These are size estimates, not wire captures. The final standalone form changes were verified separately by browser tests.
+
+## Browser navigation repair, December 20, 2026
+
+Local PostgreSQL fixture with 100 clinics, 10,000 clients, 100,000 appointments and 50,000 sales. Other test processes shared this machine. The loopback benchmark ran 200 requests per endpoint at concurrency 10. Clinic dashboard TTFB p95 was 19.50 ms and admin dashboard p95 was 14.13 ms. Fresh data appeared in the HTML within 5.16 s and 10.22 s respectively at p95 over ten serial writes. These figures do not predict end-user latency.
+
+The asset inventory includes command.js and the shared agenda.js. Estimated gzip totals were 8,502 bytes of CSS and 28,439 bytes of JS including HTMX. The benchmark now fails above 20 KiB CSS or 30 KiB JS. Agenda HTML plus initial assets totaled 41,099 bytes. Update the asset list when static imports change. The older totals above describe earlier revisions.

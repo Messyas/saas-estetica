@@ -10,7 +10,6 @@
   <script src="/assets/theme.js"></script>
   {{if not .Demo}}<script defer src="/assets/htmx.min.js"></script><script type="module" src="/assets/ui.js"></script>{{end}}
   {{if .DevComponents}}<script type="module" src="/assets/js/playground.js"></script>{{end}}
-  {{if and (not .Demo) .AgendaDate (not .AppointmentNew) (not .AppointmentDetail)}}<script type="module" src="/assets/js/agenda.js"></script>{{end}}
 </head>
 <body hx-history="false">
   <div id="shell" class="shell{{if and (not .Clinic) (not .Admin) (not .Account) (not .DevComponents) (not .DevProposal)}} shell--auth{{end}}">
@@ -86,10 +85,10 @@
     <div class="command">
       <div class="command__input-row">
         <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-        <input type="search" data-cmd-input placeholder="Ir para módulo ou ação…" autocomplete="off" aria-label="Filtrar atalhos">
+        <input type="search" role="combobox" aria-expanded="true" aria-controls="cmd-results" aria-autocomplete="list" data-cmd-input placeholder="Ir para módulo ou ação…" autocomplete="off" aria-label="Filtrar atalhos">
         <kbd>Esc</kbd>
       </div>
-      <div class="command__list" data-cmd-list role="listbox" aria-label="Resultados"></div>
+      <div class="command__list" id="cmd-results" data-cmd-list role="listbox" aria-label="Resultados"></div>
       <div class="command__footer">
         <span>Use ↑ ↓ para navegar e Enter para abrir</span>
         <kbd>Ctrl K</kbd>

@@ -12,16 +12,25 @@ Base commit: `dd84a63`. See also [VISUAL_AUDIT.md](VISUAL_AUDIT.md), [UI_REFEREN
 | Tokens (light/dark, motion, spacing) | IMPLEMENTED | `scss/base/_tokens.scss`, `_reset.scss` |
 | Components (kpi-strip, segmented, avatar, tabs, command, progress) | IMPLEMENTED | `scss/components/*`, playground `/_dev/components` |
 | App shell + Ctrl+K palette | VERIFIED | `e2e.py` Journey 0 |
-| Visual agenda (day timegrid, week, list, mobile cards) | VERIFIED (server layout via unit tests; slot click in browser) | `agenda_timeline_test.go`, `e2e.py` Journey 0b |
+| Visual agenda (day timegrid, week, list, mobile cards) | VERIFIED (Go layout tests, HTMX slot geometry, booking and no-JS cards in Chromium) | `agenda_timeline_test.go`, `e2e.py` Journey 0b |
 | Dashboards (clinic/admin) | VERIFIED | `dashboards_test.go` (<=5 SELECTs, finance gating) |
 | Clients / Billing / other modules | IMPLEMENTED | templates; contracts of CORRECOES_CRITICAS preserved by `TestBrowserAcceptance` |
 | 9 viewports overflow/DOM checks | VERIFIED | `e2e.py` viewport sweep |
-| Real axe-core audit | NOT_IMPLEMENTED | only custom DOM checks (h1/main/duplicate ids/overflow) |
+| Real axe-core audit | OPTIONAL | Set AXE_CORE_PATH to the local axe.min.js file. The default run retains DOM checks only. |
 | Deterministic visual regression (`after` set) | NOT_IMPLEMENTED | see Pending |
 | Drag-and-drop rescheduling | NOT_IMPLEMENTED | conventional reschedule form kept (spec: only after core agenda) |
 
-## Pending (real)
-- The `docs/screenshots/redesign/after/` capture attempt ran against an unseeded database (seed SQL failed: wrong CLI subcommand names and column names `payments.received_at`, `alerts.occurrence_key`). Those images were discarded as invalid; re-capture with a fixed seed.
-- Agenda timeline blocks are positioned by `assets/js/agenda.js` (CSP-safe custom properties); without JS the blocks fall back to a stacked list per column.
-- Axe-core and pixel-diff regression are not wired in.
-- Impeccable detector leftovers are advisory (`dialog` inset, shadow/hairline, grid-line gradient in the agenda hour lines, which is a real measurement surface).
+## Browser evidence
+
+Run against a disposable PostgreSQL database with TEST_DATABASE_URL set. Install Python Playwright and Chromium as described in the browser test. Install axe-core 4.14.1 separately in a temporary directory. Set AXE_CORE_PATH to its absolute axe.min.js path and E2E_SCREENSHOTS to an absolute output directory. Neither tool ships to clients.
+
+```sh
+RUN_BROWSER=1 go test -count=1 -v -timeout=4m ./internal/platform/web -run '^TestBrowserAcceptance$'
+```
+
+The [selected screenshots](screenshots/redesign/after/) come from the browser fixture with synthetic records. The booked day and ready dashboard follow actual form submissions and worker processing. The earlier invalid SQL seed is not used. These are examples, not deterministic baselines. The audit covers nine light pages, the dark dashboard and the booked agenda. Confirm the individual axe log entries before reporting a pass.
+
+## Pending
+
+- Pixel comparisons with fixed dates and a dense multi-professional fixture.
+- Manual screen reader, zoom and cross-browser checks. Automated checks do not certify WCAG conformance.

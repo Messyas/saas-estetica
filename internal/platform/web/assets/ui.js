@@ -1,3 +1,4 @@
+import '/assets/js/agenda.js';
 import {
   acceptConfirm,
   bindDialogEvents,
@@ -100,6 +101,7 @@ function suggestEndTime(form) {
   const [h, m] = start.value.split(':').map(n => parseInt(n, 10));
   if (Number.isNaN(h) || Number.isNaN(m)) return;
   const total = h * 60 + m + mins;
+  if (total >= 1440) { end.value = ''; return; }
   const eh = String(Math.floor(total / 60) % 24).padStart(2, '0');
   const em = String(total % 60).padStart(2, '0');
   end.value = `${eh}:${em}`;

@@ -42,3 +42,13 @@ TestBrowserAcceptance cria uma clínica, dois profissionais, um serviço e 150 c
 1. Revalidar teclado, leitor de tela e zoom real de 200%. A largura de 720 px prova apenas redistribuição do layout.
 2. Projetar agenda visual diária/semanal mantendo lista acessível. Preservar data, profissional e modo. Só então generalizar o padrão para catálogo, campanhas e modelos.
 3. Em carga prolongada, medir a fila concorrente com mensageria e campanhas e comparar custo de escrita com e sem worker. Separar tempo de HTTP, persistência da projeção e pintura no navegador. Verificar o valor exibido, nunca somente o status HTTP.
+
+## Revisão após 02e75d7
+
+Ao entrar pela barra lateral, os 26 links de horário da primeira coluna ocupavam uma única posição vertical. O acesso direto funcionava porque carregava o script do cabeçalho. A navegação HTMX substitui apenas o conteúdo do shell. Mantenha a inicialização da agenda na entrada compartilhada e libere o relógio ao sair. O teste deve entrar pela barra lateral sem recarregar o documento e medir as posições reais. Contar links no HTML não detecta sobreposição.
+
+- Sem JavaScript ou antes da inicialização da grade, mostre a lista cronológica com ações. Confira com um atendimento existente. O relógio usa a data da clínica, inclusive quando o navegador está em outro fuso.
+- Separe a profissional do novo atendimento do filtro da lista. Abrir uma coluna em “Todas” deve preencher o formulário e manter “Todas” como contexto de retorno.
+- Use a altura mínima apenas na distribuição visual das faixas. Preserve horários reais para disponibilidade e persistência. Não ofereça inícios ocupados nem criação em colunas arquivadas. A validação do intervalo completo continua no servidor.
+- Ao incluir um módulo estático, revise a lista no benchmark HTTP e o orçamento comprimido. Registre as medições da rodada sem substituir os dados históricos.
+- Para reproduzir os testes e inspecionar as capturas, veja [UI_ACCEPTANCE.md](UI_ACCEPTANCE.md). A próxima rodada deve incluir sobreposição visual com vários profissionais, mudança de dia no fuso da clínica e uso por teclado com zoom.

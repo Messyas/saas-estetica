@@ -140,3 +140,26 @@ func TestBuildWeekTimelineGroupsSevenLocalDays(t *testing.T) {
 		t.Fatalf("expected Tuesday 22/12 with 1 item, got %+v", wk.Days[2])
 	}
 }
+
+func TestShortAppointmentsAndArchivedStaff(t *testing.T) {
+	day := time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)
+	var items []appointments.Appointment
+	for i := 0; i < 3; i++ {
+		start := day.Add(9*time.Hour + time.Duration(i)*15*time.Minute)
+		items = append(items, appointments.Appointment{ID: int64(i + 1), ProfessionalID: 1, StartAt: start, EndAt: start.Add(15 * time.Minute), Status: appointments.StatusConfirmed})
+	}
+	items[2].ProfessionalID = 2
+	tl := buildDayTimeline(day, "2026-12-20", false, []catalog.Professional{{ID: 1, Active: true}}, 0, items, time.UTC)
+	c := tl.Columns[0]
+	if c.Blocks[0].LaneIndex == c.Blocks[1].LaneIndex {
+		t.Error("minimum-height blocks overlap in the same lane")
+	}
+	if len(tl.Columns[1].Slots) > 0 {
+		t.Error("archived staff must not offer new bookings")
+	}
+	for _, slot := range c.Slots {
+		if slot.TimeValue == "09:00" {
+			t.Error("occupied start offered as a free slot")
+		}
+	}
+}

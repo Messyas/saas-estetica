@@ -344,7 +344,7 @@ func TestScaleHTTPAndProjectionBenchmarks(t *testing.T) {
 	}
 
 	// 4. Cold-cache gzip bytes per route (HTML + ui.css + all eagerly loaded JS)
-	assets := []string{"/assets/ui.css", "/assets/htmx.min.js", "/assets/theme.js", "/assets/ui.js", "/assets/js/dialog.js", "/assets/js/combobox.js", "/assets/js/dashboard.js"}
+	assets := []string{"/assets/ui.css", "/assets/htmx.min.js", "/assets/theme.js", "/assets/ui.js", "/assets/js/dialog.js", "/assets/js/combobox.js", "/assets/js/dashboard.js", "/assets/js/command.js", "/assets/js/agenda.js"}
 	var cssGz, jsGz int
 	for _, a := range assets {
 		req := httptest.NewRequest("GET", a, nil)
@@ -359,6 +359,9 @@ func TestScaleHTTPAndProjectionBenchmarks(t *testing.T) {
 		} else {
 			jsGz += sz
 		}
+	}
+	if cssGz > 20*1024 || jsGz > 30*1024 {
+		t.Errorf("initial asset budget exceeded: CSS=%d JS=%d", cssGz, jsGz)
 	}
 	t.Logf("ASSETS cold-cache gzip: ui.css=%d B (%.2f KiB), js_total=%d B (%.2f KiB)", cssGz, float64(cssGz)/1024, jsGz, float64(jsGz)/1024)
 	for _, tc := range []struct {

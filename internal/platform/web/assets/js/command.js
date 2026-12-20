@@ -33,6 +33,8 @@ function renderList(dialog, query) {
   activeIdx = 0;
   container.textContent = '';
 
+  const input = dialog.querySelector('[data-cmd-input]');
+  input?.removeAttribute('aria-activedescendant');
   if (!currentItems.length) {
     const empty = document.createElement('div');
     empty.className = 'command__empty';
@@ -55,6 +57,9 @@ function renderList(dialog, query) {
     btn.className = 'command__item';
     btn.setAttribute('role', 'option');
     btn.setAttribute('aria-selected', String(idx === 0));
+    btn.id = 'cmd-option-' + idx;
+    btn.tabIndex = -1;
+    if (idx === 0) input?.setAttribute('aria-activedescendant', btn.id);
     btn.dataset.cmdIndex = String(idx);
     const span = document.createElement('span');
     span.textContent = item.label;
@@ -71,6 +76,7 @@ function syncSelection(dialog) {
   items.forEach((el, idx) => {
     const sel = idx === activeIdx;
     el.setAttribute('aria-selected', String(sel));
+    if (sel) dialog.querySelector('[data-cmd-input]')?.setAttribute('aria-activedescendant', el.id);
     if (sel) el.scrollIntoView({ block: 'nearest' });
   });
 }
@@ -102,7 +108,7 @@ export function bindCommandPalette() {
   document.addEventListener('keydown', event => {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
       const dialog = document.getElementById('command-dialog');
-      if (!dialog) return;
+      if (!dialog || document.querySelector('dialog[open]:not(#command-dialog)')) return;
       event.preventDefault();
       if (dialog.open) dialog.close();
       else openCommandPalette();

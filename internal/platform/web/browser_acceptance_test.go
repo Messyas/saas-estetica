@@ -69,7 +69,11 @@ func TestBrowserAcceptance(t *testing.T) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	defer control.Close()
-	pyArgs := []string{"../../../tests/browser/e2e.py", "--url", server.URL, "--email", email, "--password", pass, "--screenshots", t.TempDir(), "--fixture-worker", control.URL + "/tick"}
+	out := os.Getenv("E2E_SCREENSHOTS")
+	if out == "" {
+		out = t.TempDir()
+	}
+	pyArgs := []string{"../../../tests/browser/e2e.py", "--url", server.URL, "--email", email, "--password", pass, "--screenshots", out, "--fixture-worker", control.URL + "/tick"}
 	var cmd *exec.Cmd
 	if exec.CommandContext(t.Context(), "python3", "-c", "import playwright").Run() == nil {
 		cmd = exec.CommandContext(t.Context(), "python3", pyArgs...)

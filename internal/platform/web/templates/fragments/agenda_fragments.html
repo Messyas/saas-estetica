@@ -10,6 +10,7 @@
     <div class="cal-desktop">
       <div class="cal-scroll" aria-label="Grade horária por profissional">
         <div class="cal-grid"
+             data-zone="{{.AgendaDay.TimeZone}}" data-date="{{.AgendaDate}}" data-filter="{{.AgendaProfID}}"
              data-cal-cols="{{len .AgendaDay.Columns}}"
              data-cal-height="{{.AgendaDay.TotalHeightPx}}"
              data-start-min="{{.AgendaDay.StartMin}}"
@@ -33,20 +34,20 @@
 
           {{range $col := .AgendaDay.Columns}}
             <div class="cal-col-body" data-prof-col="{{$col.ProfessionalID}}">
-              {{if $.AgendaDay.IsToday}}<div class="cal-now" data-cal-now hidden></div>{{end}}
+              <div class="cal-now" data-cal-now hidden></div>
               {{if $.AgendaCanOperate}}
                 {{range $col.Slots}}
                   <a class="cal-slot"
                      data-top-px="{{.TopPx}}"
-                     href="/appointments/new?view={{$.AgendaView}}&amp;date={{$.AgendaDate}}&amp;professional_id={{$col.ProfessionalID}}&amp;start_time={{.TimeValue}}"
-                     hx-get="/appointments/new?view={{$.AgendaView}}&amp;date={{$.AgendaDate}}&amp;professional_id={{$col.ProfessionalID}}&amp;start_time={{.TimeValue}}"
+                     href="/appointments/new?view={{$.AgendaView}}&amp;date={{$.AgendaDate}}&amp;professional_id={{$col.ProfessionalID}}&amp;filter_professional_id={{$.AgendaProfID}}&amp;start_time={{.TimeValue}}"
+                     hx-get="/appointments/new?view={{$.AgendaView}}&amp;date={{$.AgendaDate}}&amp;professional_id={{$col.ProfessionalID}}&amp;filter_professional_id={{$.AgendaProfID}}&amp;start_time={{.TimeValue}}"
                      hx-target="#modal-dialog [data-dialog-body]"
                      hx-swap="innerHTML"
                      aria-label="Novo agendamento com {{$col.Name}} às {{.Label}}">+ {{.Label}}</a>
                 {{end}}
               {{end}}
               {{range $col.Blocks}}
-                <a class="cal-event"
+                <a class="cal-event{{if lt .HeightPx 62}} cal-event--compact{{end}}" aria-label="{{.TimeLabel}} · {{.ClientName}} · {{.ServiceName}} · {{stateLabel .Status}}"
                    data-appointment-row="{{.ID}}"
                    data-state="{{.Status}}"
                    data-top-px="{{.TopPx}}"
@@ -114,7 +115,7 @@
           <div class="cal-week__body">
             {{if .Items}}
               {{range .Items}}
-                <a class="cal-event" data-appointment-row="{{.ID}}" data-state="{{.Status}}"
+                <a class="cal-event" aria-label="{{.TimeLabel}} · {{.ClientName}} · {{.ServiceName}} · {{stateLabel .Status}}" data-appointment-row="{{.ID}}" data-state="{{.Status}}"
                    href="/appointments/{{.ID}}"
                    data-focus-key="appt-detail-{{.ID}}"
                    hx-get="/appointments/{{.ID}}/detail?view={{$.AgendaView}}&amp;date={{$.AgendaDate}}&amp;professional_id={{$.AgendaProfID}}"

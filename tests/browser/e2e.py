@@ -53,6 +53,26 @@ def check_a11y_and_overflow(page: Page, label: str, allow_no_h1: bool = False) -
         raise AssertionError(f"[{label}] DOM/a11y/overflow issues: {issues}")
 
 
+def check_axe(page: Page, label: str) -> None:
+    # Use only a locally installed test dependency. Keep it out of production assets.
+    source = os.getenv("AXE_CORE_PATH")
+    if not source:
+        return
+    if not page.evaluate("typeof window.axe === 'object'"):
+        page.evaluate(Path(source).read_text(encoding="utf-8") + ";void 0")
+    violations = page.evaluate("""async () => {
+        const report = await axe.run({
+            runOnly: { type: 'tag', values: [
+                'wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'
+            ] }
+        });
+        return report.violations.map(v => [v.id, v.nodes.length, v.nodes[0].target,
+                                           v.nodes[0].failureSummary]);
+    }""")
+    assert not violations, f"{label}: {violations}"
+    print(f"axe passed: {label}", flush=True)
+
+
 def run_suite(args: argparse.Namespace) -> None:
     out_dir = Path(args.screenshots)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -84,7 +104,7 @@ def run_suite(args: argparse.Namespace) -> None:
         page.wait_for_url(f"{base}/**", timeout=10000)
         page.wait_for_load_state("networkidle")
 
-        # --- Visual & Responsive Matrix (Light + Dark + 320/390/768/1440 + 200% zoom) ---
+        # --- Visual & Responsive Matrix (Light + Dark + 320/390/768/1440 + reflow) ---
         for path, name in [
             ("/dashboard", "dashboard"),
             ("/team", "team"),
@@ -94,9 +114,11 @@ def run_suite(args: argparse.Namespace) -> None:
             ("/campaigns", "campaigns"),
             ("/alerts", "alerts"),
             ("/catalog", "catalog"),
+            ("/templates", "templates"),
         ]:
             page.goto(f"{base}{path}", wait_until="networkidle")
             check_a11y_and_overflow(page, f"{name}-1440-light")
+            check_axe(page, name)
             if name in ("dashboard", "team", "clients", "agenda", "billing"):
                 page.screenshot(path=str(out_dir / f"{name}_1440_light.png"), full_page=False)
 
@@ -104,17 +126,18 @@ def run_suite(args: argparse.Namespace) -> None:
         page.locator("#theme").click()
         page.goto(f"{base}/dashboard", wait_until="networkidle")
         assert page.evaluate("() => document.documentElement.dataset.theme") == "dark", "dark theme did not persist"
+        check_axe(page, "dashboard-dark")
         page.screenshot(path=str(out_dir / "dashboard_1440_dark.png"), full_page=False)
         page.goto(f"{base}/team", wait_until="networkidle")
         page.screenshot(path=str(out_dir / "team_1440_dark.png"), full_page=False)
         # Switch back to light for remaining captures
         page.locator("#theme").click()
 
-        # 200% zoom check (equivalent 720px CSS viewport reflow at 1440px display)
+        # Narrow reflow only. Real browser zoom requires a separate check.
         for path in ["/dashboard", "/team", "/clients", "/appointments", "/billing"]:
             page.set_viewport_size({"width": 720, "height": 450})
             page.goto(f"{base}{path}", wait_until="networkidle")
-            check_a11y_and_overflow(page, f"{path}-zoom200-720w")
+            check_a11y_and_overflow(page, f"{path}-reflow-720w")
         page.set_viewport_size({"width": 1440, "height": 900})
 
         # Responsive viewport sweep (all 9 required viewports)
@@ -155,13 +178,20 @@ def run_suite(args: argparse.Namespace) -> None:
         expect(page.locator("h1")).to_have_text("Catálogo")
 
         # --- Journey 0b: Visual Agenda timegrid slot click + Week/List views ---
-        page.goto(f"{base}/appointments", wait_until="networkidle")
+        page.goto(f"{base}/dashboard", wait_until="networkidle")
+        page.evaluate("window.agendaNavigationProbe = true")
+        page.locator('#side a[href="/"]').click()
         expect(page.locator(".cal-grid.cal-grid--positioned")).to_be_visible()
-        first_slot = page.locator(".cal-slot").first
+        assert page.evaluate("window.agendaNavigationProbe === true"), "expected boosted navigation"
+        slots = page.locator(".cal-col-body").first.locator(".cal-slot")
+        assert slots.evaluate_all("rows => new Set(rows.map(el => el.offsetTop)).size") == slots.count()
+        first_slot = slots.first
         first_slot.click()
         dlg0 = page.locator("#modal-dialog")
         expect(dlg0).to_be_visible()
         expect(dlg0.locator('input[name="start_time"]')).to_have_value("07:00")
+        expect(dlg0.locator('[name="filter_professional_id"]')).to_have_value("0")
+        expect(dlg0.locator('[name="professional_id"]')).not_to_have_value("0")
         dlg0.locator("[data-dialog-close]").first.click()
         expect(dlg0).to_be_hidden()
         page.goto(f"{base}/appointments?view=week", wait_until="networkidle")
@@ -383,6 +413,15 @@ def run_suite(args: argparse.Namespace) -> None:
         dlg.locator('button[type="submit"]').click()
         expect(dlg).to_be_hidden()
 
+        page.goto(f"{base}/appointments?date={future_day}", wait_until="networkidle")
+        event = page.locator(".cal-event").filter(has_text="Cliente 0140").first
+        expect(event).to_be_visible()
+        assert event.evaluate("el => el.offsetHeight === Number(el.dataset.heightPx)")
+        page.screenshot(path=str(out_dir / "agenda_booked.png"))
+        check_axe(page, "agenda-booked")
+        page.goto(f"{base}/appointments?view=week&date={future_day}", wait_until="networkidle")
+        expect(page.locator(".cal-week .cal-event").filter(has_text="Cliente 0140").first).to_be_visible()
+        page.goto(f"{base}/appointments", wait_until="networkidle")
         # Attempt conflicting slot (409) -> modal stays open preserving ALL fields
         appt_opener.click()
         expect(dlg).to_be_visible()
@@ -474,6 +513,7 @@ def run_suite(args: argparse.Namespace) -> None:
             expect(page.locator('#dashboard-summary:not([data-poll="true"])')).to_be_visible(timeout=12000)
             expect(page.locator('#dashboard-summary [data-metric="billed"]')).to_have_text("R$ 150,00")
             assert poll_hits > 0
+            page.screenshot(path=str(out_dir / "dashboard_ready.png"))
             hits_when_ready = poll_hits
             # Confirm ZERO further polling requests occur in the next 6 seconds
             page.wait_for_timeout(6000)
@@ -524,6 +564,9 @@ def run_suite(args: argparse.Namespace) -> None:
         nojs_page.wait_for_load_state("load")
         assert "/sales/" in nojs_page.url and not nojs_page.url.endswith("/sales/new"), f"expected redirect to /sales/<id>, got {nojs_page.url}"
         expect(nojs_page.locator("h1")).to_contain_text("Detalhe da venda")
+        nojs_page.goto(f"{base}/appointments?date={future_day}")
+        expect(nojs_page.locator(".cal-desktop")).to_be_hidden()
+        expect(nojs_page.locator(".cal-mobile-card").filter(has_text="Cliente 0140").first).to_be_visible()
         nojs_ctx.close()
 
         browser.close()

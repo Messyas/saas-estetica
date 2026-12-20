@@ -291,7 +291,10 @@ func (a *app) appointmentNewPage(w http.ResponseWriter, r *http.Request) {
 	endTime := strings.TrimSpace(q.Get("end_time"))
 	if startTime != "" && endTime == "" && len(services) > 0 && services[0].DurationMinutes > 0 {
 		if t, pErr := time.Parse("15:04", startTime); pErr == nil {
-			endTime = t.Add(time.Duration(services[0].DurationMinutes) * time.Minute).Format("15:04")
+			end := t.Add(time.Duration(services[0].DurationMinutes) * time.Minute)
+			if end.Day() == t.Day() {
+				endTime = end.Format("15:04")
+			}
 		}
 	}
 	v := a.baseClinicView(account)
@@ -299,6 +302,15 @@ func (a *app) appointmentNewPage(w http.ResponseWriter, r *http.Request) {
 	v.AgendaView = viewMode
 	v.AgendaDate = dateStr
 	v.AgendaProfID = profID
+	// A column selects the booking professional, not the surrounding agenda filter.
+	if raw := q.Get("filter_professional_id"); raw != "" {
+		filterID, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || filterID < 0 {
+			reject(w, fault.CodeInvalidForm, "appointments.new", 400)
+			return
+		}
+		v.AgendaProfID = filterID
+	}
 	v.Professionals = profs
 	v.CatalogItems = services
 	v.AgendaClients = cliList.Items

@@ -58,6 +58,7 @@ type TimelineColumn struct {
 
 type AgendaDayTimeline struct {
 	Date          string
+	TimeZone      string
 	IsToday       bool
 	StartHour     int
 	EndHour       int
@@ -203,7 +204,6 @@ func buildDayTimeline(day time.Time, dateStr string, isToday bool, profs []catal
 				ProfessionalID: it.ProfessionalID,
 				Name:           it.ProfessionalName,
 				Initials:       nameInitials(it.ProfessionalName),
-				Slots:          slots,
 			})
 		}
 	}
@@ -240,6 +240,7 @@ func buildDayTimeline(day time.Time, dateStr string, isToday bool, profs []catal
 		if heightPx < timelineMinBlockPx {
 			heightPx = timelineMinBlockPx
 		}
+		totalHeight = max(totalHeight, topPx+heightPx)
 		cols[idx].Blocks = append(cols[idx].Blocks, TimelineBlock{
 			ID:              it.ID,
 			ClientName:      it.ClientName,
@@ -259,11 +260,35 @@ func buildDayTimeline(day time.Time, dateStr string, isToday bool, profs []catal
 	}
 
 	for i := range cols {
-		assignOverlapLanes(cols[i].Blocks)
+		col := &cols[i]
+		assignOverlapLanes(col.Blocks)
+		// The visible minimum height is independent of the booking interval.
+		// Offer only unoccupied starts. The server validates the full duration.
+		if len(col.Slots) > 0 {
+			free := make([]TimelineSlot, 0, len(slots))
+			for j, slot := range slots {
+				minute := startMin + j*30
+				occupied := false
+				for _, block := range col.Blocks {
+					if block.startMin > minute {
+						break
+					}
+					if block.endMin > minute && block.Status != appointments.StatusCancelled && block.Status != appointments.StatusRescheduled && block.Status != appointments.StatusNoShow {
+						occupied = true
+						break
+					}
+				}
+				if !occupied {
+					free = append(free, slot)
+				}
+			}
+			col.Slots = free
+		}
 	}
 
 	return AgendaDayTimeline{
 		Date:          dateStr,
+		TimeZone:      loc.String(),
 		IsToday:       isToday,
 		StartHour:     startHour,
 		EndHour:       endHour,
@@ -275,26 +300,28 @@ func buildDayTimeline(day time.Time, dateStr string, isToday bool, profs []catal
 	}
 }
 
+func (b TimelineBlock) bottomPx() int { return b.TopPx + b.HeightPx }
+
 func assignOverlapLanes(blocks []TimelineBlock) {
 	if len(blocks) <= 1 {
 		return
 	}
 	sort.Slice(blocks, func(i, j int) bool {
-		if blocks[i].startMin != blocks[j].startMin {
-			return blocks[i].startMin < blocks[j].startMin
+		if blocks[i].TopPx != blocks[j].TopPx {
+			return blocks[i].TopPx < blocks[j].TopPx
 		}
-		if blocks[i].endMin != blocks[j].endMin {
-			return blocks[i].endMin < blocks[j].endMin
+		if blocks[i].bottomPx() != blocks[j].bottomPx() {
+			return blocks[i].bottomPx() < blocks[j].bottomPx()
 		}
 		return blocks[i].ID < blocks[j].ID
 	})
 
 	clusterStart := 0
-	clusterEndMin := blocks[0].endMin
+	clusterBottom := blocks[0].bottomPx()
 	for i := 1; i <= len(blocks); i++ {
-		if i < len(blocks) && blocks[i].startMin < clusterEndMin {
-			if blocks[i].endMin > clusterEndMin {
-				clusterEndMin = blocks[i].endMin
+		if i < len(blocks) && blocks[i].TopPx < clusterBottom {
+			if blocks[i].bottomPx() > clusterBottom {
+				clusterBottom = blocks[i].bottomPx()
 			}
 			continue
 		}
@@ -302,16 +329,16 @@ func assignOverlapLanes(blocks []TimelineBlock) {
 		var laneEnds []int
 		for j := clusterStart; j < i; j++ {
 			placed := -1
-			for l, endM := range laneEnds {
-				if endM <= blocks[j].startMin {
+			for l, bottom := range laneEnds {
+				if bottom <= blocks[j].TopPx {
 					placed = l
-					laneEnds[l] = blocks[j].endMin
+					laneEnds[l] = blocks[j].bottomPx()
 					break
 				}
 			}
 			if placed == -1 {
 				placed = len(laneEnds)
-				laneEnds = append(laneEnds, blocks[j].endMin)
+				laneEnds = append(laneEnds, blocks[j].bottomPx())
 			}
 			blocks[j].LaneIndex = placed
 		}
@@ -324,7 +351,7 @@ func assignOverlapLanes(blocks []TimelineBlock) {
 		}
 		if i < len(blocks) {
 			clusterStart = i
-			clusterEndMin = blocks[i].endMin
+			clusterBottom = blocks[i].bottomPx()
 		}
 	}
 }
