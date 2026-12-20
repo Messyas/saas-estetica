@@ -6,6 +6,8 @@ import (
 	"html/template"
 	"net/http"
 
+	"estetica/internal/catalog"
+	"estetica/internal/clients"
 	"estetica/internal/identity"
 	"estetica/internal/platform/fault"
 )
@@ -14,7 +16,10 @@ import (
 
 //go:embed assets/* templates
 var files embed.FS
-var tmpl = template.Must(template.New("layout.html").Funcs(template.FuncMap{"stateLabel": stateLabel}).ParseFS(files, "templates/layout.html", "templates/components/*.html", "templates/pages/*.html"))
+var tmpl = template.Must(template.New("layout.html").Funcs(template.FuncMap{
+	"stateLabel": stateLabel,
+	"moneyBRL":   catalog.FormatMoneyBRL,
+}).ParseFS(files, "templates/layout.html", "templates/components/*.html", "templates/pages/*.html"))
 
 type view struct {
 	Mail, Verified, Recover               bool
@@ -23,19 +28,31 @@ type view struct {
 	Continue                              string
 	Codes                                 []string
 	ClinicID                              int64
-	Clinic, Email, Error                  string
+	Clinic, Email, Error, Notice          string
 	Account, Team, Admin, AdminFinance    bool
+	Catalog, Clients, ClientDetail        bool
+	ClientSearchPOST                      bool
 	HasClinic                             bool
 	Roles                                 identity.Roles
 	Clinics                               []identity.ClinicMembership
 	Members                               []identity.Member
+	Professionals                         []catalog.Professional
+	CatalogItems                          []catalog.Item
+	ClientPage                            clients.Page
+	ClientFilter                          clients.Filter
+	Client                                clients.Detail
+	Duplicates                            []clients.Summary
 	Demo                                  bool
 	Rows                                  [][4]string
 }
 
 func render(w http.ResponseWriter, status int, v view) {
+	renderFragment(w, status, "layout.html", v)
+}
+
+func renderFragment(w http.ResponseWriter, status int, name string, v view) {
 	var b bytes.Buffer
-	if err := tmpl.Execute(&b, v); err != nil {
+	if err := tmpl.ExecuteTemplate(&b, name, v); err != nil {
 		unavailable(w, fault.CodeTemplateRenderFailed, "html.render", err)
 		return
 	}

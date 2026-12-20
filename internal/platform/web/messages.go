@@ -35,6 +35,14 @@ var publicMessages = map[fault.Code]string{
 	fault.CodeLastOwnerProtected:      "A clínica precisa manter pelo menos uma proprietária ativa.",
 	fault.CodeMembershipInactive:      "Seu vínculo com esta clínica não está ativo.",
 	fault.CodeMFARequired:             "A verificação em duas etapas é obrigatória para acessar esta área.",
+	fault.CodeCursorExpired:           "A página expirou. Atualize a listagem.",
+	fault.CodeInvalidCatalogItem:      "Confira o tipo, preço, duração e número de sessões do item.",
+	fault.CodeInvalidCursor:           "Navegação de página inválida. Atualize a listagem.",
+	fault.CodeInvalidMoney:            "Valor monetário inválido.",
+	fault.CodeInvalidPageSize:         "Tamanho de página inválido. Escolha 25, 50 ou 100.",
+	fault.CodeInvalidPhone:            "Telefone inválido. Informe de 8 a 15 dígitos com DDI/DDD.",
+	fault.CodeInvalidSort:             "Ordenação inválida.",
+	fault.CodeNameRequired:            "Informe o nome.",
 }
 
 func publicMessage(code fault.Code, status int) string {

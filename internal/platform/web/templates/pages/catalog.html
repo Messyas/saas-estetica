@@ -1,0 +1,123 @@
+{{define "catalog"}}
+<div>
+  <small>Configuração</small>
+  <h1>Catálogo</h1>
+</div>
+{{template "feedback" .}}
+<section class="panel stack" aria-labelledby="professionals-heading">
+  <h2 id="professionals-heading">Profissionais</h2>
+  {{if .Professionals}}
+    <table class="schedule">
+      <caption>Profissionais cadastradas na clínica</caption>
+      <thead>
+        <tr>
+          <th scope="col">Nome</th>
+          <th scope="col">Situação</th>
+          {{if .Roles.Owner}}<th scope="col">Ação</th>{{end}}
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Professionals}}
+          <tr>
+            <td class="schedule__name"><bdi>{{.Name}}</bdi></td>
+            <td class="schedule__status"><span class="badge" data-state="{{if .Active}}confirmed{{else}}cancelled{{end}}">{{if .Active}}Ativa{{else}}Arquivada{{end}}</span></td>
+            {{if $.Roles.Owner}}
+              <td>
+                <form method="post" action="/catalog/professionals/{{.ID}}/toggle">
+                  <input type="hidden" name="active" value="{{if .Active}}false{{else}}true{{end}}">
+                  <button class="button button--quiet" type="submit">{{if .Active}}Arquivar{{else}}Reativar{{end}}</button>
+                </form>
+              </td>
+            {{end}}
+          </tr>
+        {{end}}
+      </tbody>
+    </table>
+  {{else}}
+    <div class="empty stack">
+      <h3>Nenhuma profissional cadastrada</h3>
+      <p>Cadastre as profissionais para habilitar agendamentos e vendas.</p>
+    </div>
+  {{end}}
+  {{if .Roles.Owner}}
+    <details class="disclosure">
+      <summary>Adicionar profissional</summary>
+      <form class="form" method="post" action="/catalog/professionals">
+        <label class="field">Nome
+          <input name="name" required maxlength="160">
+        </label>
+        <button class="button button--primary" type="submit">Salvar profissional</button>
+      </form>
+    </details>
+  {{end}}
+</section>
+<section class="panel stack" aria-labelledby="items-heading">
+  <h2 id="items-heading">Serviços, produtos e pacotes</h2>
+  {{if .CatalogItems}}
+    <table class="schedule">
+      <caption>Itens do catálogo da clínica</caption>
+      <thead>
+        <tr>
+          <th scope="col">Item</th>
+          <th scope="col">Tipo</th>
+          <th scope="col">Preço</th>
+          <th scope="col">Detalhe</th>
+          <th scope="col">Situação</th>
+          {{if .Roles.Owner}}<th scope="col">Ação</th>{{end}}
+        </tr>
+      </thead>
+      <tbody>
+        {{range .CatalogItems}}
+          <tr>
+            <td class="schedule__name"><bdi>{{.Name}}</bdi></td>
+            <td>{{if eq .Kind "service"}}Serviço{{else if eq .Kind "product"}}Produto{{else}}Pacote{{end}}</td>
+            <td>{{moneyBRL .PriceCents}}</td>
+            <td>{{if eq .Kind "service"}}{{.DurationMinutes}} min{{else if eq .Kind "package"}}{{.SessionCount}} sessões{{else}}—{{end}}</td>
+            <td class="schedule__status"><span class="badge" data-state="{{if .Active}}confirmed{{else}}cancelled{{end}}">{{if .Active}}Ativo{{else}}Arquivado{{end}}</span></td>
+            {{if $.Roles.Owner}}
+              <td>
+                <form method="post" action="/catalog/items/{{.ID}}/toggle">
+                  <input type="hidden" name="active" value="{{if .Active}}false{{else}}true{{end}}">
+                  <button class="button button--quiet" type="submit">{{if .Active}}Arquivar{{else}}Reativar{{end}}</button>
+                </form>
+              </td>
+            {{end}}
+          </tr>
+        {{end}}
+      </tbody>
+    </table>
+  {{else}}
+    <div class="empty stack">
+      <h3>Nenhum item cadastrado</h3>
+      <p>Adicione serviços, produtos ou pacotes para começar a vender.</p>
+    </div>
+  {{end}}
+  {{if .Roles.Owner}}
+    <details class="disclosure">
+      <summary>Adicionar item ao catálogo</summary>
+      <form class="form" method="post" action="/catalog/items">
+        <label class="field">Tipo
+          <select name="kind">
+            <option value="service">Serviço</option>
+            <option value="product">Produto</option>
+            <option value="package">Pacote</option>
+          </select>
+        </label>
+        <label class="field">Nome
+          <input name="name" required maxlength="160">
+        </label>
+        <label class="field">Preço (R$)
+          <input name="price" placeholder="180,00" required>
+        </label>
+        <label class="field">Duração em minutos (obrigatório para serviço)
+          <input type="number" name="duration_minutes" min="0" value="0">
+        </label>
+        <label class="field">Sessões (obrigatório para pacote)
+          <input type="number" name="session_count" min="0" value="0">
+        </label>
+        <button class="button button--primary" type="submit">Salvar item</button>
+      </form>
+    </details>
+  {{end}}
+</section>
+{{end}}

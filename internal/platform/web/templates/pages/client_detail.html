@@ -1,0 +1,76 @@
+{{define "client-detail-card"}}
+<section class="panel stack" aria-labelledby="client-card-heading">
+  <div class="cluster">
+    <h2 id="client-card-heading"><bdi>{{.Client.Name}}</bdi></h2>
+    <span class="badge" data-state="{{if .Client.Active}}confirmed{{else}}cancelled{{end}}">{{if .Client.Active}}Ativo{{else}}Arquivado{{end}}</span>
+  </div>
+  {{if .Notice}}<p role="status" class="notice">{{.Notice}}</p>{{end}}
+  <p>Telefone: {{if .Client.PhoneE164}}{{.Client.PhoneE164}}{{else}}—{{end}} · E-mail: {{if .Client.Email}}{{.Client.Email}}{{else}}—{{end}}</p>
+  <p>Canal preferido: {{if eq .Client.PreferredChannel "whatsapp"}}WhatsApp{{else if eq .Client.PreferredChannel "email"}}E-mail{{else}}Nenhum{{end}} · Profissional: {{if .Client.OwnerProfessionalName}}<bdi>{{.Client.OwnerProfessionalName}}</bdi>{{else}}—{{end}}</p>
+  <p>Retorno previsto: {{if .Client.ReturnDueOn}}{{.Client.ReturnDueOn}}{{else}}—{{end}}</p>
+  <p>Observações: {{if .Client.Notes}}<bdi>{{.Client.Notes}}</bdi>{{else}}—{{end}}</p>
+  {{if .Duplicates}}
+    <div class="notice stack">
+      <strong>Possível duplicidade detectada</strong>
+      {{range .Duplicates}}
+        <a href="/clients/{{.ID}}"><bdi>{{.Name}}</bdi> (#{{.ID}})</a>
+      {{end}}
+    </div>
+  {{end}}
+  {{if or .Roles.Owner .Roles.Operator}}
+    <details class="disclosure">
+      <summary>Editar cliente</summary>
+      <form class="form" method="post" action="/clients/{{.Client.ID}}/edit">
+        <label class="field">Nome
+          <input name="name" value="{{.Client.Name}}" required maxlength="160">
+        </label>
+        <label class="field">Telefone internacional (opcional)
+          <input name="phone" value="{{.Client.PhoneE164}}">
+        </label>
+        <label class="field">E-mail (opcional)
+          <input type="email" name="email" value="{{.Client.Email}}">
+        </label>
+        <label class="field">Canal preferido
+          <select name="preferred_channel">
+            <option value="whatsapp" {{if eq .Client.PreferredChannel "whatsapp"}}selected{{end}}>WhatsApp</option>
+            <option value="email" {{if eq .Client.PreferredChannel "email"}}selected{{end}}>E-mail</option>
+            <option value="none" {{if eq .Client.PreferredChannel "none"}}selected{{end}}>Nenhum</option>
+          </select>
+        </label>
+        <div class="cluster">
+          <label><input type="checkbox" name="marketing_consent" {{if .Client.MarketingConsent}}checked{{end}}> Consentimento de marketing</label>
+          <label><input type="checkbox" name="marketing_opt_out" {{if .Client.MarketingOptOut}}checked{{end}}> Opt-out</label>
+        </div>
+        {{if .Professionals}}
+          <label class="field">Profissional responsável (opcional)
+            <select name="owner_professional_id">
+              <option value="0">Sem vínculo</option>
+              {{range .Professionals}}
+                <option value="{{.ID}}" {{if eq .ID $.Client.OwnerProfessionalID}}selected{{end}}>{{.Name}}</option>
+              {{end}}
+            </select>
+          </label>
+        {{end}}
+        <label class="field">Data prevista de retorno (opcional)
+          <input type="date" name="return_due_on" value="{{.Client.ReturnDueOn}}">
+        </label>
+        <label class="field">Observação operacional (opcional)
+          <input name="notes" value="{{.Client.Notes}}" maxlength="2000">
+        </label>
+        <button class="button button--primary" type="submit">Salvar alterações</button>
+      </form>
+    </details>
+    <form method="post" action="/clients/{{.Client.ID}}/{{if .Client.Active}}archive{{else}}restore{{end}}">
+      <button class="button button--quiet" type="submit">{{if .Client.Active}}Arquivar cliente{{else}}Restaurar cliente{{end}}</button>
+    </form>
+  {{end}}
+</section>
+{{end}}
+
+{{define "client-detail"}}
+<div>
+  <small><a href="/clients">← Voltar para clientes</a></small>
+  <h1>Ficha do cliente</h1>
+</div>
+{{template "client-detail-card" .}}
+{{end}}

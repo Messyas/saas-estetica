@@ -2,24 +2,51 @@ package web
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/sha256"
 	"database/sql"
 	"log/slog"
 	"net/http"
+	"os"
 	"time"
 
+	"estetica/internal/catalog"
+	"estetica/internal/clients"
 	"estetica/internal/identity"
 	"estetica/internal/platform/fault"
+	"estetica/internal/platform/pagination"
 )
 
 type app struct {
-	store  identity.Store
-	secure bool
-	slots  chan bool
-	logger *slog.Logger
+	store   identity.Store
+	catalog catalog.Store
+	clients clients.Store
+	pager   pagination.Codec
+	secure  bool
+	slots   chan bool
+	logger  *slog.Logger
+}
+
+func cursorKey() []byte {
+	if raw := os.Getenv("MFA_KEY"); raw != "" {
+		sum := sha256.Sum256([]byte("pagination:" + raw))
+		return sum[:]
+	}
+	k := make([]byte, 32)
+	_, _ = rand.Read(k)
+	return k
 }
 
 func New(db *sql.DB, log *slog.Logger, secure bool) http.Handler {
-	a := app{store: identity.NewStore(db), secure: secure, slots: make(chan bool, 4), logger: log}
+	a := app{
+		store:   identity.NewStore(db),
+		catalog: catalog.NewStore(db),
+		clients: clients.NewStore(db),
+		pager:   pagination.NewCodec(cursorKey(), time.Now),
+		secure:  secure,
+		slots:   make(chan bool, 4),
+		logger:  log,
+	}
 	m := http.NewServeMux()
 	for _, name := range []string{"ui.css", "theme.js", "htmx.min.js"} {
 		m.HandleFunc("GET /assets/"+name, func(w http.ResponseWriter, r *http.Request) { http.ServeFileFS(w, r, files, "assets/"+name) })
@@ -46,6 +73,19 @@ func New(db *sql.DB, log *slog.Logger, secure bool) http.Handler {
 	m.HandleFunc("POST /team/{id}/roles", a.teamRoles)
 	m.HandleFunc("POST /team/{id}/disable", a.teamDisable)
 	m.HandleFunc("POST /team/{id}/enable", a.teamEnable)
+	m.HandleFunc("GET /catalog", a.catalogPage)
+	m.HandleFunc("POST /catalog/professionals", a.catalogCreateProfessional)
+	m.HandleFunc("POST /catalog/professionals/{id}/toggle", a.catalogToggleProfessional)
+	m.HandleFunc("POST /catalog/items", a.catalogCreateItem)
+	m.HandleFunc("POST /catalog/items/{id}/toggle", a.catalogToggleItem)
+	m.HandleFunc("GET /clients", a.clientsList)
+	m.HandleFunc("POST /clients/search", a.clientsSearch)
+	m.HandleFunc("POST /clients", a.clientsCreate)
+	m.HandleFunc("GET /clients/{id}", a.clientDetailPage)
+	m.HandleFunc("GET /clients/{id}/detail", a.clientDetailFragment)
+	m.HandleFunc("POST /clients/{id}/edit", a.clientEdit)
+	m.HandleFunc("POST /clients/{id}/archive", a.clientArchive)
+	m.HandleFunc("POST /clients/{id}/restore", a.clientRestore)
 	m.HandleFunc("GET /admin/dashboard", a.adminDashboard)
 	m.HandleFunc("GET /second-factor", func(w http.ResponseWriter, r *http.Request) { render(w, 200, view{Challenge: true}) })
 	m.HandleFunc("POST /second-factor", a.security)

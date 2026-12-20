@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"estetica/internal/catalog"
+	"estetica/internal/clients"
 	"estetica/internal/identity"
 )
 
@@ -36,6 +38,9 @@ func TestLayoutContracts(t *testing.T) {
 		{"demo", view{Demo: true, Clinic: "Demo"}, []string{`href="#schedule"`, `id="schedule"`}},
 		{"team", view{Clinic: "Clínica <A>", Team: true, Roles: identity.Roles{Owner: true}, Members: []identity.Member{{AccountID: 7, Email: "membro@example.test", Roles: identity.Roles{Operator: true}, Active: true}}}, []string{"Equipe", "Clínica &lt;A&gt;", `action="/team/7/roles"`, `action="/team/7/disable"`, `action="/team"`}},
 		{"admin", view{Admin: true, AdminFinance: false, HasClinic: true, Email: "admin@example.test", MFA: true}, []string{"Administração da plataforma", "Restrita", `href="/"`}},
+		{"catalog", view{Clinic: "Clínica <A>", Catalog: true, Roles: identity.Roles{Owner: true}, CatalogItems: []catalog.Item{{ID: 1, Kind: catalog.KindService, Name: "Limpeza", PriceCents: 18000, DurationMinutes: 60, Active: true}}}, []string{"Catálogo", "R$ 180,00", `action="/catalog/items"`}},
+		{"clients", view{Clinic: "Clínica <A>", Clients: true, Roles: identity.Roles{Operator: true}, ClientPage: clients.Page{Limit: 25, Sort: "recent", Items: []clients.Summary{{ID: 2, Name: "Ana", Active: true}}}, ClientFilter: clients.Filter{Status: "active"}}, []string{"Clientes", `action="/clients/search"`, `hx-get="/clients/2/detail"`}},
+		{"client_detail", view{Clinic: "Clínica <A>", ClientDetail: true, Roles: identity.Roles{Operator: true}, Client: clients.Detail{ID: 2, Name: "Ana", Notes: "Obs teste", PreferredChannel: "whatsapp", Active: true}}, []string{"Ficha do cliente", "Obs teste", `action="/clients/2/edit"`}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := httptest.NewRecorder()
