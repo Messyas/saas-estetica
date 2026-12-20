@@ -31,6 +31,7 @@ type view struct {
 	Clinic, Email, Error, Notice          string
 	Account, Team, Admin, AdminFinance    bool
 	Catalog, Clients, ClientDetail        bool
+	AppointmentDetail                     bool
 	ClientSearchPOST                      bool
 	HasClinic                             bool
 	Roles                                 identity.Roles
@@ -42,6 +43,17 @@ type view struct {
 	ClientFilter                          clients.Filter
 	Client                                clients.Detail
 	Duplicates                            []clients.Summary
+	AgendaDate                            string
+	AgendaView                            string
+	AgendaProfID                          int64
+	AgendaItems                           []AgendaRow
+	AgendaTotal                           int
+	AgendaAttended                        int
+	AgendaCompleted                       int
+	AgendaClients                         []clients.Summary
+	Appointment                           AppointmentView
+	AppointmentEvents                     []EventRow
+	AllowedTransitions                    []string
 	Demo                                  bool
 	Rows                                  [][4]string
 }

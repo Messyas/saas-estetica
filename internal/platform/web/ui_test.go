@@ -41,6 +41,7 @@ func TestLayoutContracts(t *testing.T) {
 		{"catalog", view{Clinic: "Clínica <A>", Catalog: true, Roles: identity.Roles{Owner: true}, CatalogItems: []catalog.Item{{ID: 1, Kind: catalog.KindService, Name: "Limpeza", PriceCents: 18000, DurationMinutes: 60, Active: true}}}, []string{"Catálogo", "R$ 180,00", `action="/catalog/items"`}},
 		{"clients", view{Clinic: "Clínica <A>", Clients: true, Roles: identity.Roles{Operator: true}, ClientPage: clients.Page{Limit: 25, Sort: "recent", Items: []clients.Summary{{ID: 2, Name: "Ana", Active: true}}}, ClientFilter: clients.Filter{Status: "active"}}, []string{"Clientes", `action="/clients/search"`, `hx-get="/clients/2/detail"`}},
 		{"client_detail", view{Clinic: "Clínica <A>", ClientDetail: true, Roles: identity.Roles{Operator: true}, Client: clients.Detail{ID: 2, Name: "Ana", Notes: "Obs teste", PreferredChannel: "whatsapp", Active: true}}, []string{"Ficha do cliente", "Obs teste", `action="/clients/2/edit"`}},
+		{"appointment_detail", view{Clinic: "Clínica <A>", AppointmentDetail: true, Roles: identity.Roles{Operator: true}, Appointment: AppointmentView{ID: 5, ClientID: 2, ClientName: "Ana", ServiceName: "Limpeza", ProfessionalName: "Dra. Sol", Status: "scheduled", StartLabel: "20/12/2026 09:00", EndLabel: "10:00"}, AllowedTransitions: []string{"confirmed", "cancelled"}}, []string{"Atendimento", `action="/appointments/5/transition"`, `action="/appointments/5/reschedule"`}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := httptest.NewRecorder()

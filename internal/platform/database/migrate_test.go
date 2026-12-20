@@ -79,14 +79,21 @@ func TestMigrationBaseline(t *testing.T) {
 			if err = Migrate(ctx, db); err != nil {
 				t.Fatal(err)
 			}
-			for _, version := range []string{"0001_auth.sql", "0002_tenancy_and_roles.sql", "0003_catalog_and_clients.sql"} {
+			for _, version := range []string{"0001_auth.sql", "0002_tenancy_and_roles.sql", "0003_catalog_and_clients.sql", "0004_appointments_and_projections.sql"} {
 				var n int
 				if err = db.QueryRow("SELECT count(*) FROM schema_migrations WHERE version=$1", version).Scan(&n); err != nil || n != 1 {
 					t.Fatalf("migration ledger %s is not idempotent: count=%d err=%v", version, n, err)
 				}
 			}
 			if name == "fresh" {
-				for _, tbl := range []string{"clinics", "memberships", "platform_roles", "audit_events", "professionals", "catalog_items", "clients"} {
+				for _, tbl := range []string{
+					"clinics", "memberships", "platform_roles", "audit_events",
+					"professionals", "catalog_items", "clients",
+					"appointments", "appointment_events",
+					"dashboard_dirty", "dashboard_refresh_state",
+					"dashboard_clinic_daily", "dashboard_clinic_monthly",
+					"dashboard_clinic_current", "dashboard_admin_period",
+				} {
 					var exists bool
 					if err = db.QueryRow("SELECT to_regclass($1) IS NOT NULL", tbl).Scan(&exists); err != nil || !exists {
 						t.Fatalf("expected table %s to exist, err=%v", tbl, err)
@@ -97,11 +104,14 @@ func TestMigrationBaseline(t *testing.T) {
 					t.Fatalf("expected sessions.clinic_id column to exist, err=%v", err)
 				}
 				// Composite multi-tenant FK must reject client in Clinic A referencing professional in Clinic B.
-				var clinicA, clinicB, profB int64
+				var clinicA, clinicB, profA, profB, clientA, svcA int64
 				if err = db.QueryRow("INSERT INTO clinics(name) VALUES('A') RETURNING id").Scan(&clinicA); err != nil {
 					t.Fatal(err)
 				}
 				if err = db.QueryRow("INSERT INTO clinics(name) VALUES('B') RETURNING id").Scan(&clinicB); err != nil {
+					t.Fatal(err)
+				}
+				if err = db.QueryRow("INSERT INTO professionals(clinic_id, name) VALUES($1, 'Prof A') RETURNING id", clinicA).Scan(&profA); err != nil {
 					t.Fatal(err)
 				}
 				if err = db.QueryRow("INSERT INTO professionals(clinic_id, name) VALUES($1, 'Prof B') RETURNING id", clinicB).Scan(&profB); err != nil {
@@ -109,6 +119,16 @@ func TestMigrationBaseline(t *testing.T) {
 				}
 				if _, err = db.Exec("INSERT INTO clients(clinic_id, name, owner_professional_id) VALUES($1, 'Client A', $2)", clinicA, profB); err == nil {
 					t.Fatal("expected composite FK to reject cross-clinic owner_professional_id")
+				}
+				if err = db.QueryRow("INSERT INTO clients(clinic_id, name) VALUES($1, 'Client A') RETURNING id", clinicA).Scan(&clientA); err != nil {
+					t.Fatal(err)
+				}
+				if err = db.QueryRow("INSERT INTO catalog_items(clinic_id, kind, name, price_cents, duration_minutes) VALUES($1, 'service', 'Limpeza', 10000, 60) RETURNING id", clinicA).Scan(&svcA); err != nil {
+					t.Fatal(err)
+				}
+				// CHECK (end_at > start_at) must reject invalid appointment range.
+				if _, err = db.Exec("INSERT INTO appointments(clinic_id, client_id, professional_id, service_id, start_at, end_at) VALUES($1,$2,$3,$4,'2026-12-20T12:00:00Z','2026-12-20T11:00:00Z')", clinicA, clientA, profA, svcA); err == nil {
+					t.Fatal("expected CHECK (end_at > start_at) to reject invalid range")
 				}
 			}
 			if name == "legacy" {
@@ -174,7 +194,7 @@ func TestMigrationBaseline(t *testing.T) {
 				t.Fatalf("concurrent migration failed: %v", err)
 			}
 		}
-		for _, version := range []string{"0001_auth.sql", "0002_tenancy_and_roles.sql", "0003_catalog_and_clients.sql"} {
+		for _, version := range []string{"0001_auth.sql", "0002_tenancy_and_roles.sql", "0003_catalog_and_clients.sql", "0004_appointments_and_projections.sql"} {
 			var n int
 			if err := pool.QueryRow("SELECT count(*) FROM schema_migrations WHERE version=$1", version).Scan(&n); err != nil || n != 1 {
 				t.Fatalf("expected exactly 1 ledger entry for %s, got %d err=%v", version, n, err)

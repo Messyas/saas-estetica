@@ -1,0 +1,69 @@
+{{define "appointment-detail-card"}}
+<section class="panel stack" aria-labelledby="appt-card-heading">
+  <div class="cluster">
+    <h2 id="appt-card-heading"><bdi>{{.Appointment.ClientName}}</bdi> · <bdi>{{.Appointment.ServiceName}}</bdi></h2>
+    <span class="badge" data-state="{{.Appointment.Status}}">{{stateLabel .Appointment.Status}}</span>
+  </div>
+  <p>Profissional: <bdi>{{.Appointment.ProfessionalName}}</bdi> · {{.Appointment.StartLabel}}–{{.Appointment.EndLabel}}</p>
+  <p>Chegada registrada: {{if .Appointment.CameLabel}}{{.Appointment.CameLabel}}{{else}}—{{end}}{{if .Appointment.PreviousID}} · <a href="/appointments/{{.Appointment.PreviousID}}">Ver reserva anterior (#{{.Appointment.PreviousID}})</a>{{end}}</p>
+  <p>Observações: {{if .Appointment.Notes}}<bdi>{{.Appointment.Notes}}</bdi>{{else}}—{{end}}</p>
+  <p><a href="/clients/{{.Appointment.ClientID}}">Abrir ficha do cliente →</a></p>
+  {{if and (or .Roles.Owner .Roles.Operator) .AllowedTransitions}}
+    <div class="cluster">
+      {{range .AllowedTransitions}}
+        <form method="post" action="/appointments/{{$.Appointment.ID}}/transition">
+          <input type="hidden" name="status" value="{{.}}">
+          <button class="button{{if eq . "completed"}} button--primary{{end}}" type="submit">{{stateLabel .}}</button>
+        </form>
+      {{end}}
+    </div>
+  {{end}}
+  {{if and (or .Roles.Owner .Roles.Operator) (or (eq .Appointment.Status "scheduled") (eq .Appointment.Status "confirmed"))}}
+    <details class="disclosure">
+      <summary>Reagendar horário</summary>
+      <form class="form" method="post" action="/appointments/{{.Appointment.ID}}/reschedule">
+        <label class="field">Profissional
+          <select name="professional_id">
+            {{range .Professionals}}
+              <option value="{{.ID}}" {{if eq .ID $.Appointment.ProfessionalID}}selected{{end}}>{{.Name}}</option>
+            {{end}}
+          </select>
+        </label>
+        <label class="field">Nova data
+          <input type="date" name="date" value="{{.Appointment.DateValue}}" required>
+        </label>
+        <div class="cluster">
+          <label class="field">Início
+            <input type="time" name="start_time" value="{{.Appointment.StartValue}}" required>
+          </label>
+          <label class="field">Término
+            <input type="time" name="end_time" value="{{.Appointment.EndValue}}" required>
+          </label>
+        </div>
+        <label class="field">Motivo (opcional)
+          <input name="note" maxlength="500">
+        </label>
+        <button class="button button--primary" type="submit">Confirmar reagendamento</button>
+      </form>
+    </details>
+  {{end}}
+  {{if .AppointmentEvents}}
+    <div class="stack">
+      <h3>Histórico de transições</h3>
+      <ul>
+        {{range .AppointmentEvents}}
+          <li>{{.OccurredLabel}} · {{if .FromStatus}}{{stateLabel .FromStatus}} → {{end}}{{stateLabel .ToStatus}}{{if .Note}} — <bdi>{{.Note}}</bdi>{{end}}</li>
+        {{end}}
+      </ul>
+    </div>
+  {{end}}
+</section>
+{{end}}
+
+{{define "appointment-detail"}}
+<div>
+  <small><a href="/appointments">← Voltar para agenda</a></small>
+  <h1>Atendimento</h1>
+</div>
+{{template "appointment-detail-card" .}}
+{{end}}

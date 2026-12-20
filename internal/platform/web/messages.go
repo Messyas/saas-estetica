@@ -43,6 +43,10 @@ var publicMessages = map[fault.Code]string{
 	fault.CodeInvalidPhone:            "Telefone inválido. Informe de 8 a 15 dígitos com DDI/DDD.",
 	fault.CodeInvalidSort:             "Ordenação inválida.",
 	fault.CodeNameRequired:            "Informe o nome.",
+	fault.CodeInactiveReference:       "Selecione cliente, profissional e serviço ativos desta clínica.",
+	fault.CodeInvalidSchedule:         "Horário inválido. O término precisa ser posterior ao início.",
+	fault.CodeInvalidTransition:       "Esta transição de status não é permitida no momento.",
+	fault.CodeScheduleConflict:        "Já existe outro atendimento para esta profissional neste horário.",
 }
 
 func publicMessage(code fault.Code, status int) string {

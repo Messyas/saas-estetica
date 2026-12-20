@@ -10,6 +10,7 @@ import (
 	"os"
 	"time"
 
+	"estetica/internal/appointments"
 	"estetica/internal/catalog"
 	"estetica/internal/clients"
 	"estetica/internal/identity"
@@ -18,13 +19,14 @@ import (
 )
 
 type app struct {
-	store   identity.Store
-	catalog catalog.Store
-	clients clients.Store
-	pager   pagination.Codec
-	secure  bool
-	slots   chan bool
-	logger  *slog.Logger
+	store        identity.Store
+	catalog      catalog.Store
+	clients      clients.Store
+	appointments appointments.Store
+	pager        pagination.Codec
+	secure       bool
+	slots        chan bool
+	logger       *slog.Logger
 }
 
 func cursorKey() []byte {
@@ -39,13 +41,14 @@ func cursorKey() []byte {
 
 func New(db *sql.DB, log *slog.Logger, secure bool) http.Handler {
 	a := app{
-		store:   identity.NewStore(db),
-		catalog: catalog.NewStore(db),
-		clients: clients.NewStore(db),
-		pager:   pagination.NewCodec(cursorKey(), time.Now),
-		secure:  secure,
-		slots:   make(chan bool, 4),
-		logger:  log,
+		store:        identity.NewStore(db),
+		catalog:      catalog.NewStore(db),
+		clients:      clients.NewStore(db),
+		appointments: appointments.NewStore(db, time.Now),
+		pager:        pagination.NewCodec(cursorKey(), time.Now),
+		secure:       secure,
+		slots:        make(chan bool, 4),
+		logger:       log,
 	}
 	m := http.NewServeMux()
 	for _, name := range []string{"ui.css", "theme.js", "htmx.min.js"} {
@@ -86,6 +89,12 @@ func New(db *sql.DB, log *slog.Logger, secure bool) http.Handler {
 	m.HandleFunc("POST /clients/{id}/edit", a.clientEdit)
 	m.HandleFunc("POST /clients/{id}/archive", a.clientArchive)
 	m.HandleFunc("POST /clients/{id}/restore", a.clientRestore)
+	m.HandleFunc("GET /appointments", a.agendaPage)
+	m.HandleFunc("POST /appointments", a.appointmentBook)
+	m.HandleFunc("GET /appointments/{id}", a.appointmentDetailPage)
+	m.HandleFunc("GET /appointments/{id}/detail", a.appointmentDetailFragment)
+	m.HandleFunc("POST /appointments/{id}/transition", a.appointmentTransition)
+	m.HandleFunc("POST /appointments/{id}/reschedule", a.appointmentReschedule)
 	m.HandleFunc("GET /admin/dashboard", a.adminDashboard)
 	m.HandleFunc("GET /second-factor", func(w http.ResponseWriter, r *http.Request) { render(w, 200, view{Challenge: true}) })
 	m.HandleFunc("POST /second-factor", a.security)

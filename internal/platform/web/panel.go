@@ -23,21 +23,5 @@ func (a *app) panel(w http.ResponseWriter, r *http.Request) {
 		render(w, http.StatusOK, v)
 		return
 	}
-	account, ok := a.loadSession(w, r)
-	if !ok {
-		return
-	}
-	if !account.MembershipActive {
-		if account.Platform.Admin {
-			target := "/admin/dashboard"
-			if !account.MFA {
-				target = "/account"
-			}
-			http.Redirect(w, r, target, http.StatusSeeOther)
-			return
-		}
-		reject(w, fault.CodeMembershipInactive, "authz.clinic", http.StatusForbidden)
-		return
-	}
-	render(w, http.StatusOK, a.baseClinicView(account))
+	a.agendaPage(w, r)
 }
