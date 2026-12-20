@@ -1,6 +1,6 @@
 # Handoff de engenharia: como concluir o Estúdio
 
-Este é o ponto de entrada para a IA que assumir o projeto. Leia [AGENTS.md](../AGENTS.md), [MVP](MVP.md), [testes](TESTING.md) e [design system](DESIGN_SYSTEM.md) e [dashboards e performance](DASHBOARDS.md). **Objetivo: produto funcional local, não protótipo e não deploy.** Não declare funcionalidades concluídas sem código, teste e evidência. Os nomes de módulos, papéis, rotas e escolhas de negócio introduzidos nestes documentos são propostas iniciais para preencher lacunas; preserve a intenção, registre alterações de contrato e peça decisão se houver impacto financeiro, de privacidade ou de segurança.
+Este é o ponto de entrada para a IA que assumir o projeto. Leia [AGENTS.md](../AGENTS.md), [MVP](MVP.md), [testes](TESTING.md), [design system](DESIGN_SYSTEM.md), [dashboards e performance](DASHBOARDS.md) e [tabelas e carregamento sob demanda](TABLES.md). **Objetivo: produto funcional local, não protótipo e não deploy.** Não declare funcionalidades concluídas sem código, teste e evidência. Os nomes de módulos, papéis, rotas e escolhas de negócio introduzidos nestes documentos são propostas iniciais para preencher lacunas; preserve a intenção, registre alterações de contrato e peça decisão se houver impacto financeiro, de privacidade ou de segurança.
 
 ## 1. Inventário no início da delegação
 
@@ -37,6 +37,7 @@ Monólito modular com um binário Go, camada de domínio com regras independente
 | internal/billing | vendas, parcelas, journal de ajustes, pacote e indicadores |
 | internal/campaigns | configuração, ocorrências, seleção e atribuição |
 | internal/messaging | modelos, links, outbox, envio local e adapter |
+| internal/platform/pagination (quando houver reuso concreto) | Contratos de paginação, cursor e validação; queries SQL e autorização ficam no domínio. Ver TABLES.md. |
 | internal/dashboard | Query objects, view models, projeções e consolidação incremental, com consultas separadas por escopo; ver DASHBOARDS.md |
 | internal/alerts | regras derivadas, resolução e adiamento |
 | migrations | SQL versionado, explícito e testado, sem DDL destrutivo automático |
@@ -96,7 +97,7 @@ Para cada fase, completar regra + dados + HTTP/UI + testes + docs. Cada commit d
 |---|---|
 | 0 — baseline | Rodar suíte atual com PostgreSQL descartável, Go/Sass, verificar UI login/agenda/conta e logs. Registrar resultados reais. Nenhum novo framework. |
 | 1 — identidade e migrações | IAM-01/02, pré-requisito de ADM-01 (role global independente, MFA, guard /admin), dados legados e banco novo, duas clínicas, roles, proteção das rotas. Bloqueia toda escrita de negócio. |
-| 2 — cadastros e UI | CAT-01, CL-01, formulário/tabela/ficha, busca, arquivamento, autorização; testar vazio/erro/sucesso. |
+| 2 — cadastros e UI | CAT-01, CL-01 e base TABLE-01/PAGE-01/LAZY-01: formulário/tabela/ficha, busca, paginação por cursor, detalhes sob demanda, arquivamento, autorização; testar vazio/erro/sucesso. Estender o contrato a todas as listas das fases posteriores. |
 | 3 — agenda | AG-01/02, conflito, histórico, filtros dia/semana, presença, reagendamento, UI real em substituição ao vazio atual. Implementar a base de projeção e invalidação de PERF-01 já nesta fase; estender em cada módulo. |
 | 4 — faturamento | FIN-01/02/03, vendas e recebíveis, exemplos contábeis do MVP, packages, concorrência e idempotência. |
 | 5 — acompanhamento | CL-02, histórico e filtros cruzados presença/compra/contato; validar indicadores com vendas e agenda da fase anterior. |

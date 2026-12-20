@@ -1,6 +1,6 @@
 # Estratégia de testes, TDD e critérios de liberação local
 
-Esta é a especificação de testes da implementação futura, não um relatório de aprovação. Use os IDs do [MVP](MVP.md) para rastrear cada comportamento. A matriz complementar DASH-01/ADM-01/PERF-01 em [DASHBOARDS.md](DASHBOARDS.md) é obrigatória para ambos os painéis, incluindo isolamento global, projeções, concorrência, query-count e carga. Os testes da base continuam obrigatórios. Testes Go com nomes, comentários e falhas em inglês; fixtures de interface pt-BR permitidas.
+Esta é a especificação de testes da implementação futura, não um relatório de aprovação. Use os IDs do [MVP](MVP.md) para rastrear cada comportamento. A matriz complementar DASH-01/ADM-01/PERF-01 em [DASHBOARDS.md](DASHBOARDS.md) é obrigatória para ambos os painéis, incluindo isolamento global, projeções, concorrência, query-count e carga. [TABLES.md](TABLES.md) acrescenta testes obrigatórios TABLE-01/PAGE-01/LAZY-01 para todas as listagens. Os testes da base continuam obrigatórios. Testes Go com nomes, comentários e falhas em inglês; fixtures de interface pt-BR permitidas.
 
 ## 1. Método para trabalhar com IA sem deriva
 
@@ -119,13 +119,14 @@ Jornadas mínimas:
 5. Acessa /dashboard, verifica valores/preferências e troca de clínica; prova que owner não acessa /admin/dashboard. Administrador autorizado com MFA abre painel global, valida consolidação e freshness, sem detalhes privados; simula atraso de worker e verifica recuperação.
 6. Opera em outra clínica com mesma identificação visual; tenta acessar URL de recurso da primeira, verifica isolamento nas listas e KPIs. Faz logout/MFA e tenta usar sessão antiga e fragmentos.
 
-Baseline inicial proposto: fixture com 1.000 clientes, 5.000 reservas, 2.000 vendas divididas entre duas clínicas; lista paginada (até 50 linhas padrão proposto), consultas com índices e sem N+1. Medir p50/p95 local, máquina, concorrência e tamanho comprimido JS/CSS conforme GUIA (30 KiB/20 KiB). Investigar lentidão e regressões, estabelecer limite realista após primeira medição, não afirmar SLA com fixture pequena. Não realizar carga contra produção.
+Baseline inicial proposto: fixture com 1.000 clientes, 5.000 reservas, 2.000 vendas divididas entre duas clínicas; lista paginada (25 linhas padrão, máximo 100 conforme TABLES.md), consultas com índices e sem N+1. Medir p50/p95 local, máquina, concorrência e tamanho comprimido JS/CSS conforme GUIA (30 KiB/20 KiB). Investigar lentidão e regressões, estabelecer limite realista após primeira medição, não afirmar SLA com fixture pequena. Não realizar carga contra produção.
 
 ## 6. Gate de conclusão
 
 - [ ] Todos os IDs do MVP com teste positivo, negativo, estado persistido e acesso por clínica/role.
 - [ ] Regra crítica testada sob concorrência real; migrations novas e upgrade aprovados.
 - [ ] go vet, go mod verify, go test normal e race sem skip obrigatório; gofmt e diff limpo, build local OK.
+- [ ] Todas as listas cumprem TABLES.md: cursor e ordenação estáveis, filtros/escopo, primeira página limitada, lazy seletivo, sem N+1, navegação sem JS, query-count e profundidade medidos.
 - [ ] Dashboards local/global atendem matriz DASHBOARDS.md, query-count, planos SQL, reconciliação e benchmark justificado; nenhuma reagregação histórica em GET.
 - [ ] CSS e demo regenerados; browser nos dois temas, tamanhos, teclado e sem JS; falhas de rede e histórico verificados.
 - [ ] Logs/error codes seguros, métricas privadas e worker recuperável; sem contato ou despesa externa.

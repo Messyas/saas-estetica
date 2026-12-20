@@ -1,6 +1,6 @@
 # Dashboards e desempenho de leitura — DASH-01, ADM-01, PERF-01
 
-Requisitos adicionais do MVP. Este documento define implementação futura, não recursos já existentes ou benchmarks realizados. Complementa [MVP.md](MVP.md), [IMPLEMENTATION.md](IMPLEMENTATION.md), [TESTING.md](TESTING.md) e [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md).
+Requisitos adicionais do MVP. Este documento define implementação futura, não recursos já existentes ou benchmarks realizados. Complementa [MVP.md](MVP.md), [IMPLEMENTATION.md](IMPLEMENTATION.md), [TESTING.md](TESTING.md) e [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md). As listagens detalhadas seguem [TABLES.md](TABLES.md) (cursor server-side, lazy loading seletivo e testes de profundidade).
 
 ## 1. Dois painéis com escopos diferentes
 

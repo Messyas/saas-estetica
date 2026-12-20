@@ -109,7 +109,7 @@ Compor layout e navegação uma vez. Manter os alvos client-results, client-deta
 
 Escrever os módulos Sass/SCSS com propriedades personalizadas, media queries e, quando útil, container queries. Embutir no binário Go. A amostra local demonstra parte dos padrões com dados fictícios e JavaScript simples. Os dois atalhos da demonstração apontam para seções da página. A navegação definitiva depende dos módulos do CRM.
 
-Meta inicial por primeira visita, com compressão e sem dados de clientes ou imagens, de até 30 KiB de JS incluindo HTMX e 20 KiB de CSS. Medir no painel Network com cache desativado. Revisar qualquer aumento antes de adicionar pacotes. Paginar a tabela no servidor. Carregar gráficos apenas quando necessários.
+Meta inicial por primeira visita, com compressão e sem dados de clientes ou imagens, de até 30 KiB de JS incluindo HTMX e 20 KiB de CSS. Medir no painel Network com cache desativado. Revisar qualquer aumento antes de adicionar pacotes. Paginar a tabela no servidor, preferindo cursor/keyset, e carregar detalhes sob demanda conforme [TABLES.md](TABLES.md). Carregar gráficos apenas quando necessários.
 
 ## 5. Critérios específicos do SaaS
 

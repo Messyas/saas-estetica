@@ -108,6 +108,10 @@ Para relatório histórico, considerar venda, baixa, cancelamento e reversão pe
 
 O contrato detalhado de métricas, segurança, rotas, desempenho, arquitetura, testes e critérios está em [DASHBOARDS.md](DASHBOARDS.md).
 
-## 10. Definição de produto concluído
+## 10. Tabelas, paginação e carregamento sob demanda — TABLE, PAGE, LAZY
 
-Todos os IDs IAM, CAT, AG, CL, CA, MSG, AL, FIN, DASH, ADM e PERF atendem os cenários do plano de testes, sem rotas decorativas ou métricas estáticas. Profissional consegue percorrer o fluxo completo: cadastrar cliente → reservar → chegada → conclusão → venda → baixa → acompanhar mês → campanha → WhatsApp manual/e-mail local → alerta resolvido. Interface responsiva em dois temas, sem JS para operações essenciais, com mensagens claras de erro. Integrações reais, dados reais, serviços pagos, publicação e deploy ficam condicionados à autorização e checklist de piloto.
+Toda lista de negócio e administração usa o contrato [TABLES.md](TABLES.md): componentes reutilizáveis, paginação server-side (cursor/keyset para listas crescentes), filtros e ordenação estáveis; 25 linhas por padrão, máximo 100. Lazy loading seletivo para detalhes, históricos e dados secundários, sem degradar o acesso imediato à tarefa essencial. Garantir autorização, UX responsiva, navegação sem JS e orçamentos de consulta, com testes positivos, negativos, concorrentes e de carga.
+
+## 11. Definição de produto concluído
+
+Todos os IDs IAM, CAT, AG, CL, CA, MSG, AL, FIN, DASH, ADM, PERF, TABLE, PAGE e LAZY atendem os cenários do plano de testes, sem rotas decorativas ou métricas estáticas. Profissional consegue percorrer o fluxo completo: cadastrar cliente → reservar → chegada → conclusão → venda → baixa → acompanhar mês → campanha → WhatsApp manual/e-mail local → alerta resolvido. Interface responsiva em dois temas, sem JS para operações essenciais, com mensagens claras de erro. Integrações reais, dados reais, serviços pagos, publicação e deploy ficam condicionados à autorização e checklist de piloto.

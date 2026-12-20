@@ -1,6 +1,6 @@
 # SaaS de estética • Instruções para agentes
 
-**Antes de qualquer implementação**, leia [o plano de execução](docs/IMPLEMENTATION.md), [os requisitos do MVP](docs/MVP.md), [a matriz de testes](docs/TESTING.md), [o design system](docs/DESIGN_SYSTEM.md), [os dashboards e desempenho](docs/DASHBOARDS.md), [a estrutura](docs/ESTRUTURA.md), [o guia](docs/GUIA.md) e consulte [o catálogo](docs/COMPONENTES.md). O catálogo lista referências externas. Só considere implementado o que encontrar e verificar no repositório.
+**Antes de qualquer implementação**, leia [o plano de execução](docs/IMPLEMENTATION.md), [os requisitos do MVP](docs/MVP.md), [a matriz de testes](docs/TESTING.md), [o design system](docs/DESIGN_SYSTEM.md), [os dashboards e desempenho](docs/DASHBOARDS.md), [as tabelas e paginação](docs/TABLES.md), [a estrutura](docs/ESTRUTURA.md), [o guia](docs/GUIA.md) e consulte [o catálogo](docs/COMPONENTES.md). O catálogo lista referências externas. Só considere implementado o que encontrar e verificar no repositório.
 
 ## Delegação e fonte de verdade
 
@@ -29,6 +29,12 @@
 - /dashboard é da clínica autenticada; /admin/dashboard é da plataforma, com papel global independente, MFA obrigatório e permissão financeira separada. Nunca conceder acesso global a owner de clínica.
 - Aplicar DASHBOARDS.md desde as primeiras writes de negócio: read models, dirty buckets transacionais, worker incremental, reconciliação e freshness. GET de dashboard não recalcula histórico, não atualiza materialized view e não faz I/O externo para KPI.
 - Provar orçamento de queries, EXPLAIN (ANALYZE, BUFFERS) em banco de teste, p95, ausência de N+1, convergência e autorização nos dois painéis. Nunca sacrificar correção/privacidade por performance; não adicionar Redis ou microserviço sem decisão explícita.
+
+## Tabelas e carregamento sob demanda
+
+- Seguir [TABLES.md](docs/TABLES.md) em toda listagem. Paginação e filtros server-side, 25 linhas inicial (50/100 opcionais, máximo 100), ordem única e cursor/keyset em listas crescentes. OFFSET apenas em casos pequenos justificados.
+- Não buscar a base inteira, não paginar em JS dados já carregados, não fazer N+1 ou COUNT global automático. Cursor validado e escopado, nunca substitui autorização. Busca sensível não vai para URL/log/cache.
+- Carregar primeira página e ações essenciais imediatamente; lazy apenas para detalhes/abas/seções secundárias em que houver benefício real. Carregar mais explícito antes de scroll infinito, DOM limitado e fallback sem JS. Testar requests concorrentes, resposta fora de ordem, próxima/anterior, query-count, planos SQL e isolamento.
 
 ## Fontes da interface
 

@@ -11,6 +11,7 @@ A base é funcional para autenticação e demonstração visual; **os módulos c
 | [IMPLEMENTATION.md](docs/IMPLEMENTATION.md) | Inventário real, arquitetura, modelo lógico, rotas e fases de entrega |
 | [MVP.md](docs/MVP.md) | Requisitos e regras de agenda, clientes, campanhas anuais, mensagens, alertas, faturamento, identidade e catálogo |
 | [TESTING.md](docs/TESTING.md) | TDD Red/Green/Refactor, testes unitários, integração, race, segurança, browser e critérios de aceite por requisito |
+| [TABLES.md](docs/TABLES.md) | Tabelas responsivas, paginação por cursor, busca, filtros e lazy loading seletivo com testes |
 | [DASHBOARDS.md](docs/DASHBOARDS.md) | Painel da clínica e admin global, consolidação incremental, segurança, SQL e benchmarks |
 | [DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | Identidade crimson, light/dark, tokens, componentes, wireframes por tela, UI responsiva e acessível |
 | [GUIA.md](docs/GUIA.md) e [COMPONENTES.md](docs/COMPONENTES.md) | Padrões HTMX e referências de código com links GitHub fixados por commit |

@@ -26,10 +26,12 @@ O [catálogo](COMPONENTES.md) contém links de GitHub com commits fixados para C
 | Button, Link, Field, Input, Select | Reusar existentes; variantes primary, secondary/default, quiet, destructive, loading/disabled/focus. Labels sempre visíveis, aria-describedby, aria-invalid, autocomplete. Acionamento por teclado; submit duplo bloqueado também no servidor. |
 | Card/Panel, Metric | Existing panel/metric; 1–3 indicadores principais com período, unidade, fonte real. Sem KPI fictício no dashboard, sem sparkline que não ajude decisão. |
 | Badge | Estado técnico allowlisted, texto localizado e cor semântica; neutro para desconhecido, sem depender de cor. |
-| Table/List, Pagination, Filter | Componentes novos compartilhados para clientes/campanhas/financeiro. Cabeçalho, caption, th/scope, botão de ação; busca debounce 300ms com hx-sync this:replace; filtros removíveis; mobile stacked cards com relações label-valor, ou scroll local não global. Paginação no servidor, ordem estável. |
+| Table/List, Pagination, Filter | Componentes novos compartilhados para clientes/campanhas/financeiro. Cabeçalho, caption, th/scope, botão de ação; busca debounce 300ms com hx-sync this:replace; filtros removíveis; mobile stacked cards com relações label-valor, ou scroll local não global. Paginação por cursor no servidor, ordem estável; 25 linhas padrão e no máximo 100. Ver [TABLES.md](TABLES.md). |
 | Modal/Dialog, Sheet/Drawer | Implementar quando necessário. dialog nativo, título e descrição, foco inicial e retorno à origem, Escape e botão fechar, erros mantêm diálogo e campos; detalhes lateral desktop, bottom sheet/tela cheia mobile; página normal sem JS. Ação destrutiva com confirmação explícita. |
 | Alert, Toast/Status, Empty, Skeleton | Urgente persistente e role=alert quando dinâmico, sucesso discretamente via role=status, região existente antes de swap. Empty inicial distinto de filtro sem resultado. Skeleton com dimensões aproximadas e reduced-motion, sem esconder controles. Nunca esconder erro financeiro em toast que desaparece. |
 | Tabs/Calendar/Timeline | Navegação por rótulo e teclas apropriadas, seletor nativo quando suficiente; agenda em lista/dia e semana; calendário anual de campanha com acesso a meses sem depender de cor/gesto. Histórico em lista semântica. |
+
+O [contrato de tabelas](TABLES.md) detalha toolbar, colunas, rodapé, paginação, busca, estados, carregamento sob demanda e testes de desempenho. Aplicar em todas as novas listas.
 
 ## 3. Composição por tela
 
