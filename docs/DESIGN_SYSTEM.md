@@ -36,6 +36,8 @@ O [catálogo](COMPONENTES.md) contém links de GitHub com commits fixados para C
 | Tela | Desktop | Mobile / ação principal |
 |---|---|---|
 | Acesso e conta | Formulário simples, estado MFA/recovery, gestão Google e segurança | Largura confortável, inputs e códigos com labels, ação explícita; sem formulário minúsculo |
+| Dashboard da clínica | Seções agenda, clientes, financeiro autorizado, campanhas/alertas; KPIs com período e freshness | Cards empilhados; links para detalhes; estado parcial/desatualizado explícito |
+| Administração global | Shell próprio com marcação Administração da plataforma; KPIs de clínicas/atividade/saúde, período e tabela paginada | Cards priorizados, lista de clínicas sem PII; não misturar navegação de cliente com admin |
 | Agenda (início) | Toolbar data, filtro profissional, pequenas métricas reais, horários e badge; detalhes de reserva ao lado | Lista com hora/cliente/estado, Nova reserva; edição completa, sem drag obrigatório |
 | Clientes | Mês, busca e chips, tabela com presença/compra/saldo, ficha lateral preserva lista | Cards/buscador, Ver ficha, Cadastrar cliente; histórico e contato no detalhe |
 | Catálogo/equipe | Lista de profissionais/itens, abas simples, permissões visíveis conforme role | Formulários de tela inteira, arquivar com confirmação |
@@ -43,6 +45,8 @@ O [catálogo](COMPONENTES.md) contém links de GitHub com commits fixados para C
 | Modelos/contatos | Formulário texto com variáveis, prévia, tarefas com status de abertura e envio | Prévia legível, Abrir WhatsApp, marcar Enviei separado; nunca pressupor entrega |
 | Alertas | Lista ordenada por prazo, filtros e actions; contador real | Próximas pendências e ação direta, adiar/resolver; sem gestos obrigatórios |
 | Financeiro | Período e filtros, métricas faturado/recebido/a receber, compradores/ticket conforme área, parcelas e venda em detalhe | Cards empilhados, listas legíveis, Registrar venda/baixa, confirmação persistente e histórico |
+
+O [contrato dos dashboards](DASHBOARDS.md) define fontes dos indicadores, restrições de dados e estados de atualização. Nenhum widget financeiro restrito é enviado no HTML de role sem permissão. Ambos aplicam o mesmo catálogo e tokens, sem novo framework.
 
 ## 4. Estados obrigatórios e acessibilidade
 

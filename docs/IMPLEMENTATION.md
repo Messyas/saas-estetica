@@ -1,6 +1,6 @@
 # Handoff de engenharia: como concluir o Estúdio
 
-Este é o ponto de entrada para a IA que assumir o projeto. Leia [AGENTS.md](../AGENTS.md), [MVP](MVP.md), [testes](TESTING.md) e [design system](DESIGN_SYSTEM.md). **Objetivo: produto funcional local, não protótipo e não deploy.** Não declare funcionalidades concluídas sem código, teste e evidência. Os nomes de módulos, papéis, rotas e escolhas de negócio introduzidos nestes documentos são propostas iniciais para preencher lacunas; preserve a intenção, registre alterações de contrato e peça decisão se houver impacto financeiro, de privacidade ou de segurança.
+Este é o ponto de entrada para a IA que assumir o projeto. Leia [AGENTS.md](../AGENTS.md), [MVP](MVP.md), [testes](TESTING.md) e [design system](DESIGN_SYSTEM.md) e [dashboards e performance](DASHBOARDS.md). **Objetivo: produto funcional local, não protótipo e não deploy.** Não declare funcionalidades concluídas sem código, teste e evidência. Os nomes de módulos, papéis, rotas e escolhas de negócio introduzidos nestes documentos são propostas iniciais para preencher lacunas; preserve a intenção, registre alterações de contrato e peça decisão se houver impacto financeiro, de privacidade ou de segurança.
 
 ## 1. Inventário no início da delegação
 
@@ -14,6 +14,7 @@ Base de referência no GitHub: [3289d0a](https://github.com/Messyas/saas-estetic
 | Banco | Migrate em auth.go, tabelas accounts/sessions/attempts/mail_codes/recovery/oauth_flow; clínica textual | Migrações versionadas e modelo de negócio; não há dados de agenda, clientes ou vendas |
 | UI | Agenda vazia, tela de conta/login, navegação e temas, amostra HTML fictícia, estilos Sass modularizados | Todas as telas de negócio e estados reais; componentes do catálogo faltantes sob demanda |
 | Agenda, clientes, campanhas e alertas | Documentação e estados de demo | Persistência, transições, filtros, regras, tarefas e interface reais |
+| Dashboards | Painel inicial da agenda vazio, sem dashboards consolidados | /dashboard e /admin/dashboard, autorização global independente e read models incrementais; ver DASHBOARDS.md |
 | Financeiro | Somente definição de indicadores | Vendas, parcelas, baixas, devoluções, saldos, atribuição e indicadores calculados |
 | Comunicação | SMTP local apenas para autenticação; sem fila de negócio | Modelos, links manuais, fila persistente, alertas, e-mails locais e adapter futuro |
 | Telemetria | /health/ready, /metrics em porta privada, logs JSON com request_id, fault tipado | Métricas por módulo, worker, monitor de atraso e falha, saúde, auditoria, teste de privacidade |
@@ -36,6 +37,7 @@ Monólito modular com um binário Go, camada de domínio com regras independente
 | internal/billing | vendas, parcelas, journal de ajustes, pacote e indicadores |
 | internal/campaigns | configuração, ocorrências, seleção e atribuição |
 | internal/messaging | modelos, links, outbox, envio local e adapter |
+| internal/dashboard | Query objects, view models, projeções e consolidação incremental, com consultas separadas por escopo; ver DASHBOARDS.md |
 | internal/alerts | regras derivadas, resolução e adiamento |
 | migrations | SQL versionado, explícito e testado, sem DDL destrutivo automático |
 
@@ -53,6 +55,8 @@ Não mover tudo por estilo. Atualizar [ESTRUTURA.md](ESTRUTURA.md) a cada módul
 | payments, financial_adjustments, package_entitlements, package_uses | eventos imutáveis com referências, data efetiva, centavos/sessões, autor e chave idempotente; controlar saldo em transação |
 | campaigns, campaign_occurrences, campaign_tasks | clínica, público/condição, janela, responsável, canal, estado, recurrence, chave única por ocorrência; unique(clinic_id, occurrence_id, client_id, channel) |
 | message_templates, contacts, email_outbox | versão, corpo, destino autorizado, chave idempotente, evento/versão, estado, tentativa, next_attempt_at, lease_until, resultado seguro |
+| platform_roles | Grant/revogação de papéis globais auditados, independentes de memberships; MFA obrigatório para admin |
+| dashboard_clinic_daily, dashboard_clinic_monthly, dashboard_clinic_current, dashboard_admin_period, dashboard_dirty, dashboard_refresh_state | Read models persistentes e fila de invalidação transacional; contratos em DASHBOARDS.md |
 | alerts, audit_events | clinic_id, rule_key, occurrence_key, entity_id, responsável, prazo, estado; dedup; audit com ator, ação, recurso, instante, sem payload sensível |
 
 Usar FK que inclua clinic_id nas referências entre entidades de negócio (unique(clinic_id,id) no destino), NOT NULL/constraints e índices por clínica/período. Toda query por ID leva a clínica autenticada; toda soma e join também. SQL parametrizado; nunca interpolar input em ORDER BY ou filtros, usar allowlist. Teste com duas clínicas de MESMO nome e IDs diferentes. Nas escritas críticas usar locks/constraints que funcionem com concorrência; não confiar apenas em SELECT prévio. Para agenda, opção de exclusion constraint com ranges e btree_gist se disponível, ou transação com lock por profissional e reconsulta; validar sob concorrência real. Para finanças, idempotency key ligada a clínica/ação, lock do saldo e histórico append-only. IDs UUID ou bigint consistentes, nunca assumir que são autorização.
@@ -71,6 +75,8 @@ Manter rotas já existentes em inglês (/login, /logout, /account, /second-facto
 
 | Tela | GET principal | Escritas (exemplos) |
 |---|---|---|
+| Dashboard da clínica | /dashboard | Nenhuma mutação por GET; filtros autorizados |
+| Administração do SaaS | /admin/dashboard, /admin/clinics | Sem escrita global no MVP por padrão; provisionamento local auditado |
 | Agenda | /, /appointments?date=…; /appointments/new; /appointments/{id} | POST /appointments, /appointments/{id}/transition, /appointments/{id}/reschedule |
 | Clientes | /clients?month=…; /clients/new; /clients/{id} | POST /clients/search (PII), /clients, /clients/{id}/edit, /clients/{id}/archive |
 | Catálogo/equipe | /catalog, /team | POST /catalog/{kind}, /team/{id}/roles, /team/{id}/disable |
@@ -89,19 +95,20 @@ Para cada fase, completar regra + dados + HTTP/UI + testes + docs. Cada commit d
 | Fase | Escopo e portão de saída |
 |---|---|
 | 0 — baseline | Rodar suíte atual com PostgreSQL descartável, Go/Sass, verificar UI login/agenda/conta e logs. Registrar resultados reais. Nenhum novo framework. |
-| 1 — identidade e migrações | IAM-01/02, dados legados e banco novo, duas clínicas, roles, proteção das rotas. Bloqueia toda escrita de negócio. |
+| 1 — identidade e migrações | IAM-01/02, pré-requisito de ADM-01 (role global independente, MFA, guard /admin), dados legados e banco novo, duas clínicas, roles, proteção das rotas. Bloqueia toda escrita de negócio. |
 | 2 — cadastros e UI | CAT-01, CL-01, formulário/tabela/ficha, busca, arquivamento, autorização; testar vazio/erro/sucesso. |
-| 3 — agenda | AG-01/02, conflito, histórico, filtros dia/semana, presença, reagendamento, UI real em substituição ao vazio atual. |
+| 3 — agenda | AG-01/02, conflito, histórico, filtros dia/semana, presença, reagendamento, UI real em substituição ao vazio atual. Implementar a base de projeção e invalidação de PERF-01 já nesta fase; estender em cada módulo. |
 | 4 — faturamento | FIN-01/02/03, vendas e recebíveis, exemplos contábeis do MVP, packages, concorrência e idempotência. |
 | 5 — acompanhamento | CL-02, histórico e filtros cruzados presença/compra/contato; validar indicadores com vendas e agenda da fase anterior. |
 | 6 — campanhas e modelos | CA-01/02/03, MSG-01/02, calendário anual, fila manual, origem e resultados; link sem envio automático. |
 | 7 — e-mail e alertas | MSG-03 e AL-01, worker/outbox e Mailpit/fake, persistência, retry, pausa/resolução, métricas e configurações; nenhum envio externo. |
-| 8 — endurecimento local | Executar matriz completa, jornada ponta a ponta, dois temas, responsivo, teclado, no JS, review de segurança e desempenho; fechar TODOs bloqueantes e registrar pendências externas. |
+| 8 — dashboards | DASH-01, ADM-01 e PERF-01; integrar projeções de cada fase, consolidação global, segurança e benchmark nos dois painéis com critério de freshness. |
+| 9 — endurecimento local | Executar matriz completa, jornada ponta a ponta, dois temas, responsivo, teclado, no JS, review de segurança e desempenho; fechar TODOs bloqueantes e registrar pendências externas. |
 
 ## 7. Telemetria, qualidade e limites de entrega
 
 - Manter stdout JSON, request_id, code/operation/status e causas allowlist. Auditoria de negócio separada de log operacional: alterações de sessão, permissões, estados, finanças, contatos, autoria e timestamp; não guardar senhas, corpos de mensagem, e-mails/telefones ou tokens em log.
-- Métricas de volume/latência/5xx, rejeições, conflitos, fila pendente, job mais antigo, retries, falhas, estado/tempo do último ciclo. Somente labels de baixa cardinalidade (módulo, operação, resultado), sem IDs ou PII. Readiness banco; worker atrasado observável; liveness processo. Métricas privadas em 9091. Sistema pode ser diagnosticado com logs locais, métricas e histórico. Testar falha, reinício, shutdown e ausência de segredo.
+- Métricas de volume/latência/5xx, rejeições, conflitos, fila pendente, job mais antigo, retries, falhas, estado/tempo do último ciclo. Somente labels de baixa cardinalidade (módulo, operação, resultado), sem IDs ou PII. Readiness banco; worker atrasado observável; métricas de idade das projeções, invalidations e query count conforme DASHBOARDS.md; liveness processo. Métricas privadas em 9091. Sistema pode ser diagnosticado com logs locais, métricas e histórico. Testar falha, reinício, shutdown e ausência de segredo.
 - Dependências verificadas e justificadas; ao incorporar componentes de referência, registrar licença e origem, não reproduzir tela proprietária. Não instalar frontend pesado. Sem CI/CD, workflows, deploy, cloud provisioning ou cobrança nesta tarefa.
 - Gate de produção separado: backup e restauração demonstrados, credenciais reais autorizadas, revisão de acesso e recuperação de conta, política de MFA de administração, lista de senhas comprometidas, teste real de Google, configuração de e-mail/cotas, retenção e privacidade, revisão de TLS em cada trecho, monitoramento independente. Revisar obrigações aplicáveis com responsável; não declarar conformidade só pelos testes. [Deploy futuro](DEPLOY.md) mantém Oracle + Cloudflare como proposta manual.
 

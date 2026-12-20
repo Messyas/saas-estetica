@@ -39,6 +39,10 @@ O fluxo usa Authorization Code com PKCE, state de uso único vinculado ao navega
 
 O HTTPS direto exige TLS 1.3 e usa os grupos padrão da biblioteca Go. O teste TestHybridTLS restringe o cliente a X25519MLKEM768 e verifica o grupo negociado. Clientes diferentes podem negociar grupos clássicos. A configuração cobre a troca de chaves compatível. Ela não altera o armazenamento de senhas, as assinaturas do provedor ou os certificados existentes. Se um proxy terminar o TLS, verificar cada trecho separadamente.
 
+## Administração da plataforma (requisito futuro)
+
+O [painel administrativo](DASHBOARDS.md) exige role global explícita, MFA configurado e validado em sessão completa, autorização por operação e revogação imediata. A role owner da clínica não concede acesso. Provisionar localmente e auditar; permitir onboarding/recuperação de MFA pelo fluxo de conta protegido, sem acesso a /admin até completar a verificação. Se não houver membership de clínica, limitar sessão de onboarding aos ajustes de segurança e logout. Não criar bypass ou conta padrão; definir e testar recuperação de administrador antes de habilitar o painel global.
+
 ## Limites antes do piloto
 
 Testar recuperação de conta, isolamento por clínica, política de MFA obrigatório para perfis administrativos, controle de tráfego na borda, notificações sobre alterações de segurança e passkeys resistentes a phishing. Não habilitar envio externo de dados de teste. Continuar com testes locais sem CI/CD.

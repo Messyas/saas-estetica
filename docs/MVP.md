@@ -5,7 +5,7 @@
 ## 1. Decisões de produto
 
 - Interface em pt-BR, código e estados técnicos em inglês, BRL no MVP. Cada clínica tem fuso IANA configurável (por exemplo, America/Manaus), sem depender do fuso da máquina. Datas de calendário e início/fim de mês pertencem à clínica. Persistir instantes em UTC.
-- Agenda é a tela inicial; os outros destinos são Clientes, Campanhas, Financeiro, Alertas e Minha conta. No celular, priorizar Agenda, Clientes, Alertas e acesso às demais funções; não exibir links mortos.
+- Agenda é a tela inicial; os outros destinos são Dashboard, Clientes, Campanhas, Financeiro, Alertas e Minha conta. A administração da plataforma tem navegação e rota separadas. No celular, priorizar Agenda, Clientes, Alertas e acesso às demais funções; não exibir links mortos.
 - Uma clínica pode ter várias profissionais. Contas provisionadas pela administração, sem cadastro público por enquanto. Cada usuário deve operar explicitamente em uma clínica da qual é membro. Não criar conta do cliente para enviar comunicações.
 - WhatsApp manual por link direto; e-mail automatizado com configuração e rastreio; Telegram e API paga do WhatsApp fora do MVP.
 - Financeiro significa **faturamento da clínica**, não cobrança da assinatura do SaaS, contabilidade fiscal, emissão de nota ou processamento de cartão.
@@ -98,6 +98,16 @@ Para relatório histórico, considerar venda, baixa, cancelamento e reversão pe
 
 **Exemplo obrigatório:** pacote de R$ 600 comprado em março, R$ 200 recebidos em março: faturado 600, recebido 200, saldo 400. Sessão em abril: presença, faturamento 0. Outra baixa de 200 em abril: recebido 200, saldo 200, sem nova compra em abril. Uma compra de R$ 50 em abril passa comprador daquele mês a verdadeiro, independentemente do comparecimento.
 
-## 9. Definição de produto concluído
+## 9. Dashboards operacional e administrativo — DASH, ADM, PERF
 
-Todos os IDs IAM, CAT, AG, CL, CA, MSG, AL e FIN atendem os cenários do plano de testes, sem rotas decorativas ou métricas estáticas. Profissional consegue percorrer o fluxo completo: cadastrar cliente → reservar → chegada → conclusão → venda → baixa → acompanhar mês → campanha → WhatsApp manual/e-mail local → alerta resolvido. Interface responsiva em dois temas, sem JS para operações essenciais, com mensagens claras de erro. Integrações reais, dados reais, serviços pagos, publicação e deploy ficam condicionados à autorização e checklist de piloto.
+**DASH-01 – dashboard da clínica.** Rota /dashboard, indicadores autorizados por clínica e período: agenda/presença, compras, vendas e recebíveis (somente role financeira), campanhas e alertas, com atalhos para detalhes reais. Agenda continua em /.
+
+**ADM-01 – administração global do SaaS.** Rota /admin/dashboard e lista /admin/clinics, separadas do painel da clínica. Consolidação de atividade, clínicas, membros, saúde, filas e falhas. Valores financeiros consolidados apenas com permissão adicional explícita. Owner de clínica não é administrador da plataforma. Não mostrar PII, detalhes privados das clínicas ou métricas fictícias de assinatura; MFA obrigatório.
+
+**PERF-01 – leitura otimizada.** Projeções persistentes por clínica/período e agregados globais, atualizados incrementalmente em background, sem reagregar histórico quando o painel carrega. Fonte transacional definitiva preservada, invalidação transacional, reconciliação e indicadores de freshness; orçamento de queries e testes de carga.
+
+O contrato detalhado de métricas, segurança, rotas, desempenho, arquitetura, testes e critérios está em [DASHBOARDS.md](DASHBOARDS.md).
+
+## 10. Definição de produto concluído
+
+Todos os IDs IAM, CAT, AG, CL, CA, MSG, AL, FIN, DASH, ADM e PERF atendem os cenários do plano de testes, sem rotas decorativas ou métricas estáticas. Profissional consegue percorrer o fluxo completo: cadastrar cliente → reservar → chegada → conclusão → venda → baixa → acompanhar mês → campanha → WhatsApp manual/e-mail local → alerta resolvido. Interface responsiva em dois temas, sem JS para operações essenciais, com mensagens claras de erro. Integrações reais, dados reais, serviços pagos, publicação e deploy ficam condicionados à autorização e checklist de piloto.

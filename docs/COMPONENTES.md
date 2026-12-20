@@ -79,6 +79,7 @@ Códigos externos fixados por commit. A coluna React orienta a aparência e a co
 
 | Tela | Composição |
 |---|---|
+| Dashboard e Administração global | Shell (navegação por escopo), cards/metric, filtros de período, tabela paginada, alertas de freshness e estado vazio; [contrato](DASHBOARDS.md) |
 | Clientes | Sidebar, filtros, tabela, badge, ficha lateral e diálogo de edição |
 | Agenda | Seletor de dia, listas por horário, badge textual e formulário de reserva |
 | Campanhas | Cartões de indicadores, tabela de campanhas, prévia e botão Abrir WhatsApp |

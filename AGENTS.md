@@ -1,6 +1,6 @@
 # SaaS de estética • Instruções para agentes
 
-**Antes de qualquer implementação**, leia [o plano de execução](docs/IMPLEMENTATION.md), [os requisitos do MVP](docs/MVP.md), [a matriz de testes](docs/TESTING.md), [o design system](docs/DESIGN_SYSTEM.md), [a estrutura](docs/ESTRUTURA.md), [o guia](docs/GUIA.md) e consulte [o catálogo](docs/COMPONENTES.md). O catálogo lista referências externas. Só considere implementado o que encontrar e verificar no repositório.
+**Antes de qualquer implementação**, leia [o plano de execução](docs/IMPLEMENTATION.md), [os requisitos do MVP](docs/MVP.md), [a matriz de testes](docs/TESTING.md), [o design system](docs/DESIGN_SYSTEM.md), [os dashboards e desempenho](docs/DASHBOARDS.md), [a estrutura](docs/ESTRUTURA.md), [o guia](docs/GUIA.md) e consulte [o catálogo](docs/COMPONENTES.md). O catálogo lista referências externas. Só considere implementado o que encontrar e verificar no repositório.
 
 ## Delegação e fonte de verdade
 
@@ -23,6 +23,12 @@
 - Preservar invariantes de agenda, campanhas e faturamento descritas no guia. Nunca disparar mensagens reais, publicar, provisionar infraestrutura ou executar migrações destrutivas como parte de uma tarefa visual.
 - Aplicar tokens e componentes compartilhados. Não introduzir valores visuais isolados, scripts remotos, HTML cru de usuários ou estilos por cliente. Registrar novas variantes e sua finalidade no catálogo.
 - Para código externo, verificar licença, origem, commit e dependências antes de incorporar. Preservar avisos aplicáveis.
+
+## Dashboards, autorização e desempenho
+
+- /dashboard é da clínica autenticada; /admin/dashboard é da plataforma, com papel global independente, MFA obrigatório e permissão financeira separada. Nunca conceder acesso global a owner de clínica.
+- Aplicar DASHBOARDS.md desde as primeiras writes de negócio: read models, dirty buckets transacionais, worker incremental, reconciliação e freshness. GET de dashboard não recalcula histórico, não atualiza materialized view e não faz I/O externo para KPI.
+- Provar orçamento de queries, EXPLAIN (ANALYZE, BUFFERS) em banco de teste, p95, ausência de N+1, convergência e autorização nos dois painéis. Nunca sacrificar correção/privacidade por performance; não adicionar Redis ou microserviço sem decisão explícita.
 
 ## Fontes da interface
 
