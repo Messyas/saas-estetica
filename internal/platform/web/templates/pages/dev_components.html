@@ -1,0 +1,88 @@
+{{define "dev-components"}}
+<div class="page-header">
+  <div class="page-header__titles">
+    <small>Ambiente local · Dados fictícios</small>
+    <h1>Biblioteca de componentes</h1>
+  </div>
+  <div class="page-header__actions">
+    <button type="button" class="button" data-dropdown-toggle>Ação secundária</button>
+    <button type="button" class="button button--primary">Ação principal</button>
+  </div>
+</div>
+
+<section class="panel stack">
+  <h2>Indicadores (MetricCard)</h2>
+  <div class="metrics metrics--hero">
+    <article class="metric metric--hero">
+      <div class="metric__header"><span class="metric__label">Faturamento do mês</span><span class="badge" data-state="confirmed">No prazo</span></div>
+      <span class="metric__value">R$ 28.450,00</span>
+      <span class="metric__meta">42 vendas · 36 clientes únicas</span>
+    </article>
+    <article class="metric metric--hero">
+      <div class="metric__header"><span class="metric__label">Recebido no caixa</span><span class="metric__trend metric__trend--positive">+8%</span></div>
+      <span class="metric__value">R$ 24.120,00</span>
+      <span class="metric__meta">Pix, cartão e dinheiro</span>
+    </article>
+  </div>
+</section>
+
+<section class="panel stack">
+  <h2>Botões e badges</h2>
+  <div class="cluster">
+    <button type="button" class="button button--primary">Primário</button>
+    <button type="button" class="button">Secundário</button>
+    <button type="button" class="button button--quiet">Discreto</button>
+    <button type="button" class="button button--danger">Destrutivo</button>
+    <button type="button" class="button" disabled>Desabilitado</button>
+  </div>
+  <div class="cluster">
+    <span class="badge" data-state="confirmed">Confirmado</span>
+    <span class="badge" data-state="waiting">Aguardando</span>
+    <span class="badge" data-state="cancelled">Cancelado</span>
+    <span class="badge" data-state="info">Reagendado</span>
+    <span class="badge badge--count">12</span>
+  </div>
+</section>
+
+<section class="panel stack">
+  <h2>Tabela responsiva (DataTable)</h2>
+  <div class="data-table-wrap">
+    <table class="data-table">
+      <caption>Exemplo de tabela</caption>
+      <thead>
+        <tr>
+          <th scope="col">Cliente</th>
+          <th scope="col">Situação</th>
+          <th scope="col" class="data-table__num">Valor</th>
+          <th scope="col" class="data-table__actions">Ações</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td data-label="Cliente"><span class="data-table__primary">Mariana Souza</span><span class="data-table__sub">mariana@exemplo.local</span></td>
+          <td data-label="Situação"><span class="badge" data-state="confirmed">Ativo</span></td>
+          <td data-label="Valor" class="data-table__num">R$ 420,00</td>
+          <td data-label="Ações" class="data-table__actions">
+            <div class="dropdown" data-dropdown>
+              <button type="button" class="button button--sm button--quiet" data-dropdown-toggle aria-expanded="false" aria-haspopup="menu">Opções ▾</button>
+              <div class="dropdown__menu" role="menu" hidden>
+                <button type="button" class="dropdown__item" role="menuitem">Ver detalhes</button>
+                <button type="button" class="dropdown__item dropdown__item--danger" role="menuitem">Desativar</button>
+              </div>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel stack">
+  <h2>Skeleton e banners</h2>
+  <div class="skeleton skeleton--lg"></div>
+  <div class="skeleton skeleton--row"></div>
+  <div class="alert-banner alert-banner--info">Estamos atualizando seus indicadores.</div>
+  <div class="alert-banner alert-banner--error">Não foi possível concluir a operação. Tente novamente.</div>
+  <div class="alert-banner alert-banner--success">Alterações salvas com sucesso.</div>
+</section>
+{{end}}

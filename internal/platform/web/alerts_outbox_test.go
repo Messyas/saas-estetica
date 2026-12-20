@@ -39,13 +39,13 @@ func TestAlertsNotificationsOutboxAndMetricsHTTP(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Clinic A sees Alertas (1) badge and escaped reason; Clinic B sees no badge and gets 404.
+	// Clinic A sees Alertas badge=1 and escaped reason; Clinic B sees no badge and gets 404.
 	aPage := webReq(h, "GET", "/alerts", nil, cOp, false)
-	if aPage.Code != 200 || !strings.Contains(aPage.Body.String(), "Alertas (1)") || strings.Contains(aPage.Body.String(), "<script>x</script>") {
+	if aPage.Code != 200 || !strings.Contains(aPage.Body.String(), `id="nav-alert-badge">1</span>`) || strings.Contains(aPage.Body.String(), "<script>x</script>") {
 		t.Fatalf("clinic A alerts page wrong: code=%d", aPage.Code)
 	}
 	bPage := webReq(h, "GET", "/alerts", nil, cB, false)
-	if bPage.Code != 200 || strings.Contains(bPage.Body.String(), "Alertas (1)") {
+	if bPage.Code != 200 || strings.Contains(bPage.Body.String(), `id="nav-alert-badge">1</span>`) {
 		t.Fatalf("clinic B leaked clinic A alert count: code=%d", bPage.Code)
 	}
 	if w := webReq(h, "POST", "/alerts/"+strconv.FormatInt(aid, 10)+"/snooze", nil, cB, false); w.Code != 404 {

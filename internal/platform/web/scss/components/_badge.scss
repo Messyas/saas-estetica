@@ -1,17 +1,42 @@
 .badge {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--xs);
   background: var(--canvas);
-  padding: var(--xs) var(--md);
-  border-radius: var(--sm);
-  font-size: var(--caption);
+  color: var(--muted);
+  border: 1px solid transparent;
+  padding: .15rem .6rem;
+  border-radius: 999px;
+  font-size: var(--micro);
+  font-weight: 600;
+  white-space: nowrap;
 
-  &[data-state="confirmed"], &[data-state="completed"] {
+  &[data-state="confirmed"], &[data-state="completed"], &[data-state="active"], &[data-state="ready"], &[data-state="fresh"], &[data-state="sent"], &[data-state="accepted"], &[data-state="resolved"] {
     background: var(--positive-bg);
     color: var(--positive);
   }
 
-  &[data-state="waiting"] {
+  &[data-state="waiting"], &[data-state="in_progress"], &[data-state="scheduled"], &[data-state="paused"], &[data-state="stale"], &[data-state="snoozed"], &[data-state="opened"], &[data-state="open"] {
     background: var(--waiting-bg);
     color: var(--waiting);
+  }
+
+  &[data-state="cancelled"], &[data-state="no_show"], &[data-state="failed"], &[data-state="unknown"], &[data-state="danger"], &[data-state="unavailable"], &[data-state="skipped"] {
+    background: var(--danger-bg);
+    color: var(--danger);
+  }
+
+  &[data-state="info"], &[data-state="rescheduled"] {
+    background: var(--info-bg);
+    color: var(--info);
+  }
+
+  &--count {
+    min-width: 1.35rem;
+    justify-content: center;
+    padding-inline: .4rem;
+    background: var(--tint);
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
   }
 }

@@ -24,7 +24,7 @@ var files embed.FS
 var tmpl = template.Must(template.New("layout.html").Funcs(template.FuncMap{
 	"stateLabel": stateLabel,
 	"moneyBRL":   catalog.FormatMoneyBRL,
-}).ParseFS(files, "templates/layout.html", "templates/components/*.html", "templates/pages/*.html"))
+}).ParseFS(files, "templates/layout.html", "templates/components/*.html", "templates/pages/*.html", "templates/fragments/*.html"))
 
 type view struct {
 	Mail, Verified, Recover               bool
@@ -99,7 +99,84 @@ type view struct {
 	AdminClinicPage                       dashboard.AdminClinicPage
 	AdminClinicMonth                      string
 	Demo                                  bool
+	DevComponents                         bool
 	Rows                                  [][4]string
+}
+
+// PageTitle resolves the localized page title without fragile chained conditionals in templates.
+func (v view) PageTitle() string {
+	switch {
+	case v.DevComponents:
+		return "Componentes"
+	case v.AdminClinics:
+		return "Clínicas da plataforma"
+	case v.Admin:
+		return "Administração da plataforma"
+	case v.ClinicDashboard:
+		return "Dashboard"
+	case v.Team:
+		return "Equipe"
+	case v.Catalog:
+		return "Catálogo"
+	case v.ClientDetail:
+		return "Ficha do cliente"
+	case v.Clients:
+		return "Clientes"
+	case v.AppointmentDetail:
+		return "Atendimento"
+	case v.SaleDetail:
+		return "Detalhe da venda"
+	case v.Billing:
+		return "Financeiro"
+	case v.CampaignDetail:
+		return "Campanha"
+	case v.Campaigns:
+		return "Campanhas"
+	case v.Templates:
+		return "Modelos"
+	case v.Alerts:
+		return "Alertas"
+	case v.Notifications:
+		return "E-mails"
+	case v.Account:
+		return "Minha conta"
+	case v.Clinic != "":
+		return "Agenda"
+	default:
+		return "Acesso"
+	}
+}
+
+// ActiveSection identifies the highlighted sidebar destination.
+func (v view) ActiveSection() string {
+	switch {
+	case v.AdminClinics:
+		return "admin-clinics"
+	case v.Admin:
+		return "admin"
+	case v.ClinicDashboard:
+		return "dashboard"
+	case v.Team:
+		return "team"
+	case v.Catalog:
+		return "catalog"
+	case v.Clients || v.ClientDetail:
+		return "clients"
+	case v.Billing || v.SaleDetail:
+		return "billing"
+	case v.Campaigns || v.CampaignDetail:
+		return "campaigns"
+	case v.Templates:
+		return "templates"
+	case v.Alerts || v.Notifications:
+		return "alerts"
+	case v.Account:
+		return "account"
+	case v.Clinic != "":
+		return "agenda"
+	default:
+		return ""
+	}
 }
 
 func render(w http.ResponseWriter, status int, v view) {

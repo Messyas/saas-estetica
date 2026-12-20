@@ -1,0 +1,18 @@
+{{define "combobox-options"}}
+{{if .Items}}
+  {{range .Items}}
+    <button type="button" class="combobox__option" role="option" aria-selected="false"
+            data-combobox-option data-value="{{.ID}}" data-label="{{.Name}}">
+      <span><bdi>{{.Name}}</bdi></span>
+      {{if or .Phone .Email}}<small>{{if .Phone}}{{.Phone}}{{end}}{{if and .Phone .Email}} · {{end}}{{if .Email}}<bdi>{{.Email}}</bdi>{{end}}</small>{{end}}
+    </button>
+  {{end}}
+  {{if .HasNext}}
+    <button type="button" class="combobox__option" data-combobox-more data-cursor="{{.NextCursor}}">
+      <strong>Carregar mais clientes…</strong>
+    </button>
+  {{end}}
+{{else}}
+  <div class="combobox__empty">Nenhum cliente encontrado.</div>
+{{end}}
+{{end}}

@@ -1,0 +1,86 @@
+@use "../base/tokens";
+
+dialog.dialog {
+  margin: auto;
+  width: min(calc(100% - 1.5rem), 34rem);
+  max-height: min(calc(100dvh - 2rem), 48rem);
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--panel-radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-overlay);
+  overflow: hidden;
+
+  &::backdrop {
+    background: #0d0d1273;
+    backdrop-filter: blur(2px);
+  }
+
+  &[open] {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    animation: dialog-in var(--dur-dialog) var(--ease);
+  }
+
+  &--confirm {
+    width: min(calc(100% - 1.5rem), 26rem);
+  }
+
+  &--sheet {
+    margin: 0 0 0 auto;
+    height: 100dvh;
+    max-height: 100dvh;
+    width: min(100%, 34rem);
+    border-radius: var(--panel-radius) 0 0 var(--panel-radius);
+
+    &[open] {
+      animation: sheet-in var(--dur-sheet) var(--ease);
+    }
+
+    @media (max-width: tokens.$mobile) {
+      width: 100%;
+      border-radius: 0;
+    }
+  }
+}
+
+.dialog__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--md);
+  padding: var(--md) var(--lg);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+
+  h2 { font-size: 1.05rem; margin: 0; }
+}
+
+.dialog__body {
+  padding: var(--lg);
+  overflow-y: auto;
+  display: grid;
+  gap: var(--md);
+  align-content: start;
+}
+
+.dialog__footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--sm);
+  padding-top: var(--md);
+  border-top: 1px solid var(--line);
+}
+
+@keyframes dialog-in {
+  from { opacity: 0; transform: translateY(6px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes sheet-in {
+  from { opacity: 0; transform: translateX(16px); }
+  to { opacity: 1; transform: translateX(0); }
+}

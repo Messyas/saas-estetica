@@ -2,8 +2,12 @@
 
 .metrics {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--lg);
+  grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr));
+  gap: var(--md);
+
+  &--hero {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 
   @media (max-width: tokens.$mobile) {
     grid-template-columns: minmax(0, 1fr);
@@ -12,38 +16,81 @@
 }
 
 .metric {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
+  display: grid;
+  gap: var(--xs);
+  align-content: start;
   font-size: var(--caption);
   color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+  padding: clamp(.875rem, 1.8vw, 1.25rem);
 
-  b {
+  &--hero {
+    border-color: var(--line-strong);
+    background: var(--surface-subtle);
+  }
+
+  &__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sm);
+  }
+
+  &__label {
+    font-size: var(--caption);
+    font-weight: 500;
+    color: var(--muted);
+  }
+
+  &__value, b, strong {
     display: block;
-    font-size: clamp(1.45rem, 3vw, 1.8rem);
-    letter-spacing: -.045em;
+    font-size: clamp(1.3rem, 2.4vw, 1.7rem);
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -.035em;
     font-variant-numeric: tabular-nums;
     color: var(--text);
-    margin-block: var(--xs);
+
+    a {
+      color: inherit;
+      text-decoration: none;
+      &:hover { color: var(--accent); text-decoration: underline; }
+    }
   }
 
-  &::before, &::after {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    inset-inline-end: 7%;
-    bottom: 8%;
-    width: 16%;
-    height: 74%;
-    border-radius: 90% 6%;
-    background: var(--petal);
-    opacity: .15;
-    transform: rotate(18deg);
-    filter: blur(3px);
+  &--hero &__value {
+    font-size: clamp(1.55rem, 3vw, 2rem);
   }
 
-  &::after {
-    inset-inline-end: 18%;
-    transform: rotate(-34deg) scale(.8);
+  &__meta {
+    font-size: var(--micro);
+    color: var(--muted);
+  }
+
+  &__trend {
+    font-size: var(--micro);
+    font-weight: 600;
+    &--positive { color: var(--positive); }
+    &--negative { color: var(--danger); }
+  }
+}
+
+.stat-bar {
+  display: grid;
+  gap: var(--xs);
+  &__track {
+    display: flex;
+    height: .5rem;
+    border-radius: 999px;
+    overflow: hidden;
+    background: var(--canvas);
+  }
+  &__fill {
+    height: 100%;
+    background: var(--primary);
+    &--positive { background: var(--positive); }
+    &--waiting { background: var(--waiting); }
   }
 }

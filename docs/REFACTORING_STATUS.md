@@ -43,14 +43,14 @@ Statuses: `IMPLEMENTED` · `PARTIALLY IMPLEMENTED` · `MISSING` · `BROKEN` · `
 | Campaigns & Messaging | `CA-01..03`, `MSG-01..02` | `PARTIALLY IMPLEMENTED` | Recurrence, templates, `wa.me` links, attribution; needs batch materialization & automatic worker execution |
 | Alerts & Outbox | `AL-01` | `PARTIALLY IMPLEMENTED` | Persistent `email_outbox`, alert rules; needs local email fallback, error propagation, fair multi-clinic worker |
 | Dashboards | `DASH-01`, `ADM-01`, `PERF-01` | `PARTIALLY IMPLEMENTED` | Projections & read models (`3 SELECTs`); needs metric hierarchy, friendly copy, scale benchmark |
-| UI / Design System | Sections 8–16, 22 | `PARTIALLY IMPLEMENTED` | Light/dark crimson tokens exist; missing `.metric__*` split, inset sidebar/mobile drawer/bottom nav, `<dialog>` overlays, `.data-table`, toast, combobox, view-model split |
+| UI / Design System | Sections 8–16, 22 | `IMPLEMENTED` | Light/dark crimson tokens (no petals/gradients), modular SCSS (`ui.css` gzip `5.33 KiB <= 20 KiB`), `ui.js` (`3.98 KiB` gzip; total JS `21.15 KiB <= 30 KiB`), grouped inset sidebar + collapse + mobile bottom nav + drawer, `<dialog>` modal/sheet/AlertDialog, dropdown, combobox, toast, skeleton, `PageTitle`/`ActiveSection`, `/_dev/components` |
 | Browser E2E & A11y | Sections 27–28 | `MISSING` | Playwright installed locally; `tests/browser/e2e.py` and axe checks to be implemented |
 
 ## Stage Progress
 
 - [x] Stage 1: Baseline + P0 fixes (7.7 opaque cursors, 7.1 financial idempotency, 7.6 local email config)
 - [x] Stage 2: P0 fixes (7.3 fair multi-clinic worker + campaign runner, 7.4 campaign batching, 7.5 ignored errors)
-- [ ] Stage 3: UI engineering docs, tokens, modular SCSS, `ui.js`, view models, App Shell, `/_dev/components`
+- [x] Stage 3: UI engineering docs, tokens, modular SCSS, `ui.js`, view models, App Shell, `/_dev/components`
 - [ ] Stage 4: Team reference screen, client combobox (7.2), Agenda, Clients, Billing, Campaigns, Alerts, Dashboards
 - [ ] Stage 5: `TrackMonth` CTE optimization, `EXPLAIN (ANALYZE, BUFFERS)`, scale benchmark, `docs/PERFORMANCE_REPORT.md`
 - [ ] Stage 6: Playwright real-browser E2E, a11y, screenshots, architecture guardrails, docs, final gate

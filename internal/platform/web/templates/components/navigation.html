@@ -1,128 +1,174 @@
 {{define "brand"}}
-  <strong class="brand"><span aria-hidden="true">✳</span> Estúdio</strong>
+  <strong class="brand"><span aria-hidden="true">✳</span> <b class="brand__text">Estúdio</b></strong>
 {{end}}
 
 {{define "navigation"}}
 <nav class="sidebar" id="side" aria-label="Principal"
   {{if not .Demo}}hx-boost="true" hx-select="#shell" hx-target="#shell" hx-swap="outerHTML"{{end}}>
-  {{template "brand"}}
-  <a href="{{if .Demo}}#agenda{{else}}/{{end}}" {{if and (not .Account) (not .Team) (not .Catalog) (not .Clients) (not .ClientDetail) (not .AppointmentDetail) (not .Billing) (not .SaleDetail) (not .Campaigns) (not .CampaignDetail) (not .Templates) (not .Alerts) (not .Notifications) (not .ClinicDashboard)}}aria-current="page"{{end}}>
-    <svg aria-hidden="true" viewBox="0 0 24 24">
-      <rect x="3" y="5" width="18" height="16" rx="3"/>
-      <path d="M3 10h18M8 3v4m8-4v4"/>
-    </svg>
-    Agenda
-  </a>
+  <div class="sidebar__header">
+    {{template "brand"}}
+  </div>
   {{if .Demo}}
-    <a href="#schedule">Horários</a>
+    <div class="sidebar__group">
+      <span class="sidebar__group-label">Visão geral</span>
+      <a href="#agenda" aria-current="page">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4m8-4v4"/></svg>
+        <span class="sidebar__text">Agenda</span>
+      </a>
+      <a href="#schedule">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+        <span class="sidebar__text">Horários</span>
+      </a>
+    </div>
   {{else}}
-    <a href="/dashboard" {{if .ClinicDashboard}}aria-current="page"{{end}}>
-      <svg aria-hidden="true" viewBox="0 0 24 24">
-        <path d="M4 13h6v7H4zM14 4h6v16h-6zM4 4h6v5H4z"/>
-      </svg>
-      Dashboard
-    </a>
-    <a href="/clients" {{if or .Clients .ClientDetail}}aria-current="page"{{end}}>
-      <svg aria-hidden="true" viewBox="0 0 24 24">
-        <circle cx="12" cy="8" r="4"/>
-        <path d="M5 20a7 7 0 0 1 14 0"/>
-      </svg>
-      Clientes
-    </a>
-    <a href="/catalog" {{if .Catalog}}aria-current="page"{{end}}>
-      <svg aria-hidden="true" viewBox="0 0 24 24">
-        <path d="M4 6h16M4 12h16M4 18h10"/>
-      </svg>
-      Catálogo
-    </a>
-    {{if or .Roles.Owner .Roles.Operator}}
-      <a href="/campaigns" {{if or .Campaigns .CampaignDetail}}aria-current="page"{{end}}>
-        <svg aria-hidden="true" viewBox="0 0 24 24">
-          <path d="M4 11l14-6v14L4 13zM8 14v5"/>
-        </svg>
-        Campanhas
+    <div class="sidebar__group">
+      <span class="sidebar__group-label">Visão geral</span>
+      <a href="/dashboard" title="Dashboard" {{if .ClinicDashboard}}aria-current="page"{{end}}>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 13h6v7H4zM14 4h6v16h-6zM4 4h6v5H4z"/></svg>
+        <span class="sidebar__text">Dashboard</span>
       </a>
-      <a href="/templates" {{if .Templates}}aria-current="page"{{end}}>
-        <svg aria-hidden="true" viewBox="0 0 24 24">
-          <path d="M5 5h14v11H9l-4 3z"/>
-        </svg>
-        Modelos
+      <a href="/" title="Agenda" {{if eq .ActiveSection "agenda"}}aria-current="page"{{end}}>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4m8-4v4"/></svg>
+        <span class="sidebar__text">Agenda</span>
       </a>
-    {{end}}
-    {{if or .Roles.Owner .Roles.Finance}}
-      <a href="/billing" {{if or .Billing .SaleDetail}}aria-current="page"{{end}}>
-        <svg aria-hidden="true" viewBox="0 0 24 24">
-          <path d="M4 7h16v10H4zM8 12h8"/>
-        </svg>
-        Financeiro
+    </div>
+    <div class="sidebar__group">
+      <span class="sidebar__group-label">Relacionamento</span>
+      <a href="/clients" title="Clientes" {{if or .Clients .ClientDetail}}aria-current="page"{{end}}>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+        <span class="sidebar__text">Clientes</span>
       </a>
-    {{end}}
-    <a href="/alerts" {{if or .Alerts .Notifications}}aria-current="page"{{end}}>
-      <svg aria-hidden="true" viewBox="0 0 24 24">
-        <path d="M12 3a6 6 0 0 0-6 6v4l-2 3h16l-2-3V9a6 6 0 0 0-6-6zM10 19a2 2 0 0 0 4 0"/>
-      </svg>
-      Alertas{{if gt .OpenAlertCount 0}} ({{.OpenAlertCount}}){{end}}
-    </a>
-    {{if .Roles.Owner}}
-      <a href="/team" {{if .Team}}aria-current="page"{{end}}>
-        <svg aria-hidden="true" viewBox="0 0 24 24">
-          <circle cx="9" cy="8" r="3.5"/>
-          <path d="M3 20a6 6 0 0 1 12 0"/>
-          <circle cx="17" cy="9" r="2.5"/>
-          <path d="M16 14.5a4.5 4.5 0 0 1 5 4.5"/>
-        </svg>
-        Equipe
+      {{if or .Roles.Owner .Roles.Operator}}
+        <a href="/campaigns" title="Campanhas" {{if or .Campaigns .CampaignDetail}}aria-current="page"{{end}}>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 11l14-6v14L4 13zM8 14v5"/></svg>
+          <span class="sidebar__text">Campanhas</span>
+        </a>
+        <a href="/templates" title="Modelos" {{if .Templates}}aria-current="page"{{end}}>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5h14v11H9l-4 3z"/></svg>
+          <span class="sidebar__text">Modelos</span>
+        </a>
+      {{end}}
+    </div>
+    <div class="sidebar__group">
+      <span class="sidebar__group-label">Gestão</span>
+      {{if or .Roles.Owner .Roles.Finance}}
+        <a href="/billing" title="Financeiro" {{if or .Billing .SaleDetail}}aria-current="page"{{end}}>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16v10H4zM8 12h8"/></svg>
+          <span class="sidebar__text">Financeiro</span>
+        </a>
+      {{end}}
+      <a href="/catalog" title="Catálogo" {{if .Catalog}}aria-current="page"{{end}}>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+        <span class="sidebar__text">Catálogo</span>
       </a>
-    {{end}}
-    <a href="/account" {{if .Account}}aria-current="page"{{end}}>
-      <svg aria-hidden="true" viewBox="0 0 24 24">
-        <circle cx="12" cy="8" r="4"/>
-        <path d="M4 21a8 8 0 0 1 16 0"/>
-      </svg>
-      Minha conta
-    </a>
-    <form method="post" action="/logout">
-      <button class="button button--quiet" type="submit">Sair da conta</button>
-    </form>
+      {{if .Roles.Owner}}
+        <a href="/team" title="Equipe" {{if .Team}}aria-current="page"{{end}}>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.5a4.5 4.5 0 0 1 5 4.5"/></svg>
+          <span class="sidebar__text">Equipe</span>
+        </a>
+      {{end}}
+    </div>
+    <div class="sidebar__group">
+      <span class="sidebar__group-label">Comunicação</span>
+      <a href="/alerts" title="Alertas" {{if or .Alerts .Notifications}}aria-current="page"{{end}}>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0-6 6v4l-2 3h16l-2-3V9a6 6 0 0 0-6-6zM10 19a2 2 0 0 0 4 0"/></svg>
+        <span class="sidebar__text">Alertas</span>
+        {{if .OpenAlertCountUnknown}}
+          <span class="badge badge--count" id="nav-alert-badge" title="Contagem indisponível">—</span>
+        {{else if gt .OpenAlertCount 0}}
+          <span class="badge badge--count" id="nav-alert-badge">{{.OpenAlertCount}}</span>
+        {{else}}
+          <span class="badge badge--count" id="nav-alert-badge" hidden>0</span>
+        {{end}}
+      </a>
+    </div>
+    <div class="sidebar__footer">
+      <a href="/account" title="Minha conta" {{if .Account}}aria-current="page"{{end}}>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+        <span class="sidebar__text">Minha conta</span>
+      </a>
+      <form method="post" action="/logout">
+        <button class="button button--quiet button--sm" type="submit" style="width:100%">Sair da conta</button>
+      </form>
+    </div>
   {{end}}
+</nav>
+{{end}}
+
+{{define "mobile-nav"}}
+<nav class="mobile-nav" aria-label="Navegação rápida">
+  <a href="/dashboard" {{if .ClinicDashboard}}aria-current="page"{{end}}>
+    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 13h6v7H4zM14 4h6v16h-6zM4 4h6v5H4z"/></svg>
+    <span>Início</span>
+  </a>
+  <a href="/" {{if eq .ActiveSection "agenda"}}aria-current="page"{{end}}>
+    <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4m8-4v4"/></svg>
+    <span>Agenda</span>
+  </a>
+  <a href="/clients" {{if or .Clients .ClientDetail}}aria-current="page"{{end}}>
+    <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+    <span>Clientes</span>
+  </a>
+  <button type="button" id="mobile-more" aria-expanded="false" aria-controls="side">
+    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span>Mais</span>
+  </button>
 </nav>
 {{end}}
 
 {{define "admin-navigation"}}
 <nav class="sidebar" id="side" aria-label="Administração da plataforma"
   hx-boost="true" hx-select="#shell" hx-target="#shell" hx-swap="outerHTML">
-  {{template "brand"}}
-  <a href="/admin/dashboard"{{if not .AdminClinics}} aria-current="page"{{end}}>
-    <svg aria-hidden="true" viewBox="0 0 24 24">
-      <path d="M12 3l8 4v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7l8-4z"/>
-    </svg>
-    Plataforma
-  </a>
-  <a href="/admin/clinics"{{if .AdminClinics}} aria-current="page"{{end}}>Clínicas</a>
-  {{if .HasClinic}}
-    <a href="/">Voltar à clínica</a>
-  {{end}}
-  <a href="/account">Minha conta</a>
-  <form method="post" action="/logout">
-    <button class="button button--quiet" type="submit">Sair da conta</button>
-  </form>
+  <div class="sidebar__header">{{template "brand"}}</div>
+  <div class="sidebar__group">
+    <span class="sidebar__group-label">Plataforma</span>
+    <a href="/admin/dashboard" {{if not .AdminClinics}}aria-current="page"{{end}}>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3l8 4v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7l8-4z"/></svg>
+      <span class="sidebar__text">Dashboard global</span>
+    </a>
+    <a href="/admin/clinics" {{if .AdminClinics}}aria-current="page"{{end}}>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20h16M6 20V8l6-4 6 4v12"/></svg>
+      <span class="sidebar__text">Clínicas</span>
+    </a>
+  </div>
+  <div class="sidebar__footer">
+    {{if .HasClinic}}
+      <a href="/">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+        <span class="sidebar__text">Voltar à clínica</span>
+      </a>
+    {{end}}
+    <a href="/account">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+      <span class="sidebar__text">Minha conta</span>
+    </a>
+    <form method="post" action="/logout">
+      <button class="button button--quiet button--sm" type="submit" style="width:100%">Sair da conta</button>
+    </form>
+  </div>
 </nav>
 {{end}}
 
 {{define "topbar"}}
 <header class="topbar">
-  {{if .Admin}}
-    <button class="button button--quiet" type="button" id="toggle" hidden
+  {{if or .Admin .Clinic .DevComponents}}
+    <button class="button button--quiet button--icon button--sm" type="button" id="toggle" hidden
             aria-expanded="true" aria-controls="side" aria-label="Alternar menu">☰</button>
-    <span>Administração da plataforma</span>
-  {{else if .Clinic}}
-    <button class="button button--quiet" type="button" id="toggle" hidden
-            aria-expanded="true" aria-controls="side" aria-label="Alternar menu">☰</button>
-    <bdi>{{.Clinic}}</bdi>
-    <span class="topbar__path">/　{{if .Account}}Minha conta{{else if .ClinicDashboard}}Dashboard{{else if .Team}}Equipe{{else if .Catalog}}Catálogo{{else if or .Clients .ClientDetail}}Clientes{{else if or .Billing .SaleDetail}}Financeiro{{else if or .Campaigns .CampaignDetail}}Campanhas{{else if .Templates}}Modelos{{else if .Alerts}}Alertas{{else if .Notifications}}E-mails{{else}}Agenda{{end}}</span>
+    <div class="topbar__crumb">
+      {{if .Admin}}
+        <strong>Administração da plataforma</strong>
+      {{else if .DevComponents}}
+        <strong>Design System</strong>
+      {{else}}
+        <strong><bdi>{{.Clinic}}</bdi></strong>
+      {{end}}
+      <span class="topbar__path">/ {{.PageTitle}}</span>
+    </div>
   {{else}}
     {{template "brand"}}
   {{end}}
-  <button class="button button--quiet" type="button" id="theme" data-light-label="☀ Claro" data-dark-label="☾ Escuro" hidden>Tema</button>
+  <div class="topbar__actions">
+    <button class="button button--quiet button--sm" type="button" id="theme" data-light-label="☀ Claro" data-dark-label="☾ Escuro" hidden>Tema</button>
+  </div>
 </header>
 {{end}}

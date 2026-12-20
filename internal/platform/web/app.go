@@ -65,9 +65,16 @@ func New(db *sql.DB, log *slog.Logger, secure bool) http.Handler {
 		logger:       log,
 	}
 	m := http.NewServeMux()
-	for _, name := range []string{"ui.css", "theme.js", "htmx.min.js"} {
+	for _, name := range []string{"ui.css", "theme.js", "ui.js", "htmx.min.js"} {
 		m.HandleFunc("GET /assets/"+name, func(w http.ResponseWriter, r *http.Request) { http.ServeFileFS(w, r, files, "assets/"+name) })
 	}
+	m.HandleFunc("GET /_dev/components", func(w http.ResponseWriter, r *http.Request) {
+		if os.Getenv("APP_ENV") != "local" {
+			reject(w, fault.CodeResourceNotFound, "dev.components", http.StatusNotFound)
+			return
+		}
+		render(w, http.StatusOK, view{DevComponents: true, Clinic: "Estúdio Demo"})
+	})
 	m.HandleFunc("GET /health/ready", func(w http.ResponseWriter, r *http.Request) {
 		ctx, c := context.WithTimeout(r.Context(), 2*time.Second)
 		defer c()

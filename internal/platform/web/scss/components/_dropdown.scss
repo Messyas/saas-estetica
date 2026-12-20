@@ -1,0 +1,52 @@
+.dropdown {
+  position: relative;
+  display: inline-block;
+
+  &__menu {
+    position: absolute;
+    inset-inline-end: 0;
+    top: calc(100% + .25rem);
+    z-index: var(--z-dropdown);
+    min-width: 11.5rem;
+    padding: var(--xs);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow-overlay);
+    display: grid;
+    gap: 2px;
+
+    &[hidden] { display: none; }
+  }
+
+  &__item {
+    display: flex;
+    align-items: center;
+    gap: var(--sm);
+    width: 100%;
+    text-align: start;
+    padding: .5rem .65rem;
+    min-height: var(--control-sm);
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: var(--caption);
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background var(--dur-dropdown) var(--ease);
+
+    &:hover, &:focus-visible {
+      background: var(--tint);
+      color: var(--accent);
+      outline: none;
+    }
+
+    &--danger {
+      color: var(--danger);
+      &:hover, &:focus-visible { background: var(--danger-bg); color: var(--danger); }
+    }
+  }
+}
