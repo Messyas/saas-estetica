@@ -1,11 +1,46 @@
 .panel {
-  --gap: var(--lg);
+  --gap: var(--md);
   border: 1px solid var(--line);
   border-radius: var(--panel-radius);
-  padding: clamp(.875rem, 2vw, 1.625rem);
+  background: var(--surface);
+  padding: clamp(.875rem, 1.8vw, 1.375rem);
+
+  &--subtle {
+    background: var(--surface-subtle);
+  }
+}
+
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sm) var(--md);
+
+  &__titles {
+    display: grid;
+    gap: .2rem;
+    min-width: 0;
+
+    small {
+      font-size: var(--micro);
+      color: var(--muted);
+    }
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sm);
+  }
 }
 
 .empty {
   text-align: center;
-  padding-block: var(--xxl);
+  padding: var(--xxl) var(--lg);
+  display: grid;
+  justify-items: center;
+  gap: var(--sm);
+  color: var(--muted);
 }

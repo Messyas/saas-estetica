@@ -1,4 +1,6 @@
-// Vertical stack and wrapping horizontal cluster.
+@use "../base/tokens";
+
+// Vertical stack and horizontal clusters.
 .stack {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -6,10 +8,43 @@
   gap: var(--gap, var(--lg));
 }
 
+.stack--sm { --gap: var(--sm); }
+.stack--md { --gap: var(--md); }
+
 .cluster {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-start;
+  gap: var(--sm);
+}
+
+.cluster--between {
   justify-content: space-between;
-  gap: var(--md);
+}
+
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: var(--lg);
+  align-items: start;
+
+  @media (max-width: tokens.$compact) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.nowrap { white-space: nowrap; }
+.truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }

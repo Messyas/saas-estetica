@@ -20,9 +20,12 @@
   function syncLayout() {
     root.dataset.theme = (selected === 'light' || selected === 'dark' ? selected : null) || (preference.matches ? 'dark' : 'light');
     const theme = document.getElementById('theme');
-    if (!theme) return;
-    theme.textContent = root.dataset.theme === 'dark' ? theme.dataset.lightLabel : theme.dataset.darkLabel;
-    for (const id of ['theme', 'toggle', 'filter-label']) {
+    if (theme) {
+      const label = theme.querySelector('[data-theme-label]') || theme;
+      label.textContent = root.dataset.theme === 'dark' ? theme.dataset.lightLabel : theme.dataset.darkLabel;
+      theme.setAttribute('aria-label', root.dataset.theme === 'dark' ? 'Ativar modo claro' : 'Ativar modo escuro');
+    }
+    for (const id of ['theme', 'toggle', 'cmd-trigger', 'filter-label']) {
       const control = document.getElementById(id);
       if (control) control.hidden = false;
     }
@@ -35,7 +38,8 @@
       row.hidden = Boolean(filter.value && state !== filter.value);
       if (!row.hidden) matches++;
     }
-    document.getElementById('empty').hidden = matches > 0;
+    const empty = document.getElementById('empty');
+    if (empty) empty.hidden = matches > 0;
   }
 
   syncLayout();
@@ -54,16 +58,20 @@
         reportStorageFailure('theme.write_preference', error);
       }
     }
-    if (button.id === 'toggle') {
+    if (button.id === 'toggle' && !document.querySelector('script[src="/assets/ui.js"]')) {
       const side = document.getElementById('side');
-      side.hidden = !side.hidden;
-      button.setAttribute('aria-expanded', String(!side.hidden));
+      if (side) {
+        side.hidden = !side.hidden;
+        button.setAttribute('aria-expanded', String(!side.hidden));
+      }
     }
     if (button.id === 'clear') {
       const filter = document.getElementById('filter');
-      filter.value = '';
-      filterRows(filter);
-      filter.focus();
+      if (filter) {
+        filter.value = '';
+        filterRows(filter);
+        filter.focus();
+      }
     }
   });
   document.addEventListener('change', event => {

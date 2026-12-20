@@ -16,6 +16,7 @@ import {
   initAllComboboxes
 } from '/assets/js/combobox.js';
 import { bindDashboardVisibility } from '/assets/js/dashboard.js';
+import { bindCommandPalette } from '/assets/js/command.js';
 
 const MOBILE_BP = 54 * 16;
 const SIDEBAR_KEY = 'studio-sidebar-collapsed';
@@ -111,6 +112,7 @@ function boot() {
 
 bindDialogEvents();
 bindDashboardVisibility();
+bindCommandPalette();
 
 document.addEventListener('DOMContentLoaded', boot);
 

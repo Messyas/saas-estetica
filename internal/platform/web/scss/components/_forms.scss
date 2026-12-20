@@ -16,10 +16,10 @@
 .field {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  color: var(--muted);
-  font-size: var(--caption);
-  font-weight: 500;
-  gap: var(--xs);
+  color: var(--text);
+  font-size: var(--micro);
+  font-weight: 600;
+  gap: .3rem;
 
   input, select, textarea {
     color: var(--text);
@@ -27,24 +27,32 @@
     border: 1px solid var(--control);
     border-radius: var(--radius);
     font: inherit;
-    font-size: 1rem;
+    font-size: .9375rem;
     font-weight: 400;
     min-height: var(--touch);
     min-width: 0;
     max-width: 100%;
     width: 100%;
     padding: var(--xs) var(--md);
-    transition: border-color var(--dur-hover) var(--ease);
+    transition: border-color var(--dur-hover) var(--ease), box-shadow var(--dur-hover) var(--ease);
+
+    &:hover:not(:disabled):not([readonly]) {
+      border-color: var(--control-hover);
+    }
 
     &:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 1px;
-      border-color: var(--accent);
+      outline: none;
+      border-color: var(--focus-ring);
+      box-shadow: 0 0 0 3px var(--tint-strong);
     }
 
     &:disabled, &[readonly] {
       background: var(--surface-subtle);
       color: var(--muted);
+    }
+
+    &[aria-invalid="true"] {
+      border-color: var(--danger);
     }
   }
 
@@ -58,7 +66,8 @@
     align-items: center;
     flex-wrap: wrap;
     gap: var(--xs) var(--sm);
-    input, select { width: auto; }
+    color: var(--muted);
+    input, select { width: auto; min-height: var(--control-sm); font-size: var(--caption); }
   }
 }
 
@@ -70,7 +79,7 @@
   padding: var(--sm) var(--md);
 
   legend {
-    font-size: var(--caption);
+    font-size: var(--micro);
     font-weight: 600;
     color: var(--text);
     padding-inline: var(--xs);
@@ -87,8 +96,8 @@
   cursor: pointer;
 
   input[type="checkbox"], input[type="radio"] {
-    width: 1.125rem;
-    height: 1.125rem;
+    width: 1.0625rem;
+    height: 1.0625rem;
     min-height: 0;
     accent-color: var(--primary);
   }
@@ -97,11 +106,13 @@
 .disclosure {
   border-top: 1px solid var(--line);
   summary {
-    padding-block: var(--md);
-    min-height: var(--touch);
+    padding-block: var(--sm);
+    min-height: var(--control-sm);
     cursor: pointer;
+    font-size: var(--caption);
     font-weight: 600;
-    color: var(--text);
+    color: var(--muted);
+    &:hover { color: var(--text); }
   }
 }
 
@@ -109,7 +120,7 @@
   padding: var(--sm) var(--md);
   background: var(--tint);
   color: var(--accent);
-  border: 1px solid var(--line);
+  border: 1px solid var(--tint-strong);
   border-inline-start: 3px solid var(--accent);
   border-radius: var(--radius);
   font-size: var(--caption);
@@ -117,12 +128,14 @@
   &--positive {
     background: var(--positive-bg);
     color: var(--positive);
+    border-color: var(--positive-line);
     border-inline-start-color: var(--positive);
   }
 
   &--danger {
     background: var(--danger-bg);
     color: var(--danger);
+    border-color: var(--danger-line);
     border-inline-start-color: var(--danger);
   }
 }

@@ -1,54 +1,140 @@
 {{define "dev-components"}}
 <div class="page-header">
   <div class="page-header__titles">
-    <small>Ambiente local · Dados fictícios</small>
     <h1>Biblioteca de componentes</h1>
+    <small>Catálogo interativo local · Light &amp; Dark · Dados fictícios</small>
   </div>
   <div class="page-header__actions">
-    <button type="button" class="button" data-dropdown-toggle>Ação secundária</button>
-    <button type="button" class="button button--primary">Ação principal</button>
+    <a class="button button--quiet button--sm" href="/_dev/proposals/a">Ver propostas A/B/C</a>
+    <button type="button" class="button button--primary button--sm" data-pg-toast="Componente validado no playground." data-pg-toast-tone="success">Testar toast</button>
   </div>
 </div>
 
-<section class="panel stack">
-  <h2>Indicadores (MetricCard)</h2>
-  <div class="metrics metrics--hero">
-    <article class="metric metric--hero">
-      <div class="metric__header"><span class="metric__label">Faturamento do mês</span><span class="badge" data-state="confirmed">No prazo</span></div>
-      <span class="metric__value">R$ 28.450,00</span>
-      <span class="metric__meta">42 vendas · 36 clientes únicas</span>
-    </article>
-    <article class="metric metric--hero">
-      <div class="metric__header"><span class="metric__label">Recebido no caixa</span><span class="metric__trend metric__trend--positive">+8%</span></div>
-      <span class="metric__value">R$ 24.120,00</span>
-      <span class="metric__meta">Pix, cartão e dinheiro</span>
-    </article>
+<div class="panel panel--subtle stack stack--sm">
+  <div class="table-toolbar">
+    <div class="tabs__list" role="tablist" aria-label="Categorias de componentes">
+      <button type="button" class="tabs__tab" role="tab" data-pg-tab="all" aria-selected="true">Todos</button>
+      <button type="button" class="tabs__tab" role="tab" data-pg-tab="actions" aria-selected="false">Ações e badges</button>
+      <button type="button" class="tabs__tab" role="tab" data-pg-tab="forms" aria-selected="false">Formulários</button>
+      <button type="button" class="tabs__tab" role="tab" data-pg-tab="data" aria-selected="false">Dados e KPIs</button>
+      <button type="button" class="tabs__tab" role="tab" data-pg-tab="overlays" aria-selected="false">Overlays</button>
+      <button type="button" class="tabs__tab" role="tab" data-pg-tab="feedback" aria-selected="false">Feedback e estados</button>
+    </div>
+    <div class="field field--inline">
+      <label class="sr-only" for="pg-search">Buscar componente</label>
+      <input id="pg-search" type="search" placeholder="Filtrar componentes…">
+    </div>
   </div>
-</section>
+</div>
 
-<section class="panel stack">
-  <h2>Botões e badges</h2>
+<div id="pg-empty" class="panel empty" hidden>
+  <strong>Nenhum componente encontrado</strong>
+  <p>Tente outro termo ou volte para a aba Todos.</p>
+</div>
+
+<section class="panel stack" data-pg-section data-pg-cat="actions" data-pg-keywords="button botao primary secondary quiet ghost danger disabled loading segmented group">
+  <h2>Botões, grupos e controle segmentado</h2>
   <div class="cluster">
     <button type="button" class="button button--primary">Primário</button>
     <button type="button" class="button">Secundário</button>
     <button type="button" class="button button--quiet">Discreto</button>
+    <button type="button" class="button button--ghost">Fantasma</button>
     <button type="button" class="button button--danger">Destrutivo</button>
     <button type="button" class="button" disabled>Desabilitado</button>
+    <button type="button" class="button button--primary htmx-request" aria-disabled="true">Salvando…</button>
   </div>
+  <div class="cluster">
+    <div class="segmented" role="group" aria-label="Visualização">
+      <button type="button" class="segmented__item" aria-pressed="true">Dia</button>
+      <button type="button" class="segmented__item" aria-pressed="false">Semana</button>
+      <button type="button" class="segmented__item" aria-pressed="false">Lista</button>
+    </div>
+    <div class="button-group" role="group" aria-label="Navegação de data">
+      <button type="button" class="button button--sm">← Anterior</button>
+      <button type="button" class="button button--sm">Hoje</button>
+      <button type="button" class="button button--sm">Próximo →</button>
+    </div>
+  </div>
+  <pre class="code-sample">&lt;button class="button button--primary"&gt;Salvar&lt;/button&gt;
+&lt;div class="segmented"&gt;&lt;a class="segmented__item" aria-current="page"&gt;Dia&lt;/a&gt;&lt;/div&gt;</pre>
+</section>
+
+<section class="panel stack" data-pg-section data-pg-cat="actions" data-pg-keywords="badge status avatar chip filtro">
+  <h2>Badges semânticos, avatares e chips</h2>
   <div class="cluster">
     <span class="badge" data-state="confirmed">Confirmado</span>
     <span class="badge" data-state="waiting">Aguardando</span>
+    <span class="badge" data-state="in_progress">Em atendimento</span>
     <span class="badge" data-state="cancelled">Cancelado</span>
     <span class="badge" data-state="info">Reagendado</span>
     <span class="badge badge--count">12</span>
+    <span class="avatar" aria-hidden="true">BA</span>
+    <span class="avatar avatar--neutral" aria-hidden="true">FC</span>
+    <a class="filter-chip" href="#chips">Dezembro 2026 <span class="filter-chip__x" aria-hidden="true">×</span></a>
   </div>
+  <pre class="code-sample">&lt;span class="badge" data-state="confirmed"&gt;Confirmado&lt;/span&gt;
+&lt;span class="avatar" aria-hidden="true"&gt;BA&lt;/span&gt;</pre>
 </section>
 
-<section class="panel stack">
-  <h2>Tabela responsiva (DataTable)</h2>
+<section class="panel stack" data-pg-section data-pg-cat="forms" data-pg-keywords="form input select textarea erro invalid combobox checkbox">
+  <h2>Campos de formulário, validação e combobox assíncrono</h2>
+  <div class="form-grid">
+    <div class="field">
+      <label for="pg-name">Nome completo</label>
+      <input id="pg-name" type="text" value="María José de la Concepción Fernández-Villaverde">
+      <span class="field__help">Suporta nomes compostos e caracteres acentuados.</span>
+    </div>
+    <div class="field">
+      <label for="pg-err">E-mail (estado de erro)</label>
+      <input id="pg-err" type="email" value="invalido@" aria-invalid="true" aria-describedby="pg-err-msg">
+      <span id="pg-err-msg" class="field__error">Informe um e-mail válido.</span>
+    </div>
+    <div class="field">
+      <label for="pg-money">Valor (BRL)</label>
+      <input id="pg-money" type="text" class="tnum" value="1.250,00" readonly>
+      <span class="field__help">Somente leitura · números tabulares.</span>
+    </div>
+    <div class="field">
+      <label for="dev-cb-a-input">Combobox assíncrono A</label>
+      {{template "client-combobox" (dict "ID" "dev-cb-a")}}
+    </div>
+    <div class="field">
+      <label for="dev-cb-b-input">Combobox assíncrono B</label>
+      {{template "client-combobox" (dict "ID" "dev-cb-b")}}
+    </div>
+  </div>
+  <pre class="code-sample">&lt;div class="field"&gt;&lt;label for="x"&gt;Campo&lt;/label&gt;&lt;input id="x" aria-invalid="true"&gt;&lt;span class="field__error"&gt;Erro&lt;/span&gt;&lt;/div&gt;</pre>
+</section>
+
+<section class="panel stack" data-pg-section data-pg-cat="data" data-pg-keywords="kpi metric strip indicador financeiro tabela datatable">
+  <h2>Faixa financeira (KPI Strip) e MetricCard</h2>
+  <div class="kpi-strip">
+    <article class="kpi-cell">
+      <span class="kpi-cell__label">Faturamento do mês <span class="badge" data-state="confirmed">No prazo</span></span>
+      <span class="kpi-cell__value">R$ 28.450,00</span>
+      <span class="kpi-cell__meta">42 vendas · 36 clientes únicas</span>
+    </article>
+    <article class="kpi-cell">
+      <span class="kpi-cell__label">Recebido no caixa</span>
+      <span class="kpi-cell__value">R$ 24.120,00</span>
+      <progress class="meter meter--positive" value="85" max="100" aria-label="85% recebido">85%</progress>
+      <span class="kpi-cell__meta">85% realizado</span>
+    </article>
+    <article class="kpi-cell">
+      <span class="kpi-cell__label">A receber</span>
+      <span class="kpi-cell__value">R$ 4.330,00</span>
+      <span class="kpi-cell__meta kpi-cell__meta--danger">Vencido: R$ 890,00</span>
+    </article>
+    <article class="kpi-cell">
+      <span class="kpi-cell__label">Ticket médio</span>
+      <span class="kpi-cell__value">R$ 677,38</span>
+      <span class="kpi-cell__meta">Vendas líquidas positivas</span>
+    </article>
+  </div>
+
   <div class="data-table-wrap">
     <table class="data-table">
-      <caption>Exemplo de tabela</caption>
+      <caption>Exemplo de tabela responsiva</caption>
       <thead>
         <tr>
           <th scope="col">Cliente</th>
@@ -59,15 +145,23 @@
       </thead>
       <tbody>
         <tr>
-          <td data-label="Cliente"><span class="data-table__primary">Mariana Souza</span><span class="data-table__sub">mariana@exemplo.local</span></td>
+          <td data-label="Cliente">
+            <div class="person-cell">
+              <span class="avatar" aria-hidden="true">MS</span>
+              <div class="person-cell__body">
+                <span class="data-table__primary">Mariana Souza Albuquerque</span>
+                <span class="data-table__sub">+55 92 98100-0011 · mariana@exemplo.local</span>
+              </div>
+            </div>
+          </td>
           <td data-label="Situação"><span class="badge" data-state="confirmed">Ativo</span></td>
-          <td data-label="Valor" class="data-table__num">R$ 420,00</td>
+          <td data-label="Valor" class="data-table__num">R$ 12.420,00</td>
           <td data-label="Ações" class="data-table__actions">
             <div class="dropdown" data-dropdown>
               <button type="button" class="button button--sm button--quiet" data-dropdown-toggle aria-expanded="false" aria-haspopup="menu">Opções ▾</button>
               <div class="dropdown__menu" role="menu" hidden>
-                <button type="button" class="dropdown__item" role="menuitem">Ver detalhes</button>
-                <button type="button" class="dropdown__item dropdown__item--danger" role="menuitem">Desativar</button>
+                <button type="button" class="dropdown__item" role="menuitem">Ver ficha</button>
+                <button type="button" class="dropdown__item dropdown__item--danger" role="menuitem">Arquivar</button>
               </div>
             </div>
           </td>
@@ -77,26 +171,26 @@
   </div>
 </section>
 
-<section class="panel stack">
-  <h2>Skeleton e banners</h2>
+<section class="panel stack" data-pg-section data-pg-cat="overlays" data-pg-keywords="dialog modal sheet drawer dropdown command palette">
+  <h2>Overlays (Dialog, Sheet, Dropdown e Command Palette)</h2>
+  <div class="cluster">
+    <button type="button" class="button" data-pg-dialog="modal">Abrir Modal</button>
+    <button type="button" class="button" data-pg-dialog="sheet">Abrir Sheet lateral</button>
+    <button type="button" class="button button--quiet" data-pg-toast="Operação concluída com sucesso." data-pg-toast-tone="success">Toast sucesso</button>
+    <button type="button" class="button button--danger" data-pg-toast="Falha simulada ao salvar registro." data-pg-toast-tone="error">Toast erro</button>
+  </div>
+</section>
+
+<section class="panel stack" data-pg-section data-pg-cat="feedback" data-pg-keywords="skeleton loading banner alert empty vazio">
+  <h2>Skeleton, banners e estado vazio</h2>
   <div class="skeleton skeleton--lg"></div>
   <div class="skeleton skeleton--row"></div>
   <div class="alert-banner alert-banner--info">Estamos atualizando seus indicadores.</div>
   <div class="alert-banner alert-banner--error">Não foi possível concluir a operação. Tente novamente.</div>
   <div class="alert-banner alert-banner--success">Alterações salvas com sucesso.</div>
-</section>
-
-<section class="panel stack">
-  <h2>Comboboxes independentes</h2>
-  <div class="form-grid">
-    <div class="field">
-      <label for="dev-cb-a-input">Cliente A</label>
-      {{template "client-combobox" (dict "ID" "dev-cb-a")}}
-    </div>
-    <div class="field">
-      <label for="dev-cb-b-input">Cliente B</label>
-      {{template "client-combobox" (dict "ID" "dev-cb-b")}}
-    </div>
+  <div class="empty">
+    <strong>Nenhum registro para este filtro</strong>
+    <p>Limpe os filtros ativos ou cadastre um novo item.</p>
   </div>
 </section>
 {{end}}

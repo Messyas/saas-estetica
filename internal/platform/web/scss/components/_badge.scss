@@ -1,33 +1,50 @@
 .badge {
   display: inline-flex;
   align-items: center;
-  gap: var(--xs);
-  background: var(--canvas);
+  gap: .35rem;
+  background: var(--surface-subtle);
   color: var(--muted);
-  border: 1px solid transparent;
-  padding: .15rem .6rem;
+  border: 1px solid var(--line);
+  padding: .15rem .55rem;
   border-radius: 999px;
   font-size: var(--micro);
   font-weight: 600;
+  line-height: 1.35;
   white-space: nowrap;
+
+  &::before {
+    content: "";
+    width: .375rem;
+    height: .375rem;
+    border-radius: 999px;
+    background: currentColor;
+    opacity: .8;
+    flex: none;
+  }
+
+  &--plain::before, &--count::before { content: none; }
 
   &[data-state="confirmed"], &[data-state="completed"], &[data-state="active"], &[data-state="ready"], &[data-state="fresh"], &[data-state="sent"], &[data-state="accepted"], &[data-state="resolved"] {
     background: var(--positive-bg);
+    border-color: var(--positive-line);
     color: var(--positive);
   }
 
   &[data-state="waiting"], &[data-state="in_progress"], &[data-state="scheduled"], &[data-state="paused"], &[data-state="stale"], &[data-state="snoozed"], &[data-state="opened"], &[data-state="open"] {
     background: var(--waiting-bg);
+    border-color: var(--waiting-line);
     color: var(--waiting);
   }
 
   &[data-state="cancelled"], &[data-state="no_show"], &[data-state="failed"], &[data-state="unknown"], &[data-state="danger"], &[data-state="unavailable"], &[data-state="skipped"] {
     background: var(--danger-bg);
+    border-color: var(--danger-line);
     color: var(--danger);
   }
 
   &[data-state="info"], &[data-state="rescheduled"] {
     background: var(--info-bg);
+    border-color: var(--info-line);
     color: var(--info);
   }
 
@@ -36,7 +53,28 @@
     justify-content: center;
     padding-inline: .4rem;
     background: var(--tint);
+    border-color: var(--tint-strong);
     color: var(--accent);
     font-variant-numeric: tabular-nums;
   }
+}
+
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 999px;
+  flex: none;
+  background: var(--tint);
+  border: 1px solid var(--tint-strong);
+  color: var(--accent);
+  font-size: .75rem;
+  font-weight: 700;
+  letter-spacing: -.01em;
+  text-transform: uppercase;
+
+  &--sm { width: 1.625rem; height: 1.625rem; font-size: .6875rem; }
+  &--neutral { background: var(--surface-subtle); border-color: var(--line); color: var(--text); }
 }

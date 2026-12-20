@@ -65,7 +65,7 @@ func New(db *sql.DB, log *slog.Logger, secure bool) http.Handler {
 		logger:       log,
 	}
 	m := http.NewServeMux()
-	for _, name := range []string{"ui.css", "proposals.css", "theme.js", "ui.js", "htmx.min.js", "js/dialog.js", "js/combobox.js", "js/dashboard.js"} {
+	for _, name := range []string{"ui.css", "proposals.css", "theme.js", "ui.js", "htmx.min.js", "js/dialog.js", "js/combobox.js", "js/dashboard.js", "js/command.js", "js/playground.js", "js/agenda.js"} {
 		asset := name
 		m.HandleFunc("GET /assets/"+asset, func(w http.ResponseWriter, r *http.Request) {
 			if len(asset) > 3 && asset[len(asset)-3:] == ".js" {

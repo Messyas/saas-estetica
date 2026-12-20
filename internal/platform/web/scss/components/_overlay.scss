@@ -7,20 +7,20 @@ dialog.dialog {
   padding: 0;
   border: 1px solid var(--line-strong);
   border-radius: var(--panel-radius);
-  background: var(--surface);
+  background: var(--surface-elevated);
   color: var(--text);
   box-shadow: var(--shadow-overlay);
   overflow: hidden;
 
   &::backdrop {
-    background: #0d0d1273;
+    background: rgb(10 10 16 / .48);
     backdrop-filter: blur(2px);
   }
 
   &[open] {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
-    animation: dialog-in var(--dur-dialog) var(--ease);
+    animation: dialog-in var(--dur-dialog) var(--ease-out);
   }
 
   &--confirm {
@@ -28,19 +28,29 @@ dialog.dialog {
   }
 
   &--sheet {
-    margin: 0 0 0 auto;
-    height: 100dvh;
-    max-height: 100dvh;
-    width: min(100%, 34rem);
-    border-radius: var(--panel-radius) 0 0 var(--panel-radius);
+    margin: .5rem .5rem .5rem auto;
+    height: calc(100dvh - 1rem);
+    max-height: calc(100dvh - 1rem);
+    width: min(calc(100% - 1rem), 34rem);
+    border-radius: var(--panel-radius);
 
     &[open] {
-      animation: sheet-in var(--dur-sheet) var(--ease);
+      animation: sheet-in var(--dur-sheet) var(--ease-out);
     }
 
     @media (max-width: tokens.$mobile) {
+      margin: auto 0 0 0;
       width: 100%;
-      border-radius: 0;
+      height: auto;
+      max-height: 90dvh;
+      border-inline: 0;
+      border-bottom: 0;
+      border-radius: 1rem 1rem 0 0;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+
+      &[open] {
+        animation: bottom-sheet-in var(--dur-sheet) var(--ease-out);
+      }
     }
   }
 }
@@ -52,9 +62,9 @@ dialog.dialog {
   gap: var(--md);
   padding: var(--md) var(--lg);
   border-bottom: 1px solid var(--line);
-  background: var(--surface);
+  background: var(--surface-elevated);
 
-  h2 { font-size: 1.05rem; margin: 0; }
+  h2 { font-size: 1rem; font-weight: 650; margin: 0; }
 }
 
 .dialog__body {
@@ -81,6 +91,11 @@ dialog.dialog {
 }
 
 @keyframes sheet-in {
-  from { opacity: 0; transform: translateX(16px); }
+  from { opacity: 0; transform: translateX(18px); }
   to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes bottom-sheet-in {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: translateY(0); }
 }

@@ -12,21 +12,26 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--sm);
+  gap: var(--xs) var(--sm);
 }
 
 .filter-chip {
   display: inline-flex;
   align-items: center;
-  gap: var(--xs);
+  gap: .3rem;
   padding: .2rem .6rem;
   border: 1px solid var(--line-strong);
   border-radius: 999px;
   background: var(--surface-subtle);
   font-size: var(--micro);
+  font-weight: 500;
   color: var(--text);
   text-decoration: none;
+  white-space: nowrap;
+  transition: border-color var(--dur-hover) var(--ease), color var(--dur-hover) var(--ease);
+
   &:hover { border-color: var(--accent); color: var(--accent); }
+  &__x { opacity: .65; font-weight: 700; }
 }
 
 .data-table-wrap {
@@ -57,11 +62,11 @@
     background: var(--surface-subtle);
     color: var(--muted);
     font-weight: 600;
-    font-size: var(--micro);
+    font-size: .6875rem;
     text-transform: uppercase;
-    letter-spacing: .03em;
+    letter-spacing: .04em;
     text-align: start;
-    padding: .625rem var(--md);
+    padding: .5625rem var(--md);
     border-bottom: 1px solid var(--line);
     white-space: nowrap;
   }
@@ -100,6 +105,23 @@
     font-size: var(--micro);
     color: var(--muted);
     font-weight: 400;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 24rem;
+  }
+
+  .person-cell {
+    display: flex;
+    align-items: center;
+    gap: .625rem;
+    min-width: 0;
+
+    &__body {
+      min-width: 0;
+      display: grid;
+      gap: 1px;
+    }
   }
 
   @media (max-width: tokens.$mobile) {
@@ -113,8 +135,8 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: var(--sm);
-      padding: var(--xs) 0;
+      gap: var(--md);
+      padding: .3rem 0;
       border-bottom: 0;
       text-align: end;
 
@@ -124,9 +146,14 @@
         font-weight: 600;
         color: var(--muted);
         text-align: start;
+        flex: none;
+        white-space: nowrap;
       }
       &:not([data-label])::before { content: none; }
     }
+    &__sub { max-width: 14rem; }
+    .person-cell { justify-content: flex-end; text-align: end; }
+    .person-cell .avatar { display: none; }
     &__actions { width: 100%; justify-content: flex-end; padding-top: var(--xs); }
   }
 }
