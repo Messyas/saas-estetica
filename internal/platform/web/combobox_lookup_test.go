@@ -55,6 +55,18 @@ func TestClientComboboxLookup2000ClientsAndCrossClinicGuard(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	for _, path := range []string{"/appointments/new?date=2027-01-01&view=week", "/sales/new?month=2027-01"} {
+		t.Run(path, func(t *testing.T) {
+			res := webReq(h, "POST", path, url.Values{"client_search": {"Cliente 2000"}}, cA, false)
+			if res.Code != 200 || !strings.Contains(res.Body.String(), ">Cliente 2000</option>") || strings.Contains(res.Body.String(), ">Cliente 0001</option>") {
+				t.Fatalf("HTML picker cannot reach client 2000: %d", res.Code)
+			}
+			res = webReq(h, "POST", path, url.Values{"client_search": {"Estrangeira"}}, cA, false)
+			if res.Code != 200 || strings.Contains(res.Body.String(), "Cliente Estrangeira") || !strings.Contains(res.Body.String(), `name="client_search"`) {
+				t.Fatal("empty search must allow retry without exposing other clinics")
+			}
+		})
+	}
 	// Initial agenda & billing create forms must NOT dump 2,000 <option> rows, use unique per-instance IDs, and separate fallback/enhanced controls.
 	for _, tc := range []struct {
 		path    string

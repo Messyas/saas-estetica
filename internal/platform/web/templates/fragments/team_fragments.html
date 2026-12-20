@@ -93,13 +93,13 @@
     </label>
     <fieldset class="checkbox-group"{{if .TeamRolesError}} aria-describedby="team-roles-error"{{end}}>
       <legend>Permissões na clínica</legend>
-      <label class="checkbox-row"><input type="checkbox" name="role_owner"> Proprietária (gestão total, equipe e financeiro)</label>
-      <label class="checkbox-row"><input type="checkbox" name="role_operator" checked {{if .TeamRolesError}}aria-invalid="true"{{end}}> Operação (agenda, clientes, catálogo e campanhas)</label>
-      <label class="checkbox-row"><input type="checkbox" name="role_finance"> Financeiro (vendas, pagamentos e relatórios financeiros)</label>
+      <label class="checkbox-row"><input type="checkbox" name="role_owner"{{if .TeamFormRoles.Owner}} checked{{end}}> Proprietária (gestão total, equipe e financeiro)</label>
+      <label class="checkbox-row"><input type="checkbox" name="role_operator"{{if .TeamFormRoles.Operator}} checked{{end}} {{if .TeamRolesError}}aria-invalid="true"{{end}}> Operação (agenda, clientes, catálogo e campanhas)</label>
+      <label class="checkbox-row"><input type="checkbox" name="role_finance"{{if .TeamFormRoles.Finance}} checked{{end}}> Financeiro (vendas, pagamentos e relatórios financeiros)</label>
       {{if .TeamRolesError}}<span id="team-roles-error" class="field__error" role="alert">{{.TeamRolesError}}</span>{{end}}
     </fieldset>
     <div class="dialog__footer">
-      <button type="button" class="button button--quiet" data-dialog-close>Cancelar</button>
+      {{if .Standalone}}<a class="button button--quiet" href="/team">Cancelar</a>{{else}}<button type="button" class="button button--quiet" data-dialog-close>Cancelar</button>{{end}}
       <button type="submit" class="button button--primary">Criar membro</button>
     </div>
   </form>
@@ -123,7 +123,7 @@
       {{if .TeamRolesError}}<span id="team-edit-roles-error" class="field__error" role="alert">{{.TeamRolesError}}</span>{{end}}
     </fieldset>
     <div class="dialog__footer">
-      <button type="button" class="button button--quiet" data-dialog-close>Cancelar</button>
+      {{if .Standalone}}<a class="button button--quiet" href="/team">Cancelar</a>{{else}}<button type="button" class="button button--quiet" data-dialog-close>Cancelar</button>{{end}}
       <button type="submit" class="button button--primary">Salvar papéis</button>
     </div>
   </form>

@@ -5,16 +5,13 @@ Usage:
         --url http://127.0.0.1:8090 --email owner@e2e.local --password <pass> \
         --screenshots docs/screenshots/after
 
-Optional flags:
-    --db-container saas-estetica-test-db --db-name studio_e2e  (enables DB-backed polling transition assertion)
+For isolated data and the worker assertion, run TestBrowserAcceptance from Go.
 """
 from __future__ import annotations
 
 import argparse
 import os
-import subprocess
 import sys
-import time
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -51,16 +48,6 @@ def check_a11y_and_overflow(page: Page, label: str, allow_no_h1: bool = False) -
         raise AssertionError(f"[{label}] DOM/a11y/overflow issues: {issues}")
 
 
-def psql_exec(container: str, db_name: str, sql: str) -> str:
-    res = subprocess.run(
-        ["docker", "exec", "-i", container, "psql", "-U", "postgres", "-d", db_name, "-tAc", sql],
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    return res.stdout.strip()
-
-
 def run_suite(args: argparse.Namespace) -> None:
     out_dir = Path(args.screenshots)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -76,6 +63,8 @@ def run_suite(args: argparse.Namespace) -> None:
             )
             if candidates:
                 launch_kwargs["executable_path"] = str(candidates[0])
+        if os.environ.get("CHROMIUM_PATH"):
+            launch_kwargs["executable_path"] = os.environ["CHROMIUM_PATH"]
         browser = p.chromium.launch(**launch_kwargs)
         context = browser.new_context(viewport={"width": 1440, "height": 900})
         page = context.new_page()
@@ -182,6 +171,7 @@ def run_suite(args: argparse.Namespace) -> None:
         expect(dlg.locator('input[name="email"]')).to_have_value(bad_email)
         expect(dlg.locator('input[name="password"]')).to_have_value("")
         expect(dlg.locator('[aria-invalid="true"]').first).to_be_focused()
+        expect(dlg.locator('input[name="role_operator"]')).not_to_be_checked()
         expect(team_count).to_have_text(str(before_count))
         page.screenshot(path=str(out_dir / "team_modal_error_1440.png"), full_page=False)
 
@@ -223,6 +213,41 @@ def run_suite(args: argparse.Namespace) -> None:
         expect(table.get_by_text(new_email, exact=True)).to_have_count(0)
         expect(team_count).to_have_text(str(before_count + 1))
         page.remove_listener("request", on_req)
+
+        # Private team search must not enter history or query strings.
+        search = page.locator('#team-filters [name="filter_q"]')
+        with page.expect_response(lambda r: r.url.endswith("/team/search") and r.request.method == "POST"):
+            search.fill("private-filter@example.test")
+            search.press("Enter")
+        expect(table).to_contain_text("Nenhum membro encontrado")
+        assert page.url == f"{base}/team"
+
+        # Change filters in place, then verify the next action uses the refreshed context.
+        stamp = (date.today() + timedelta(days=35)).isoformat()
+        page.goto(f"{base}/appointments?view=week")
+        page.locator('#agenda-filters [name="date"]').fill(stamp)
+        add = page.locator('[data-focus-key="agenda-add-btn"]')
+        expect(add).to_have_attribute("hx-get", f"/appointments/new?view=week&date={stamp}&professional_id=0")
+        staff = page.locator('#agenda-filters [name="professional_id"]').select_option(index=2)[0]
+        expect(add).to_have_attribute("hx-get", f"/appointments/new?view=week&date={stamp}&professional_id={staff}")
+        add.click()
+        expect(dlg.locator('[name="filter_view"]')).to_have_value("week")
+        expect(dlg.locator('[name="date"]')).to_have_value(stamp)
+        expect(dlg.locator('[name="professional_id"]')).to_have_value(staff)
+        page.goto(f"{base}/billing")
+        month = (date.today() - timedelta(days=45)).strftime("%Y-%m")
+        page.locator('#billing-filters [name="month"]').fill(month)
+        sale_add = page.locator('[data-focus-key="billing-add-btn"]')
+        expect(sale_add).to_have_attribute("hx-get", f"/sales/new?month={month}&professional_id=0")
+        sale_add.click()
+        expect(dlg.locator('[name="filter_month"]')).to_have_value(month)
+        page.goto(f"{base}/clients")
+        page.locator('#clients-filters [name="month"]').fill(stamp[:7])
+        expect(page.locator("#clients-header")).to_contain_text(stamp[:7])
+        expect(page.locator("#clients-period-notice")).to_contain_text("Mês futuro")
+        page.locator('#clients-filters [name="month"]').fill(month)
+        expect(page.locator("#clients-header")).to_contain_text(month)
+        expect(page.locator("#clients-period-notice")).to_be_empty()
 
         # --- Journey 2: Two independent comboboxes on /_dev/components ---
         dev_resp = page.goto(f"{base}/_dev/components", wait_until="networkidle")
@@ -267,27 +292,26 @@ def run_suite(args: argparse.Namespace) -> None:
         cb_value = dlg.locator("[data-combobox-value]").first
 
         # Out-of-order race: delay query "Cliente 001" longer than "Cliente 0140"
-        race_active = True
+        # Hold A without blocking Playwright's synchronous dispatcher.
+        held: list[Route] = []
 
         def handle_lookup(route: Route) -> None:
-            if not race_active:
-                route.continue_()
-                return
             post_data = route.request.post_data or ""
-            if "Cliente+001" in post_data or "Cliente%20001" in post_data or "Cliente 001" in post_data:
-                time.sleep(0.55)
+            if "Cliente+001" in post_data or "Cliente%20001" in post_data:
+                held.append(route)
+                return
             route.continue_()
 
         page.route("**/clients/lookup", handle_lookup)
-        cb_input.fill("Cliente 001")
-        page.wait_for_timeout(350)  # trigger debounce for query A
+        with page.expect_request("**/clients/lookup"):
+            cb_input.fill("Cliente 001")
         cb_input.fill("Cliente 0140")
         opt_140 = dlg.locator('[data-combobox-option][data-label="Cliente 0140"]')
         expect(opt_140).to_be_visible()
-        # Keep observing briefly to ensure delayed A never overwrites B
-        page.wait_for_timeout(450)
+        assert len(held) == 1
+        held[0].continue_()
+        page.wait_for_load_state("networkidle")
         expect(opt_140).to_be_visible()
-        race_active = False
         page.unroute("**/clients/lookup", handle_lookup)
 
         # Keyboard ArrowDown + Enter selects Cliente 0140; Escape closes listbox without closing modal
@@ -396,10 +420,7 @@ def run_suite(args: argparse.Namespace) -> None:
         assert resp_adm_sum is not None and resp_adm_sum.status == 403
 
         # --- Journey 7: Dashboard self-polling stops when ready ---
-        if args.db_container and args.db_name:
-            month_bucket = date.today().replace(day=1).isoformat()
-            # Force pending state by clearing refresh_state for current month
-            psql_exec(args.db_container, args.db_name, f"DELETE FROM dashboard_refresh_state WHERE projection_kind='clinic_monthly' AND bucket_key='{month_bucket}';")
+        if args.fixture_worker:
             poll_hits = 0
 
             def count_poll(req):
@@ -410,16 +431,12 @@ def run_suite(args: argparse.Namespace) -> None:
             page.on("request", count_poll)
             page.goto(f"{base}/dashboard", wait_until="networkidle")
             expect(page.locator('#dashboard-summary[data-poll="true"]')).to_be_visible()
-            # Publish ready snapshot in DB
-            psql_exec(
-                args.db_container,
-                args.db_name,
-                f"INSERT INTO dashboard_refresh_state(projection_kind, scope_key, bucket_key, published_generation, source_as_of, refreshed_at, status) "
-                f"SELECT 'clinic_monthly', id::text, '{month_bucket}', 99, now(), now(), 'ready' FROM clinics "
-                f"ON CONFLICT (projection_kind, scope_key, bucket_key) DO UPDATE SET refreshed_at=now(), status='ready';",
-            )
+            tick = p.request.new_context().post(args.fixture_worker)
+            assert tick.status == 204
             # Wait for next 5s poll to transition to ready (data-poll removed)
             expect(page.locator('#dashboard-summary:not([data-poll="true"])')).to_be_visible(timeout=12000)
+            expect(page.locator('#dashboard-summary [data-metric="billed"]')).to_have_text("R$ 150,00")
+            assert poll_hits > 0
             hits_when_ready = poll_hits
             # Confirm ZERO further polling requests occur in the next 6 seconds
             page.wait_for_timeout(6000)
@@ -441,7 +458,12 @@ def run_suite(args: argparse.Namespace) -> None:
         nojs_page.goto(f"{base}/appointments/new")
         assert nojs_page.locator("form[action='/appointments'] select[name='client_id']").count() == 1
         nojs_date = (date.today() + timedelta(days=9)).isoformat()
-        nojs_page.locator("select[name='client_id']").select_option(index=1)
+        nojs_page.get_by_role("button", name="Próximos clientes").click()
+        expect(nojs_page.get_by_role("button", name="Clientes anteriores")).to_be_visible()
+        nojs_page.get_by_role('searchbox').fill("Cliente 0140")
+        nojs_page.get_by_role("button", name="Buscar clientes").click()
+        assert "0140" not in nojs_page.url
+        nojs_page.locator("select[name='client_id']").select_option(label="Cliente 0140")
         nojs_page.fill("input[name='date']", nojs_date)
         nojs_page.fill("input[name='start_time']", "14:00")
         nojs_page.fill("input[name='end_time']", "15:00")
@@ -455,7 +477,12 @@ def run_suite(args: argparse.Namespace) -> None:
         nojs_page.goto(f"{base}/sales/new")
         key_val = nojs_page.locator("form[action='/sales'] input[name='idempotency_key']").input_value()
         assert len(key_val) == 32
-        nojs_page.locator("select[name='client_id']").select_option(index=1)
+        nojs_page.get_by_role("button", name="Próximos clientes").click()
+        expect(nojs_page.get_by_role("button", name="Clientes anteriores")).to_be_visible()
+        nojs_page.get_by_role('searchbox').fill("Cliente 0140")
+        nojs_page.get_by_role("button", name="Buscar clientes").click()
+        assert "0140" not in nojs_page.url
+        nojs_page.locator("select[name='client_id']").select_option(label="Cliente 0140")
         nojs_page.click("form[action='/sales'] button[type='submit']")
         nojs_page.wait_for_load_state("load")
         assert "/sales/" in nojs_page.url and not nojs_page.url.endswith("/sales/new"), f"expected redirect to /sales/<id>, got {nojs_page.url}"
@@ -464,7 +491,8 @@ def run_suite(args: argparse.Namespace) -> None:
 
         browser.close()
 
-    print("PLAYWRIGHT ACCEPTANCE SUITE PASSED (all journeys, viewports, dark mode, 200% zoom, out-of-order combobox, 500 retry, polling stop, no-JS booking+sale)")
+    print("Playwright passed, including 720px reflow and HTML booking/sale.")
+    print("DB polling test:", "executed" if args.fixture_worker else "skipped")
 
 
 def main() -> int:
@@ -473,8 +501,7 @@ def main() -> int:
     parser.add_argument("--email", required=True)
     parser.add_argument("--password", required=True)
     parser.add_argument("--screenshots", default="docs/screenshots/after")
-    parser.add_argument("--db-container", default="")
-    parser.add_argument("--db-name", default="")
+    parser.add_argument("--fixture-worker", default="", help=argparse.SUPPRESS)
     args = parser.parse_args()
     run_suite(args)
     return 0

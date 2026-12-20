@@ -1,4 +1,15 @@
-# Test Report — Round 2 Continuation Verification
+# Test report
+
+## Critical fixes after 4f7cb86
+
+[Reproduction commands and rationale](CORRECOES_CRITICAS.md) · [Corrected benchmark](PERFORMANCE_REPORT.md)
+
+- Linux, Go 1.27.5, PostgreSQL 17.10. Build, vet and race-enabled shuffled tests passed across 15 packages. Coverage percentages below belong to an earlier run.
+- TestBrowserAcceptance passed in 52.09 s with Python Playwright 1.62.0 and Chromium 143. The isolated fixture verified the private team search, invalid role state, agenda context, billing month, future month notice, modal and payment journeys, and the worker-backed transition from pending to BRL 150.00. No additional summary requests occurred over six seconds after readiness.
+- With scripting disabled, the browser paged, searched for client 0140 and submitted both operations. PostgreSQL confirmed the annotated booking, two sales (one per path) and one payment for that client.
+- TestScaleHTTPAndProjectionBenchmarks passed in 106.15 s. No production endpoints, external providers or commercial deployment were used. The 720 px viewport check covers layout reflow only. Real browser zoom, assistive technology and visual regression baseline approval remain open.
+
+## Historical round 2 evidence
 
 Executed against real disposable **PostgreSQL 17** (`postgres:17-alpine`) and real headless **Chromium** via Playwright `1.58.0` (dev/test only; zero Node runtime in production).
 
@@ -36,20 +47,18 @@ Executed against real disposable **PostgreSQL 17** (`postgres:17-alpine`) and re
 - `TestFinancialFormsRequireIdempotencyKey` (`internal/architecture_test.go`): walks every HTML file under `platform/web/templates/` and ensures every financial POST form (`/sales`, `/payments`, `/adjustments`, `/consume`) includes `name="idempotency_key"`.
 
 ## 4. Real Browser Acceptance Suite — Playwright (`tests/browser/e2e.py`)
-Command:
-```sh
-uv run --with "playwright==1.58.0" python tests/browser/e2e.py --url http://127.0.0.1:8092 --email owner@e2e.local --password <pass> --screenshots docs/screenshots/after --db-container saas-estetica-test-db --db-name studio_e2e_accept
-```
+The original Docker SQL fixture has been retired. Use TestBrowserAcceptance above. Historical result follows.
+
 Result: **PASS** (exit `0`, disposable DB `studio_e2e_accept`, `152` fictitious clients incl. `Cliente 0140` and long name)
 - **Bug caught & fixed by Playwright:** After saving a form inside `#sheet-dialog` (client edit or billing payment), `dirtyDialogs` was not cleared so pressing `Escape` showed a spurious discard-changes prompt. Fixed via `clearDirtyDialog(dialog)` in `assets/js/dialog.js` and `assets/ui.js` (cleared only on `2xx` responses without `X-Error-Fragment: 1`). Re-run passed cleanly without workarounds.
-- **Journeys verified with `expect(...)` (no fixed flow sleeps):**
+- **Journeys verified with `expect(...)`:**
   - **Team:** 10× modal open/close cycles → `1` POST `/team` request; dirty `Escape` → `#confirm-dialog` cancel keeps open; invalid submit → `aria-invalid` focused, email preserved, password cleared, `#team-count` unchanged; valid create → modal hidden, exact count `1`, `#team-count +1`, opener refocused, persists after reload; active filter + role edit drops row coherently keeping total count.
   - **Combobox:** out-of-order delay (`A` slower than `B` → `B` wins); `ArrowDown+Enter` selects `Cliente 0140`; edit after selection fails `checkValidity()`; `Escape` closes listbox without closing modal; two independent comboboxes on `/_dev/components`.
   - **Clients & Agenda:** modal create while filter active shows out-of-filter toast; sheet edit updates & closes cleanly; `409` conflict keeps modal open preserving `notes`, `start_time`, and selected client.
   - **Billing unstable network:** simulated `500` on `POST /installments/*/payments` preserves the exact 32-hex `idempotency_key`; retry succeeds with zero duplicates, updated balance, and sheet closes cleanly on `Escape`.
   - **Dashboard polling:** pending `/dashboard` polls `/dashboard/summary`; once ready in DB, polling stops with **0** extra requests over the next `6s`.
   - **No-JS (`java_script_enabled=False`):** **completed** appointment booking via `/appointments/new` (`303` persisted) AND **completed** sale via `/sales/new` (`303` to `/sales/{id}` persisted).
-  - **Responsive, theme & zoom:** zero horizontal overflow at `320×800`, `390×844`, `768×1024`, `1440×900`, dark mode persistence, and **200% zoom** (`720px` reflow).
+  - **Responsive, theme & zoom:** zero horizontal overflow at `320×800`, `390×844`, `768×1024`, `1440×900`, dark mode persistence, and **720px reflow**.
 - **Screenshots (fictitious data only):** `docs/screenshots/before/` and `docs/screenshots/after/`.
 
 ## 5. Static Checks, Build & Asset Budgets

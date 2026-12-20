@@ -1,4 +1,8 @@
-# Refactoring Status — Round 2 Continuation Audit (`4abffb7` → HEAD)
+# Estado das correções
+
+A revisão de 4f7cb86 foi tratada em [Correções críticas](CORRECOES_CRITICAS.md). Consulte os [testes atuais](TEST_REPORT.md) e [novas medições](PERFORMANCE_REPORT.md). Permanecem pendentes a avaliação humana da interface, zoom real e carga mista prolongada.
+
+## Histórico da rodada 2 (4abffb7 → 4f7cb86)
 
 Baseline Round 1: `c28dbb2` → `61cab86`
 Round 2 Continuation Spec: `4abffb7` (`AGENTS.md`, `docs/PROMPT_CONTINUACAO.md`, `docs/INTERACOES.md`)
@@ -35,10 +39,10 @@ Stack preserved: Go `1.27.5` · PostgreSQL 17 · `net/http` · `html/template` �
 | Alertas HTMX + badge sidebar OOB + polish Catálogo/Modelos/Campanhas | **VERIFICADO** | `POST /alerts/{id}/resolve|snooze` atualiza `#alerts-panel` + `#nav-alert-badge` OOB; `.data-table` e `.page-header` em Catálogo, Modelos e Campanhas; `_ = r.ParseForm()` removido de `alerts.go` |
 | Dashboards self-polling (`pendente → pronto` para, timeout `12`, erro manual, escopo/MFA) | **VERIFICADO** | `GET /dashboard/summary`, `GET /admin/dashboard/summary`; `TestDashboardSelfPollingStopsOnReadyAndTimeoutAndEnforcesScope`; Playwright confirmou `0` requests após `ready` |
 | Sem JS (conclusão real de agendamento e venda) | **VERIFICADO** | Playwright `java_script_enabled=False`: `GET/POST /appointments/new` (`303` + persistido) e `GET/POST /sales/new` (`303` para `/sales/{id}` + persistido) |
-| Responsividade, claro/escuro e zoom 200% | **VERIFICADO** | Playwright zero overflow horizontal em `320×800`, `390×844`, `768×1024`, `1440×900`, modo escuro persistente e zoom 200% (`720px` reflow); capturas `docs/screenshots/{before,after}/` revisadas |
+| Responsividade, claro/escuro e reflow a 720 px | **VERIFICADO** | Playwright zero overflow horizontal em `320×800`, `390×844`, `768×1024`, `1440×900`, modo escuro persistente e reflow a 720 px (`720px` reflow); capturas `docs/screenshots/{before,after}/` revisadas |
 | Bug UX corrigido na inspeção Playwright: dirty state pós-save em sheet | **VERIFICADO** | `clearDirtyDialog(dialog)` em `assets/js/dialog.js` + `assets/ui.js` após `2xx` sem `X-Error-Fragment`; `Escape` fecha imediatamente após salvar em Clientes e Financeiro |
 | Orçamento de assets comprimidos | **VERIFICADO** | `ui.css` = **`5.37 KiB`** gzip (`<= 20 KiB`); JS inicial total = **`24.72 KiB`** gzip (`<= 30 KiB`); rotas frias `32.06–34.53 KiB` gzip |
-| Benchmarks separados (SQL, HTTP TTFB, escrita→worker→visível, bytes por rota) | **VERIFICADO** | `TestScaleHTTPAndProjectionBenchmarks` em Postgres 17 (`100` clínicas / `10k` clientes / `100k` agendamentos / `50k` vendas); detalhes em [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md) |
+| Benchmark da rodada 2 | **SUBSTITUÍDO** | Tempo de handler em memória e HTTP 200 não comprovam TTFB ou consistência. Ver seção 4 de [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md) |
 | Fluxos externos de produção (TLS real, ARM64 VPS, OIDC real, SMTP/WhatsApp real) | **PENDENTE** | Fora do escopo local desta rodada (sem deploy, sem envio externo real) |
 | Cobertura de erros de rede SMTP real em `internal/messaging` (`37.9%`) | **PENDENTE** | Apenas captura loopback testada localmente |
-| Auditoria manual completa com leitor de tela (NVDA/VoiceOver) | **PENDENTE** | Contratos ARIA, foco, teclado e zoom 200% verificados via DOM/Playwright |
+| Auditoria manual completa com leitor de tela (NVDA/VoiceOver) | **PENDENTE** | Contratos ARIA, foco, teclado e reflow a 720 px verificados via DOM/Playwright |

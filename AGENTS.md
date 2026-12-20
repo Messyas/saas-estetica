@@ -1,5 +1,7 @@
 # SaaS de estética • Instruções para agentes
 
+Leia [Correções críticas](docs/CORRECOES_CRITICAS.md) antes de implementar. O registro explica as decisões posteriores a 4f7cb86 e os testes que precisam continuar passando. Trate os itens anteriores já corrigidos como regressões a verificar.
+
 **Decisão de produto para UI** — Leia [INTERACOES.md](docs/INTERACOES.md) antes de alterar a interface. JavaScript local é permitido e esperado para entregar fluidez de SPA com Go, HTMX e SCSS. Evite frameworks pesados. A meta é qualidade de interação dentro do orçamento de bytes. Teste o caminho com JS como experiência principal.
 
 **Antes de qualquer implementação**, leia [a arquitetura](docs/ARCHITECTURE.md), [o plano de execução](docs/IMPLEMENTATION.md), [os requisitos do MVP](docs/MVP.md), [a matriz de testes](docs/TESTING.md), [o design system](docs/DESIGN_SYSTEM.md), [os dashboards e desempenho](docs/DASHBOARDS.md), [as tabelas e paginação](docs/TABLES.md), [a estrutura](docs/ESTRUTURA.md), [o guia](docs/GUIA.md) e consulte [o catálogo](docs/COMPONENTES.md). O catálogo lista referências externas. Só considere implementado o que encontrar e verificar no repositório.

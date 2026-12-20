@@ -49,6 +49,8 @@ type view struct {
 	TeamFilteredCount                         int
 	TeamHasFilter                             bool
 	TeamQuery, TeamRole, TeamStatus           string
+	Standalone                                bool
+	TeamFormRoles                             identity.Roles
 	TeamFormEmail                             string
 	TeamEmailError                            string
 	TeamPasswordError                         string
@@ -89,6 +91,8 @@ type view struct {
 	AgendaTotal                               int
 	AgendaAttended                            int
 	AgendaCompleted                           int
+	ClientPicker                              clients.Page
+	ClientSearch                              string
 	AgendaClients                             []clients.Summary
 	Appointment                               AppointmentView
 	AppointmentForm                           AppointmentFormView
@@ -225,6 +229,7 @@ func (v view) ActiveSection() string {
 }
 
 func render(w http.ResponseWriter, status int, v view) {
+	v.Standalone = true
 	renderFragment(w, status, "layout.html", v)
 }
 

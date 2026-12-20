@@ -109,7 +109,7 @@
       <input id="client-notes" name="notes" value="{{.ClientForm.Notes}}" maxlength="2000">
     </label>
     <div class="dialog__footer">
-      <button type="button" class="button button--quiet" data-dialog-close>Cancelar</button>
+      {{if .Standalone}}<a class="button button--quiet" href="/clients">Cancelar</a>{{else}}<button type="button" class="button button--quiet" data-dialog-close>Cancelar</button>{{end}}
       <button type="submit" class="button button--primary">Salvar cliente</button>
     </div>
   </form>

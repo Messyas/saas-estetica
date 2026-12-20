@@ -47,22 +47,20 @@ type SaleFormView struct {
 	Notes          string
 }
 
-func (a *app) loadBillingRefs(r *http.Request, account identity.AccountSummary) ([]catalog.Professional, []catalog.Item, []clients.Summary, error) {
+func (a *app) loadBillingRefs(r *http.Request, account identity.AccountSummary) ([]catalog.Professional, []catalog.Item, clients.Page, error) {
 	profs, err := a.catalog.ListProfessionals(r.Context(), account.ClinicID, true)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, clients.Page{}, err
 	}
 	items, err := a.catalog.ListItems(r.Context(), account.ClinicID, true)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, clients.Page{}, err
 	}
-	clientPage, err := a.clients.ListPage(r.Context(), a.pager, account.ClinicID, roleScope(account.Roles), clients.Filter{
-		Status: "active", Sort: "name", Limit: pagination.DefaultLimit,
-	})
+	clientPage, err := a.clientPickerPage(r, account)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, clients.Page{}, err
 	}
-	return profs, items, clientPage.Items, nil
+	return profs, items, clientPage, nil
 }
 
 func (a *app) buildBillingView(r *http.Request, account identity.AccountSummary, filter billing.Filter) (view, error) {
@@ -92,7 +90,7 @@ func (a *app) buildBillingView(r *http.Request, account identity.AccountSummary,
 	v.SaleFilter = filter
 	v.Professionals = profs
 	v.CatalogItems = items
-	v.AgendaClients = cliList
+	v.AgendaClients = cliList.Items
 	return v, nil
 }
 
@@ -145,8 +143,20 @@ func (a *app) saleNewPage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if r.Method == http.MethodPost {
+		r.Body = http.MaxBytesReader(w, r.Body, 8192)
+		if err := r.ParseForm(); err != nil {
+			reject(w, fault.CodeInvalidForm, "clients.picker", 400)
+			return
+		}
+	}
 	profs, items, cliList, err := a.loadBillingRefs(r, account)
 	if err != nil {
+		var issue *fault.Error
+		if errors.As(err, &issue) && issue.Status < 500 {
+			respond(w, issue)
+			return
+		}
 		unavailable(w, fault.CodeDatabaseQueryFailed, "billing.sale_new", err)
 		return
 	}
@@ -172,7 +182,9 @@ func (a *app) saleNewPage(w http.ResponseWriter, r *http.Request) {
 	v.SaleFilter = billing.Filter{Month: month, ProfessionalID: profID}
 	v.Professionals = profs
 	v.CatalogItems = items
-	v.AgendaClients = cliList
+	v.AgendaClients = cliList.Items
+	v.ClientPicker = cliList
+	v.ClientSearch = r.PostForm.Get("client_search")
 	v.SaleIdempotencyKey = saleKey
 	v.SaleForm = SaleFormView{
 		ProfessionalID: profID,
@@ -221,7 +233,7 @@ func (a *app) renderSaleCreateError(w http.ResponseWriter, r *http.Request, acco
 	v.SaleFilter = filter
 	v.Professionals = profs
 	v.CatalogItems = items
-	v.AgendaClients = cliList
+	v.AgendaClients = cliList.Items
 	v.SaleForm = form
 	v.SaleIdempotencyKey = idemKey
 	v.Error = publicMessage(issue.Code, issue.Status)
@@ -249,6 +261,10 @@ func (a *app) saleCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	filter := readBillingFilterPost(r)
+	if len(r.PostForm["client_id"]) != 1 {
+		reject(w, fault.CodeInvalidForm, "clients.selection", 400)
+		return
+	}
 	clientID, _ := strconv.ParseInt(r.PostForm.Get("client_id"), 10, 64)
 	profID, _ := strconv.ParseInt(r.PostForm.Get("professional_id"), 10, 64)
 	itemID, _ := strconv.ParseInt(r.PostForm.Get("catalog_item_id"), 10, 64)

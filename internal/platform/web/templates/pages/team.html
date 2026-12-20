@@ -20,9 +20,9 @@
 <section class="panel stack" aria-labelledby="members-heading">
   <div class="table-toolbar">
     <h2 id="members-heading" data-list-heading tabindex="-1">Membros da clínica</h2>
-    <form id="team-filters" class="filter-bar" method="get" action="/team"
-          hx-get="/team" hx-trigger="change, submit" hx-sync="this:replace"
-          hx-target="#team-table" hx-select="#team-table" hx-swap="outerHTML" hx-replace-url="true">
+    <form id="team-filters" class="filter-bar" method="post" action="/team/search"
+          hx-post="/team/search" hx-trigger="change, submit" hx-sync="this:replace"
+          hx-target="#team-table" hx-select="#team-table" hx-swap="outerHTML">
       <label class="field field--inline">Buscar
         <input name="filter_q" value="{{.TeamQuery}}" placeholder="E-mail" autocomplete="off">
       </label>

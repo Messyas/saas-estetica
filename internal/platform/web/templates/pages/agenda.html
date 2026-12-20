@@ -1,5 +1,5 @@
 {{define "agenda"}}
-<div class="page-header">
+<div id="agenda-header" class="page-header">
   <div class="page-header__titles">
     <small>{{if .Demo}}Demonstração · Dados fictícios{{else}}Visão geral{{end}}</small>
     <h1>{{if .AgendaHeading}}{{.AgendaHeading}}{{else}}Agenda de hoje{{end}}</h1>
@@ -17,9 +17,9 @@
       </div>
       {{if and (or .Roles.Owner .Roles.Operator) .Professionals .CatalogItems .AgendaClients}}
         <a class="button button--primary button--sm"
-           href="/appointments/new?date={{.AgendaDate}}&amp;professional_id={{.AgendaProfID}}"
+           href="/appointments/new?view={{.AgendaView}}&amp;date={{.AgendaDate}}&amp;professional_id={{.AgendaProfID}}"
            data-focus-key="agenda-add-btn"
-           hx-get="/appointments/new?date={{.AgendaDate}}&amp;professional_id={{.AgendaProfID}}"
+           hx-get="/appointments/new?view={{.AgendaView}}&amp;date={{.AgendaDate}}&amp;professional_id={{.AgendaProfID}}"
            hx-target="#modal-dialog [data-dialog-body]"
            hx-swap="innerHTML">Novo agendamento</a>
       {{end}}
@@ -60,7 +60,7 @@
     {{else if .AgendaDate}}
       <form id="agenda-filters" class="filter-bar" method="get" action="/appointments"
             hx-get="/appointments" hx-trigger="change, submit" hx-sync="this:replace"
-            hx-target="#agenda-results" hx-select="#agenda-results" hx-swap="outerHTML" hx-replace-url="true">
+            hx-target="#agenda-results" hx-select="#agenda-results" hx-select-oob="#agenda-header" hx-swap="outerHTML" hx-replace-url="true">
         <input type="hidden" name="view" value="{{.AgendaView}}">
         <label class="field field--inline">Data
           <input type="date" name="date" value="{{.AgendaDate}}">

@@ -1,5 +1,5 @@
 {{define "clients"}}
-<div class="page-header">
+<div id="clients-header" class="page-header">
   <div class="page-header__titles">
     <small>Relacionamento · Mês {{.ClientTracking.Month}}{{if .ClientTracking.CutoffDate}} (corte {{.ClientTracking.CutoffDate}}){{end}}</small>
     <h1>Clientes</h1>
@@ -17,12 +17,12 @@
 </div>
 {{template "feedback" .}}
 {{if .Notice}}<p role="status" class="notice notice--positive">{{.Notice}}</p>{{end}}
-{{if .ClientTracking.IsFuture}}<p role="status" class="notice">Mês futuro selecionado: dados de presença, compra e saldo não são exibidos como realizados.</p>{{end}}
+<div id="clients-period-notice">{{if .ClientTracking.IsFuture}}<p role="status" class="notice">Mês futuro selecionado: dados de presença, compra e saldo não são exibidos como realizados.</p>{{end}}</div>
 <section class="panel stack" aria-labelledby="clients-list-heading">
   <h2 id="clients-list-heading" data-list-heading tabindex="-1">Acompanhamento mensal</h2>
   <form id="clients-filters" class="form form--wide" method="post" action="/clients/search"
         hx-post="/clients/search" hx-trigger="change, submit" hx-sync="this:replace"
-        hx-target="#clients-results" hx-select="#clients-results" hx-swap="outerHTML">
+        hx-target="#clients-results" hx-select="#clients-results" hx-select-oob="#clients-header,#clients-period-notice" hx-swap="outerHTML">
     <div class="filter-bar">
       <label class="field field--inline">Buscar
         <input name="q" value="{{.ClientTrackingFilter.Query}}" placeholder="Nome, telefone ou e-mail" autocomplete="off">

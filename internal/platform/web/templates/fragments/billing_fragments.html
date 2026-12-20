@@ -86,7 +86,7 @@
       <h2 id="sales-heading" data-list-heading tabindex="-1">Vendas confirmadas</h2>
       <form id="billing-filters" class="filter-bar" method="get" action="/billing"
             hx-get="/billing" hx-trigger="change, submit" hx-sync="this:replace"
-            hx-target="#billing-workspace" hx-select="#billing-workspace" hx-swap="outerHTML" hx-replace-url="true">
+            hx-target="#billing-workspace" hx-select="#billing-workspace" hx-select-oob="#billing-header" hx-swap="outerHTML" hx-replace-url="true">
         <label class="field field--inline">Mês
           <input type="month" name="month" value="{{.SaleFilter.Month}}">
         </label>
@@ -167,7 +167,7 @@
       <input id="sale-notes" name="notes" value="{{.SaleForm.Notes}}" maxlength="1000">
     </label>
     <div class="dialog__footer">
-      <button type="button" class="button button--quiet" data-dialog-close>Cancelar</button>
+      {{if .Standalone}}<a class="button button--quiet" href="/billing">Cancelar</a>{{else}}<button type="button" class="button button--quiet" data-dialog-close>Cancelar</button>{{end}}
       <button type="submit" class="button button--primary">Confirmar venda</button>
     </div>
   </form>
@@ -182,7 +182,10 @@
   </div>
 </div>
 <section class="panel stack">
-  {{if and .Professionals .CatalogItems .AgendaClients}}
+  {{template "client-picker-search" .}}
+  {{if and .Professionals .CatalogItems (not .AgendaClients)}}
+    <p role="status">Nenhum cliente encontrado. Ajuste a busca ou cadastre um cliente.</p>
+  {{else if and .Professionals .CatalogItems .AgendaClients}}
     {{template "sale-create-form" .}}
   {{else}}
     <div class="empty stack">

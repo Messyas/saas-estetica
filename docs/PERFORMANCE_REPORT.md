@@ -1,6 +1,6 @@
 # Performance Report — Database, Scale Benchmark & Asset Budgets
 
-Measured on real disposable **PostgreSQL 17** (`postgres:17-alpine`) on local Windows development hardware.
+Historical sections 1–3 measured on real disposable **PostgreSQL 17** (`postgres:17-alpine`) on local Windows development hardware.
 
 ## 1. Monthly Client Tracking (`internal/clients/tracking.go` — `TrackMonth`)
 
@@ -50,37 +50,33 @@ Fixture: `100` clinics · `10,000` clients · `100,000` appointments · `50,000`
 | `ui.js` (ES entry) + `js/dialog.js` + `js/combobox.js` + `js/dashboard.js` | `7.39 KiB` | — |
 | **Total Initial JS (all eager scripts & imports)** | **`24.56 KiB`** (`25,152 B`) | `<= 30 KiB` |
 
-## 4. Separated HTTP, SQL, Projection & Cold-Cache Route Budgets (Round 2)
+## 4. Corrected HTTP and projection benchmark
 
-Command:
-```sh
-RUN_SCALE_BENCH=1 go test -v -count=1 -timeout=15m ./internal/platform/web -run '^TestScaleHTTPAndProjectionBenchmarks$'
-```
+Measured during the fixes based on `4f7cb86` on Linux, Go 1.27.5 and disposable PostgreSQL 17.10. [Commands and maintenance notes](CORRECOES_CRITICAS.md). The earlier handler recorder measured synchronous execution in memory. Its timing and the previous 32.60 ms projection claim are withdrawn.
 
-Fixture: `100` clinics · `10,000` clients · `100,000` appointments · `50,000` confirmed sales over `24` months · seeded in `13.162s` · `10` concurrent workers · `200` reads per measurement after warmup (PostgreSQL 17 disposable local container).
+The fixture contains 100 clinics, 10,000 clients, 100,000 appointments and 50,000 confirmed sales distributed across 720 days. Read tests warm up precomputed projections. Each row uses 200 successful reads across 10 concurrent workers sharing the relevant account, not ten independent account sessions. No HTTP errors were observed. The store timings include pool waits and row scanning.
 
-| Layer | Operation | p50 | p95 | Target |
-| --- | --- | ---: | ---: | --- |
-| Isolated SQL | `GetClinicDashboard` (200 ops, 10 conc) | `6.95 ms` | `28.40 ms` | `p95 <= 50 ms` |
-| Isolated SQL | `GetAdminDashboard` (200 ops, 10 conc) | `4.79 ms` | `16.75 ms` | `p95 <= 50 ms` |
-| Authenticated HTTP TTFB | `GET /dashboard` (200 ops, 10 conc) | `9.32 ms` | `37.27 ms` | `p95 <= 200 ms` |
-| Authenticated HTTP TTFB | `GET /dashboard/summary` (200 ops, 10 conc) | `9.27 ms` | `47.51 ms` | `p95 <= 200 ms` |
-| Authenticated HTTP TTFB | `GET /admin/dashboard` (200 ops, 10 conc) | `8.17 ms` | `26.81 ms` | `p95 <= 200 ms` |
-| Authenticated HTTP TTFB | `GET /clients` (200 ops, 10 conc) | `20.49 ms` | `54.64 ms` | `p95 <= 200 ms` |
-| Authenticated HTTP TTFB | `GET /billing` (200 ops, 10 conc) | `26.86 ms` | `62.02 ms` | `p95 <= 200 ms` |
-| Write → Worker → Visible | Sale insert → `ProcessOnce` → `GET /dashboard/summary` (10 runs) | `31.78 ms` | `32.60 ms` | `<= 30 s` (excl. scheduler idle interval) |
+| Operation | p50 (ms) | p95 (ms) | p99 (ms) |
+|---|---:|---:|---:|
+| Clinic store | 3.52 | 12.33 | 21.82 |
+| Admin store | 1.47 | 4.02 | 9.85 |
+| TTFB /dashboard | 6.42 | 18.34 | 20.84 |
+| TTFB /dashboard/summary | 6.62 | 16.72 | 20.71 |
+| TTFB /admin/dashboard | 5.55 | 12.93 | 17.09 |
+| TTFB /clients | 17.95 | 29.72 | 33.20 |
+| TTFB /billing | 17.17 | 26.51 | 28.77 |
 
-### Cold-Cache Gzip Bytes per Route (`HTML + ui.css + all eager JS`)
+The test uses httptest.NewServer over loopback TCP with authenticated cookies. httptrace.GotFirstResponseByte timestamps the first byte of the response, including headers. Response bodies are drained for connection reuse. Redirects and failed requests fail the benchmark. These are local server observations without external network, TLS or reverse proxy.
 
-| Route | HTML (gzip) | Total Cold (gzip) |
-| --- | ---: | ---: |
-| `/dashboard` | `2,679 B` | **`32.53 KiB`** (`33,313 B`) |
-| `/team` | `2,957 B` | **`32.80 KiB`** (`33,591 B`) |
-| `/clients` | `4,725 B` | **`34.53 KiB`** (`35,359 B`) |
-| `/appointments` | `2,731 B` | **`32.58 KiB`** (`33,365 B`) |
-| `/billing` | `3,683 B` | **`33.51 KiB`** (`34,317 B`) |
-| `/admin/dashboard` | `2,191 B` | **`32.06 KiB`** (`32,825 B`) |
+### Commit to the expected amount in HTML
 
-## 5. Remaining Measurement Notes
-- Localhost SQL latency is well below budget; production VPS ARM64 + TLS + reverse-proxy TTFB should be re-measured during deployment verification.
-- `TrackMonth` aggregates within a single clinic; for extreme clinics (>50,000 clients), a future monthly materialized read model can further reduce `TrackMonth` below 10 ms.
+| Projection | p50 | p95 | Target |
+|---|---:|---:|---:|
+| Clinic | 4.987 s | 5.190 s | 30 s |
+| Admin | 10.030 s | 10.102 s | 60 s |
+
+Each of ten sequential transactions inserts a confirmed sale of BRL 101.37 and invalidates the relevant buckets atomically. A separate dashboard worker ticks every five seconds. The clinic projection schedules the admin aggregate. A probe checks the exact billed amount at the authenticated summary endpoints about every 200 ms. The admin expectation includes the other 99 seeded projections. A successful HTTP status with stale data cannot complete the sample.
+
+Nearest-rank p95 is the maximum of ten observations. This small serial test measures commit to observable HTML, excluding browser rendering and the application's full mixed worker workload. The browser test separately verifies that polling actually stops. Repeat at sustained concurrent write load before drawing production conclusions.
+
+The same run estimated initial assets by gzip compression of the served files. CSS was 5,482 bytes and initial JS was 25,206 bytes. These are size estimates, not wire captures. The final standalone form changes were verified separately by browser tests.

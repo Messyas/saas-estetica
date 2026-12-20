@@ -47,10 +47,21 @@ func TestTeamReferenceScreenFlows(t *testing.T) {
 		"password": {secretPass},
 	}, cOwner, true)
 	badBody := wBad.Body.String()
+	if strings.Contains(badBody, " checked") {
+		t.Error("validation silently granted a role")
+	}
+	invalid := webReq(h, "POST", "/team", url.Values{"email": {"invalid"}, "password": {secretPass}, "role_finance": {"on"}}, cOwner, true)
+	if !strings.Contains(invalid.Body.String(), `name="role_finance" checked`) || strings.Contains(invalid.Body.String(), `name="role_operator" checked`) {
+		t.Error("validation changed submitted finance role")
+	}
 	if wBad.Code != 400 || wBad.Header().Get("X-Error-Fragment") != "1" || !strings.Contains(badBody, `aria-invalid="true"`) || !strings.Contains(badBody, "nova-op@example.test") || strings.Contains(badBody, secretPass) {
 		t.Fatalf("invalid HTMX team create mishandled: code=%d xErr=%q leakedPass=%v", wBad.Code, wBad.Header().Get("X-Error-Fragment"), strings.Contains(badBody, secretPass))
 	}
 
+	plain := webReq(h, "POST", "/team", url.Values{"email": {"invalid"}, "password": {secretPass}, "role_finance": {"on"}}, cOwner, false)
+	if plain.Code < 400 || !strings.Contains(plain.Body.String(), `name="role_finance" checked`) || strings.Contains(plain.Body.String(), secretPass) {
+		t.Fatal("plain HTML lost the chosen role or exposed password")
+	}
 	// HTMX valid submit updates #team-table + OOB #team-count=2 + closeOverlay & showToast via HX-Trigger-After-Swap.
 	wOK := webReq(h, "POST", "/team", url.Values{
 		"email":         {"nova-op@example.test"},
@@ -63,7 +74,7 @@ func TestTeamReferenceScreenFlows(t *testing.T) {
 	}
 
 	// Query/role filtering works server-side and displays filtered count.
-	wFilt := webReq(h, "GET", "/team?q=nova-op&role=operator&status=active", nil, cOwner, false)
+	wFilt := webReq(h, "POST", "/team/search", url.Values{"filter_q": {"nova-op"}, "filter_role": {"operator"}, "filter_status": {"active"}}, cOwner, false)
 	if wFilt.Code != 200 || !strings.Contains(wFilt.Body.String(), "nova-op@example.test") || !strings.Contains(wFilt.Body.String(), `id="team-filtered-count"`) || !strings.Contains(wFilt.Body.String(), "Exibindo 1 de 2 membros.") || strings.Contains(wFilt.Body.String(), `data-member-row="`+strconv.FormatInt(sumOwner.AccountID, 10)+`"`) {
 		t.Fatalf("team filter failed: code=%d", wFilt.Code)
 	}

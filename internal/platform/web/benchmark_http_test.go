@@ -5,18 +5,22 @@ import (
 	"compress/gzip"
 	"context"
 	"database/sql"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/http/httptrace"
 	"net/url"
 	"os"
 	"slices"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"estetica/internal/catalog"
 	"estetica/internal/dashboard"
 	"estetica/internal/identity"
 	"estetica/internal/platform/database"
@@ -34,9 +38,9 @@ func gzipSize(data []byte) int {
 }
 
 // TestScaleHTTPAndProjectionBenchmarks measures separately:
-//  1. Isolated SQL read p50/p95
+//  1. Store latency including pool waits and scanning
 //  2. Authenticated HTTP TTFB p50/p95 (200 reads, 10 concurrent workers)
-//  3. End-to-end write -> worker -> visible projection consolidation delay
+//  3. Commit to exact billed amount in authenticated HTML (independent 5s projection worker)
 //  4. Cold-cache gzip bytes per route (HTML + ui.css + all eagerly loaded JS)
 //
 // Run with: RUN_SCALE_BENCH=1 go test -v -count=1 -timeout=15m ./internal/platform/web -run '^TestScaleHTTPAndProjectionBenchmarks$'
@@ -50,20 +54,22 @@ func TestScaleHTTPAndProjectionBenchmarks(t *testing.T) {
 	}
 	t.Setenv("MFA_KEY", "0123456789abcdef0123456789abcdef")
 
-	const schema = "studio_scale_http_bench"
+	schema := "studio_scale_http_" + strconv.FormatInt(time.Now().UnixNano(), 10)
 	admin, err := sql.Open("postgres", dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer admin.Close()
 	ctx := context.Background()
-	_, _ = admin.ExecContext(ctx, "DROP SCHEMA IF EXISTS "+schema+" CASCADE")
 	if _, err := admin.ExecContext(ctx, "CREATE SCHEMA "+schema); err != nil {
 		t.Fatal(err)
 	}
 	defer admin.ExecContext(ctx, "DROP SCHEMA IF EXISTS "+schema+" CASCADE")
 
-	u, _ := url.Parse(dsn)
+	u, err := url.Parse(dsn)
+	if err != nil {
+		t.Fatal("invalid disposable database URL")
+	}
 	q := u.Query()
 	q.Set("search_path", schema)
 	u.RawQuery = q.Encode()
@@ -144,7 +150,9 @@ func TestScaleHTTPAndProjectionBenchmarks(t *testing.T) {
 		VALUES('admin_period', 'monthly', $1, 1, now(), now(), 'ready')`, monthBucket); err != nil {
 		t.Fatal(err)
 	}
-	_, _ = db.ExecContext(ctx, "ANALYZE")
+	if _, err = db.ExecContext(ctx, "ANALYZE"); err != nil {
+		t.Fatal(err)
+	}
 	t.Logf("FIXTURE seeded (100 clinics, 10k clients, 100k appointments, 50k sales) in %s", time.Since(seedStart).Round(time.Millisecond))
 
 	// Create owner linked to clinic 1 + platform admin with MFA.
@@ -168,7 +176,7 @@ func TestScaleHTTPAndProjectionBenchmarks(t *testing.T) {
 	}
 	cAdm := enableMFAForTest(t, h, "bench-admin@example.test", pass)
 
-	measure := func(label string, total, workers int, fn func() error) {
+	measure := func(label string, total, workers int, fn func() (time.Duration, error)) {
 		per := total / workers
 		lats := make([]time.Duration, 0, total)
 		var mu sync.Mutex
@@ -179,12 +187,12 @@ func TestScaleHTTPAndProjectionBenchmarks(t *testing.T) {
 				defer wg.Done()
 				local := make([]time.Duration, 0, per)
 				for i := 0; i < per; i++ {
-					s := time.Now()
-					if err := fn(); err != nil {
+					elapsed, err := fn()
+					if err != nil {
 						t.Errorf("%s failed: %v", label, err)
 						return
 					}
-					local = append(local, time.Since(s))
+					local = append(local, elapsed)
 				}
 				mu.Lock()
 				lats = append(lats, local...)
@@ -192,31 +200,66 @@ func TestScaleHTTPAndProjectionBenchmarks(t *testing.T) {
 			}()
 		}
 		wg.Wait()
-		slices.Sort(lats)
-		p50 := lats[len(lats)/2]
-		p95 := lats[(len(lats)*95)/100]
-		t.Logf("%-40s (%d ops, %d conc): p50=%-10s p95=%s", label, len(lats), workers, p50.Round(10*time.Microsecond), p95.Round(10*time.Microsecond))
+		if len(lats) != total {
+			t.Fatalf("%s: %d/%d successful samples", label, len(lats), total)
+		}
+		reportTimings(t, label, lats, workers)
 	}
 
 	// 1. Isolated SQL read latency
-	_, _ = dashboard.GetClinicDashboard(ctx, db, 1, "UTC", curMonth, now, true)
-	_, _ = dashboard.GetAdminDashboard(ctx, db, curMonth, now, true)
-	measure("SQL GetClinicDashboard", 200, 10, func() error {
+	if _, err := dashboard.GetClinicDashboard(ctx, db, 1, "UTC", curMonth, now, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := dashboard.GetAdminDashboard(ctx, db, curMonth, now, true); err != nil {
+		t.Fatal(err)
+	}
+	measure("Store GetClinicDashboard", 200, 10, func() (time.Duration, error) {
+		start := time.Now()
 		_, err := dashboard.GetClinicDashboard(ctx, db, 1, "UTC", curMonth, now, true)
-		return err
+		return time.Since(start), err
 	})
-	measure("SQL GetAdminDashboard", 200, 10, func() error {
+	measure("Store GetAdminDashboard", 200, 10, func() (time.Duration, error) {
+		start := time.Now()
 		_, err := dashboard.GetAdminDashboard(ctx, db, curMonth, now, true)
-		return err
+		return time.Since(start), err
 	})
 
-	// 2. Authenticated full HTTP TTFB (includes session auth, DB read, html/template rendering)
-	httpGet := func(path string, ck *http.Cookie) (int, []byte) {
-		req := httptest.NewRequest("GET", path, nil)
+	// 2. Real TCP loopback. Drain the response for connection reuse, but record only the first byte.
+	server := httptest.NewServer(h)
+	defer server.Close()
+	client := server.Client()
+	client.Timeout = 10 * time.Second
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	get := func(path string, ck *http.Cookie) (time.Duration, []byte, error) {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, server.URL+path, nil)
+		if err != nil {
+			return 0, nil, err
+		}
 		req.AddCookie(ck)
-		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, req)
-		return rec.Code, rec.Body.Bytes()
+		var first atomic.Int64
+		start := time.Now()
+		trace := &httptrace.ClientTrace{GotFirstResponseByte: func() { first.CompareAndSwap(0, int64(time.Since(start))) }}
+		res, err := client.Do(req.WithContext(httptrace.WithClientTrace(req.Context(), trace)))
+		if err != nil {
+			return 0, nil, err
+		}
+		defer res.Body.Close()
+		body, err := io.ReadAll(res.Body)
+		if err != nil {
+			return 0, nil, err
+		}
+		if res.StatusCode != http.StatusOK || first.Load() == 0 {
+			return 0, nil, fmt.Errorf("unexpected HTTP status %d or missing first byte for %s", res.StatusCode, path)
+		}
+		return time.Duration(first.Load()), body, nil
+	}
+	mustGet := func(path string, ck *http.Cookie) []byte {
+		t.Helper()
+		_, body, err := get(path, ck)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return body
 	}
 	for _, tc := range []struct {
 		label string
@@ -229,42 +272,76 @@ func TestScaleHTTPAndProjectionBenchmarks(t *testing.T) {
 		{"HTTP GET /clients", "/clients?month=" + curMonth, cOwner},
 		{"HTTP GET /billing", "/billing?month=" + curMonth, cOwner},
 	} {
-		if code, _ := httpGet(tc.path, tc.ck); code != 200 {
-			t.Fatalf("warmup %s got %d", tc.path, code)
-		}
-		path, ck := tc.path, tc.ck
-		measure(tc.label, 200, 10, func() error {
-			if code, _ := httpGet(path, ck); code != 200 {
-				return sql.ErrNoRows
-			}
-			return nil
+		mustGet(tc.path, tc.ck)
+		measure("TTFB "+tc.label, 200, 10, func() (time.Duration, error) {
+			d, _, err := get(tc.path, tc.ck)
+			return d, err
 		})
 	}
 
-	// 3. End-to-end write -> worker tick -> visible projection consolidation delay
-	var cliID, profID int64
-	_ = db.QueryRowContext(ctx, `SELECT id FROM clients WHERE clinic_id=1 LIMIT 1`).Scan(&cliID)
-	_ = db.QueryRowContext(ctx, `SELECT id FROM professionals WHERE clinic_id=1 LIMIT 1`).Scan(&profID)
-	worker := dashboard.NewWorker(db, time.Now)
-	lagLats := make([]time.Duration, 0, 10)
-	for i := 0; i < 10; i++ {
-		start := time.Now()
-		if _, err := db.ExecContext(ctx, `INSERT INTO sales(clinic_id, client_id, professional_id, status, gross_cents, discount_cents, net_cents, confirmed_at) VALUES(1, $1, $2, 'confirmed', 10000, 0, 10000, now())`, cliID, profID); err != nil {
-			t.Fatal(err)
-		}
-		if err := markDirtyTest(ctx, db, dashboard.KindClinicMonthly, "1", monthBucket); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := worker.ProcessOnce(ctx, 20); err != nil {
-			t.Fatal(err)
-		}
-		if code, _ := httpGet("/dashboard/summary?month="+curMonth, cOwner); code != 200 {
-			t.Fatalf("summary after reconcile got %d", code)
-		}
-		lagLats = append(lagLats, time.Since(start))
+	// 3. Observe the exact committed amount through both authenticated HTML fragments.
+	// Run the dashboard queue independently at the default application cadence.
+	var base, other int64
+	if err := db.QueryRowContext(ctx, `SELECT COALESCE(sum(net_cents),0) FROM sales WHERE clinic_id=1 AND status='confirmed' AND confirmed_at >= $1 AND confirmed_at < $2`, time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC), time.Date(now.Year(), now.Month()+1, 1, 0, 0, 0, 0, time.UTC)).Scan(&base); err != nil {
+		t.Fatal(err)
 	}
-	slices.Sort(lagLats)
-	t.Logf("%-40s (10 runs): p50=%-10s p95=%s", "E2E write->worker->summary visible", lagLats[len(lagLats)/2].Round(10*time.Microsecond), lagLats[(len(lagLats)*95)/100].Round(10*time.Microsecond))
+	if err := db.QueryRowContext(ctx, `SELECT COALESCE(sum(billed_cents),0) FROM dashboard_clinic_monthly WHERE clinic_id<>1 AND month_start=$1`, monthBucket).Scan(&other); err != nil {
+		t.Fatal(err)
+	}
+	workerCtx, stop := context.WithCancel(ctx)
+	done := make(chan struct{})
+	failures := make(chan error, 1)
+	go func() {
+		defer close(done)
+		worker := dashboard.NewWorker(db, time.Now)
+		ticker := time.NewTicker(5 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-workerCtx.Done():
+				return
+			case <-ticker.C:
+				tick, cancel := context.WithTimeout(workerCtx, 20*time.Second)
+				_, err := worker.ProcessOnce(tick, 20)
+				cancel()
+				if err != nil {
+					failures <- err
+					return
+				}
+			}
+		}
+	}()
+	defer func() { stop(); <-done }()
+	var localLag, adminLag []time.Duration
+	for i := 1; i <= 10; i++ {
+		const delta = 10137
+		if err := insertMeasuredSale(ctx, db, now, delta); err != nil {
+			t.Fatal(err)
+		}
+		start := time.Now()
+		want := base + int64(i)*delta
+		for len(adminLag) < i || len(localLag) < i {
+			select {
+			case err := <-failures:
+				t.Fatal(err)
+			case <-time.After(200 * time.Millisecond):
+			}
+			if time.Since(start) > 65*time.Second {
+				t.Fatalf("sample %d timed out waiting for clinic %d or admin %d", i, want, want+other)
+			}
+			if len(localLag) < i && showsBilled(mustGet("/dashboard/summary?month="+curMonth, cOwner), want) {
+				localLag = append(localLag, time.Since(start))
+			}
+			if len(adminLag) < i && showsBilled(mustGet("/admin/dashboard/summary?month="+curMonth, cAdm), want+other) {
+				adminLag = append(adminLag, time.Since(start))
+			}
+		}
+	}
+	reportTimings(t, "Commit to clinic HTML", localLag, 1)
+	reportTimings(t, "Commit to admin HTML", adminLag, 1)
+	if localLag[len(localLag)-1] > 30*time.Second || adminLag[len(adminLag)-1] > 60*time.Second {
+		t.Error("projection freshness exceeded target")
+	}
 
 	// 4. Cold-cache gzip bytes per route (HTML + ui.css + all eagerly loaded JS)
 	assets := []string{"/assets/ui.css", "/assets/htmx.min.js", "/assets/theme.js", "/assets/ui.js", "/assets/js/dialog.js", "/assets/js/combobox.js", "/assets/js/dashboard.js"}
@@ -295,10 +372,7 @@ func TestScaleHTTPAndProjectionBenchmarks(t *testing.T) {
 		{"/billing?month=" + curMonth, cOwner},
 		{"/admin/dashboard?month=" + curMonth, cAdm},
 	} {
-		code, body := httpGet(tc.path, tc.ck)
-		if code != 200 {
-			t.Fatalf("gzip route %s returned %d", tc.path, code)
-		}
+		body := mustGet(tc.path, tc.ck)
 		hGz := gzipSize(body)
 		t.Logf("ROUTE %-34s html_gz=%5d B total_cold_gz=%5d B (%.2f KiB)", tc.path, hGz, hGz+cssGz+jsGz, float64(hGz+cssGz+jsGz)/1024)
 	}
@@ -313,6 +387,34 @@ func markDirtyTest(ctx context.Context, db *sql.DB, kind, scopeKey, bucketKey st
 	}
 	defer func() { _ = tx.Rollback() }()
 	if err := dashboard.MarkDirtyTx(ctx, tx, kind, scopeKey, bucketKey); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func reportTimings(t *testing.T, label string, samples []time.Duration, workers int) {
+	t.Helper()
+	slices.Sort(samples)
+	percentile := func(p int) time.Duration { return samples[(p*len(samples)+99)/100-1].Round(10 * time.Microsecond) }
+	t.Logf("%s (%d ops, %d conc): p50=%s p95=%s p99=%s", label, len(samples), workers, percentile(50), percentile(95), percentile(99))
+}
+
+func showsBilled(body []byte, cents int64) bool {
+	return bytes.Contains(body, []byte(`data-metric="billed">`+catalog.FormatMoneyBRL(cents)+`</span>`))
+}
+
+func insertMeasuredSale(ctx context.Context, db *sql.DB, at time.Time, amount int64) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	_, err = tx.ExecContext(ctx, `INSERT INTO sales(clinic_id,client_id,professional_id,status,gross_cents,discount_cents,net_cents,confirmed_at)
+ VALUES(1,(SELECT min(id) FROM clients WHERE clinic_id=1),(SELECT min(id) FROM professionals WHERE clinic_id=1),'confirmed',$1,0,$1,$2)`, amount, at)
+	if err != nil {
+		return err
+	}
+	if err = dashboard.MarkClinicBillingBucketsTx(ctx, tx, 1, "UTC", at); err != nil {
 		return err
 	}
 	return tx.Commit()

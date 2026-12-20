@@ -34,3 +34,21 @@
   </div>
 </div>
 {{end}}
+
+{{define "client-picker-search"}}
+<noscript>
+  <form method="post" class="filter-bar">
+    <label class="field">Busque o cliente antes de preencher os demais campos
+      <input type="search" name="client_search" value="{{.ClientSearch}}" autocomplete="off">
+    </label>
+    <button type="submit" class="button">Buscar clientes</button>
+  </form>
+  {{if or .ClientPicker.HasPrev .ClientPicker.HasNext}}
+    <form method="post" class="cluster">
+      <input type="hidden" name="client_search" value="{{.ClientSearch}}">
+      {{if .ClientPicker.HasPrev}}<button class="button" name="client_before" value="{{.ClientPicker.PrevCursor}}">Clientes anteriores</button>{{end}}
+      {{if .ClientPicker.HasNext}}<button class="button" name="client_after" value="{{.ClientPicker.NextCursor}}">Próximos clientes</button>{{end}}
+    </form>
+  {{end}}
+</noscript>
+{{end}}

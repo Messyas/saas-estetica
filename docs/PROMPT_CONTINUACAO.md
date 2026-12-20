@@ -4,7 +4,9 @@ Copie a partir da linha seguinte ou peça ao agente que execute este arquivo.
 
 ---
 
-Atue como engenheiro sênior de produto, Go/PostgreSQL e frontend acessível no Messyas/saas-estetica. Implemente as correções no código e comprove o resultado no navegador. Leia AGENTS.md e docs/INTERACOES.md integralmente, siga os documentos vinculados e compare a branch atual com os achados de 61cab86. Preserve mudanças existentes. Reproduza antes de alterar. Entregue código funcional, testes e evidências. Continue pelas etapas sem parar na elaboração de um plano.
+Leia [Correções críticas](CORRECOES_CRITICAS.md) antes de implementar. O registro explica as decisões posteriores a 4f7cb86 e os testes que precisam continuar passando. Trate os itens anteriores já corrigidos como regressões a verificar.
+
+Atue como engenheiro sênior de produto, Go/PostgreSQL e frontend acessível no Messyas/saas-estetica. Implemente as correções no código e comprove o resultado no navegador. Leia AGENTS.md e docs/INTERACOES.md integralmente, siga os documentos vinculados e compare a branch atual com o registro das correções críticas. Preserve mudanças existentes. Reproduza antes de alterar. Entregue código funcional, testes e evidências. Continue pelas etapas sem parar na elaboração de um plano.
 
 **JavaScript está autorizado e é esperado.** Queremos a fluidez das boas SPAs usando Go, html/template, HTMX local, JavaScript modular e SCSS por componente. Evite frameworks pesados. Mantenha 30 KiB gzip de JS inicial e 20 KiB de CSS. Use inglês para código e diagnósticos, textos de interface localizados. Mantenha desenvolvimento local, sem deploy, CI/CD novo, disparos reais ou dados pessoais em capturas.
 

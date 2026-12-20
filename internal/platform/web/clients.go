@@ -684,3 +684,18 @@ func (a *app) clientsLookup(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write([]byte(buf.String()))
 }
+
+// clientPickerPage keeps the plain HTML path bounded. Only the search routes
+// consume picker filters, never a financial or scheduling mutation.
+func (a *app) clientPickerPage(r *http.Request, account identity.AccountSummary) (clients.Page, error) {
+	f := clients.Filter{Status: "active", Sort: "name", Limit: pagination.DefaultLimit}
+	if r.Method == http.MethodPost && (r.URL.Path == "/appointments/new" || r.URL.Path == "/sales/new") {
+		req, err := pagination.ParseRequest("", "name", r.PostForm.Get("client_after"), r.PostForm.Get("client_before"), []string{"name"})
+		if err != nil {
+			return clients.Page{}, err
+		}
+		f.Query = strings.TrimSpace(r.PostForm.Get("client_search"))
+		f.Dir, f.Cursor = req.Dir, req.Cursor
+	}
+	return a.clients.ListPage(r.Context(), a.pager, account.ClinicID, roleScope(account.Roles), f)
+}

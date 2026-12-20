@@ -160,7 +160,7 @@
       <input id="appt-notes" name="notes" value="{{.AppointmentForm.Notes}}" maxlength="1000">
     </label>
     <div class="dialog__footer">
-      <button type="button" class="button button--quiet" data-dialog-close>Cancelar</button>
+      {{if .Standalone}}<a class="button button--quiet" href="/appointments">Cancelar</a>{{else}}<button type="button" class="button button--quiet" data-dialog-close>Cancelar</button>{{end}}
       <button type="submit" class="button button--primary">Agendar</button>
     </div>
   </form>
@@ -175,7 +175,10 @@
   </div>
 </div>
 <section class="panel stack">
-  {{if and .Professionals .CatalogItems .AgendaClients}}
+  {{template "client-picker-search" .}}
+  {{if and .Professionals .CatalogItems (not .AgendaClients)}}
+    <p role="status">Nenhum cliente encontrado. Ajuste a busca ou cadastre um cliente.</p>
+  {{else if and .Professionals .CatalogItems .AgendaClients}}
     {{template "appointment-create-form" .}}
   {{else}}
     <div class="empty stack">

@@ -221,14 +221,14 @@ func (a *app) agendaPage(w http.ResponseWriter, r *http.Request) {
 	render(w, http.StatusOK, v)
 }
 
-func (a *app) loadAppointmentFormRefs(r *http.Request, account identity.AccountSummary) ([]catalog.Professional, []catalog.Item, []clients.Summary, error) {
+func (a *app) loadAppointmentFormRefs(r *http.Request, account identity.AccountSummary) ([]catalog.Professional, []catalog.Item, clients.Page, error) {
 	profs, err := a.catalog.ListProfessionals(r.Context(), account.ClinicID, true)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, clients.Page{}, err
 	}
 	allItems, err := a.catalog.ListItems(r.Context(), account.ClinicID, true)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, clients.Page{}, err
 	}
 	var services []catalog.Item
 	for _, it := range allItems {
@@ -236,13 +236,11 @@ func (a *app) loadAppointmentFormRefs(r *http.Request, account identity.AccountS
 			services = append(services, it)
 		}
 	}
-	clientPage, err := a.clients.ListPage(r.Context(), a.pager, account.ClinicID, roleScope(account.Roles), clients.Filter{
-		Status: "active", Sort: "name", Limit: pagination.DefaultLimit,
-	})
+	clientPage, err := a.clientPickerPage(r, account)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, clients.Page{}, err
 	}
-	return profs, services, clientPage.Items, nil
+	return profs, services, clientPage, nil
 }
 
 func (a *app) appointmentNewPage(w http.ResponseWriter, r *http.Request) {
@@ -250,8 +248,20 @@ func (a *app) appointmentNewPage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if r.Method == http.MethodPost {
+		r.Body = http.MaxBytesReader(w, r.Body, 8192)
+		if err := r.ParseForm(); err != nil {
+			reject(w, fault.CodeInvalidForm, "clients.picker", 400)
+			return
+		}
+	}
 	profs, services, cliList, err := a.loadAppointmentFormRefs(r, account)
 	if err != nil {
+		var issue *fault.Error
+		if errors.As(err, &issue) && issue.Status < 500 {
+			respond(w, issue)
+			return
+		}
 		unavailable(w, fault.CodeDatabaseQueryFailed, "appointments.new", err)
 		return
 	}
@@ -278,7 +288,9 @@ func (a *app) appointmentNewPage(w http.ResponseWriter, r *http.Request) {
 	v.AgendaProfID = profID
 	v.Professionals = profs
 	v.CatalogItems = services
-	v.AgendaClients = cliList
+	v.AgendaClients = cliList.Items
+	v.ClientPicker = cliList
+	v.ClientSearch = r.PostForm.Get("client_search")
 	v.AppointmentForm = AppointmentFormView{
 		ProfessionalID: profID,
 		Date:           dateStr,
@@ -308,7 +320,7 @@ func (a *app) renderAppointmentCreateError(w http.ResponseWriter, r *http.Reques
 	v.AgendaProfID = filterProfID
 	v.Professionals = profs
 	v.CatalogItems = services
-	v.AgendaClients = cliList
+	v.AgendaClients = cliList.Items
 	v.AppointmentForm = form
 	v.Error = publicMessage(issue.Code, issue.Status)
 	w.Header().Set("HX-Retarget", "#modal-dialog [data-dialog-body]")
@@ -344,6 +356,10 @@ func (a *app) appointmentBook(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 4096)
 	if err := r.ParseForm(); err != nil {
 		reject(w, fault.CodeInvalidForm, "appointments.book", http.StatusBadRequest)
+		return
+	}
+	if len(r.PostForm["client_id"]) != 1 {
+		reject(w, fault.CodeInvalidForm, "clients.selection", 400)
 		return
 	}
 	clientID, _ := strconv.ParseInt(r.PostForm.Get("client_id"), 10, 64)

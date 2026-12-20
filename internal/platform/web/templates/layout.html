@@ -14,7 +14,7 @@
     {{if .Admin}}{{template "admin-navigation" .}}{{else if or .Clinic .DevComponents}}{{template "navigation" .}}{{end}}
     <main class="workspace" id="agenda">
       {{template "topbar" .}}
-      <div class="workspace__body stack">
+      <div class="workspace__body stack"{{if or .TeamNew .TeamRolesPage .ClientNew .AppointmentNew .SaleNew}} hx-disable{{end}}>
         {{if .AdminClinics}}{{template "admin-clinics" .}}
         {{else if .Admin}}{{template "admin" .}}
         {{else if .DevComponents}}{{template "dev-components" .}}

@@ -1,5 +1,7 @@
 # Interações fluidas com Go, HTMX e JavaScript
 
+Leia [Correções críticas](CORRECOES_CRITICAS.md) antes de implementar. O registro explica as decisões posteriores a 4f7cb86 e os testes que precisam continuar passando. Trate os itens anteriores já corrigidos como regressões a verificar.
+
 Decisão do produto · JavaScript local é bem-vindo. Queremos a continuidade de uma SPA ao abrir fichas, cadastrar, pesquisar e voltar. Go entrega HTML e decide permissões, regras e persistência. HTMX troca regiões. JS controla interações no navegador. SCSS por componente controla apresentação. Evite runtime pesado, roteador e cópia global dos dados do servidor.
 
 Este guia descreve trabalho a executar sobre a revisão de `61cab86`. **Trechos são exemplos de integração**, com rotas e campos novos indicados como propostas. Confira a versão atual antes de editar. Consulte [design](DESIGN_SYSTEM.md), [código e licenças](COMPONENTES.md), [referências](UI_ENGINEERING.md), [tabelas](TABLES.md) e [testes](TESTING.md).

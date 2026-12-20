@@ -17,7 +17,7 @@
       <div class="metrics metrics--hero">
         <article class="metric metric--hero">
           <div class="metric__header"><span class="metric__label">Faturamento do mês</span></div>
-          <span class="metric__value">{{moneyBRL .DashboardSnap.MonthBilledCents}}</span>
+          <span class="metric__value" data-metric="billed">{{moneyBRL .DashboardSnap.MonthBilledCents}}</span>
           <span class="metric__meta">Competência · {{.DashboardSnap.MonthDistinctBuyers}} compradores únicos</span>
         </article>
         <article class="metric metric--hero">
@@ -95,7 +95,7 @@
     <div class="metrics metrics--hero">
       <article class="metric metric--hero">
         <div class="metric__header"><span class="metric__label">Faturamento agregado das clínicas (BRL)</span></div>
-        <span class="metric__value">{{moneyBRL .AdminSnap.BilledCents}}</span>
+        <span class="metric__value" data-metric="billed">{{moneyBRL .AdminSnap.BilledCents}}</span>
       </article>
       <article class="metric metric--hero">
         <div class="metric__header"><span class="metric__label">Recebido agregado das clínicas (BRL)</span></div>
