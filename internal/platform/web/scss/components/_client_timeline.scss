@@ -1,0 +1,35 @@
+.client-timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    position: relative;
+    display: grid;
+    gap: var(--xs);
+    padding-inline-start: 1.5rem;
+    padding-block-end: var(--lg);
+  }
+  li:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: .375rem;
+    inset-block: .625rem -.625rem;
+    border-inline-start: 1px solid var(--line-strong);
+  }
+  li::after {
+    content: "";
+    position: absolute;
+    inset-inline-start: .125rem;
+    inset-block-start: .35rem;
+    inline-size: .55rem;
+    block-size: .55rem;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 3px var(--surface);
+  }
+  time, small { color: var(--muted); font-size: var(--caption); }
+  time, &__amount { font-variant-numeric: tabular-nums; }
+  &__amount { margin-inline-start: auto; }
+  a { font-size: var(--caption); padding-block: .25rem; }
+}

@@ -184,6 +184,10 @@ func TestCareBrowser(t *testing.T) {
 	if _, err := db.Exec("INSERT INTO clients(clinic_id,name) VALUES($1,'Lia Alves')", clinic); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := db.Exec(`INSERT INTO audit_events(clinic_id,actor_account_id,action,resource_type,resource_id,created_at)
+ SELECT $1,1,'client.updated','client',1,now()-i*interval '1 day' FROM generate_series(1,28) i`, clinic); err != nil {
+		t.Fatal(err)
+	}
 	workerCtx, stop := context.WithCancel(t.Context())
 	done := make(chan struct{})
 	go func() { defer close(done); care.Store{DB: db, Members: "1:1"}.RunMedia(workerCtx, slog.Default()) }()

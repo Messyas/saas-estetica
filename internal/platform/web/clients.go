@@ -433,7 +433,7 @@ func (a *app) buildClientDetailView(r *http.Request, account identity.AccountSum
 	v.ClientSection = section
 	v.ClientSheet = r.Header.Get("HX-Request") == "true"
 	v.CareEnabled = a.care.Enabled(clinic, account.AccountID)
-	v.ClientSections = []clientSection{{"overview", "Resumo"}, {"profile", "Cadastro"}, {"visits", "Agendamentos"}, {"communication", "Comunicação"}}
+	v.ClientSections = []clientSection{{"overview", "Resumo"}, {"timeline", "Histórico"}, {"profile", "Cadastro"}, {"visits", "Agendamentos"}, {"communication", "Comunicação"}}
 	if account.Roles.CanAccessFinance() {
 		v.ClientSections = append(v.ClientSections, clientSection{"finance", "Financeiro"}, clientSection{"packages", "Pacotes"})
 	} else if section == "finance" || section == "packages" {
@@ -443,7 +443,7 @@ func (a *app) buildClientDetailView(r *http.Request, account identity.AccountSum
 	switch section {
 	case "profile", "communication":
 		v.Client, err = a.clients.GetDetail(ctx, clinic, id)
-	case "overview", "visits", "finance", "packages":
+	case "overview", "timeline", "visits", "finance", "packages":
 		v.Client, err = a.clients.Header(ctx, clinic, id)
 	default:
 		return view{}, fault.New(fault.CodeInvalidForm, "clients.section", 400, nil)
@@ -453,6 +453,8 @@ func (a *app) buildClientDetailView(r *http.Request, account identity.AccountSum
 	}
 	loc := dashboard.LoadLocation(account.Timezone)
 	switch section {
+	case "timeline":
+		v.ClientTimeline, err = a.clientTimeline(r, account, id, loc)
 	case "overview":
 		now := time.Now().In(loc)
 		next, e := a.appointments.NextByClient(ctx, clinic, id, now)

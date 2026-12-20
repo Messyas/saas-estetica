@@ -95,6 +95,7 @@ type view struct {
 	ClientNameError                           string
 	ClientSection                             string
 	ClientSections                            []clientSection
+	ClientTimeline                            timelineView
 	ClientSheet                               bool
 	ClientPackages                            []billing.Entitlement
 	NextVisit                                 AgendaRow

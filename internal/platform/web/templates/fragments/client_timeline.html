@@ -1,0 +1,42 @@
+{{define "client-timeline"}}
+<section class="stack" aria-labelledby="timeline-heading" {{if .ClientSheet}}hx-target="#sheet-dialog [data-dialog-body]" hx-swap="innerHTML" hx-sync="this:replace"{{end}}>
+  <div class="stack stack--sm">
+    <h3 id="timeline-heading">Histórico da cliente</h3>
+    <nav class="cluster" aria-label="Filtrar histórico">
+      {{range .ClientTimeline.Filters}}
+        <a class="button button--sm {{if eq $.ClientTimeline.Kind .Key}}button--primary{{else}}button--quiet{{end}}"
+           {{if eq $.ClientTimeline.Kind .Key}}aria-current="page"{{end}}
+           href="/clients/{{$.Client.ID}}?section=timeline&amp;kind={{.Key}}"
+           {{if $.ClientSheet}}hx-get="/clients/{{$.Client.ID}}/detail?section=timeline&amp;kind={{.Key}}"{{end}}>{{.Label}}</a>
+      {{end}}
+    </nav>
+  </div>
+  {{if .ClientTimeline.Items}}
+    <ol class="client-timeline" role="list">
+      {{range .ClientTimeline.Items}}
+        <li data-event="{{.Source}}-{{.ID}}">
+          <time datetime="{{.Timestamp}}">{{.LocalTime}}</time>
+          <div class="cluster">
+            <strong>{{.Title}}</strong>
+            {{if and (ge .Source 3) (le .Source 5)}}<strong class="client-timeline__amount">{{moneyBRL .Amount}}</strong>{{end}}
+          </div>
+          <div class="cluster">
+            <small>{{if .Actor}}Conta #{{.Actor}}{{else}}Autoria não registrada{{end}}</small>
+            {{if eq .Source 2}}<a href="/appointments/{{.Reference}}">Ver reserva #{{.Reference}}</a>
+            {{else if ge .Source 3}}<a href="/sales/{{.Reference}}">Ver venda #{{.Reference}}</a>{{end}}
+          </div>
+        </li>
+      {{end}}
+    </ol>
+    {{if or .ClientTimeline.Newer .ClientTimeline.Older}}
+      <nav class="cluster" aria-label="Páginas do histórico">
+        {{if .ClientTimeline.Newer}}<a class="button button--quiet" href="/clients/{{.Client.ID}}{{.ClientTimeline.Newer}}" {{if .ClientSheet}}hx-get="/clients/{{.Client.ID}}/detail{{.ClientTimeline.Newer}}"{{end}}>Mais recentes</a>{{end}}
+        {{if .ClientTimeline.Older}}<a class="button button--quiet" href="/clients/{{.Client.ID}}{{.ClientTimeline.Older}}" {{if .ClientSheet}}hx-get="/clients/{{.Client.ID}}/detail{{.ClientTimeline.Older}}"{{end}}>Mais antigos</a>{{end}}
+      </nav>
+    {{end}}
+  {{else}}
+    <p role="status">Nenhum evento neste filtro.</p>
+    <a href="/clients/{{.Client.ID}}?section=timeline" {{if .ClientSheet}}hx-get="/clients/{{.Client.ID}}/detail?section=timeline"{{end}}>Ver todo o histórico</a>
+  {{end}}
+</section>
+{{end}}
