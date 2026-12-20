@@ -8,6 +8,7 @@ A base é funcional para autenticação e demonstração visual; **os módulos c
 
 | Documento | Finalidade |
 |---|---|
+| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Fronteiras Go, SOLID, estilo Google, persistência separada e desempenho medido |
 | [IMPLEMENTATION.md](docs/IMPLEMENTATION.md) | Inventário real, arquitetura, modelo lógico, rotas e fases de entrega |
 | [MVP.md](docs/MVP.md) | Requisitos e regras de agenda, clientes, campanhas anuais, mensagens, alertas, faturamento, identidade e catálogo |
 | [TESTING.md](docs/TESTING.md) | TDD Red/Green/Refactor, testes unitários, integração, race, segurança, browser e critérios de aceite por requisito |
@@ -48,7 +49,7 @@ Abrir http://localhost:8080/login com o e-mail usado no comando. Não há conta 
 
 ## Sem Docker
 
-Use o Go indicado em go.mod e PostgreSQL em banco dedicado, com permissão de criar tabelas. Exporte DATABASE_URL no ambiente, com parâmetros de TLS apropriados e connect_timeout=5. Execute go run ./cmd/web create-user "Minha clínica" "profissional@example.org" recebendo uma senha de uma linha na entrada padrão. Inicie com APP_ENV=local go run ./cmd/web apenas em loopback. A aplicação cria as tabelas iniciais de maneira idempotente. Antes de alterar o modelo, adotar migrações versionadas.
+Use o Go indicado em go.mod e PostgreSQL em banco dedicado, com permissão de criar tabelas. Exporte DATABASE_URL no ambiente, com parâmetros de TLS apropriados e connect_timeout=5. Execute go run ./cmd/web create-user "Minha clínica" "profissional@example.org" recebendo uma senha de uma linha na entrada padrão. Inicie com APP_ENV=local go run ./cmd/web apenas em loopback. A aplicação aplica a baseline SQL versionada em internal/platform/database/migrations, com ledger transacional. Novas alterações entram em novas versões; não editar uma migração já aplicada.
 
 ## Acesso e operação
 

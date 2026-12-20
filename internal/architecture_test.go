@@ -1,0 +1,55 @@
+package internal_test
+
+import (
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"io/fs"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// Persistence can use SQL; transport must use typed queries instead of issuing SQL itself.
+func TestDependencyBoundaries(t *testing.T) {
+	for _, root := range []string{"identity", "platform/database", "platform/web"} {
+		if err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+				return nil
+			}
+			f, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
+			if err != nil {
+				return err
+			}
+			if root != "platform/web" {
+				for _, imp := range f.Imports {
+					switch strings.Trim(imp.Path.Value, "\"") {
+					case "net/http", "html/template", "estetica/internal/platform/web":
+						t.Errorf("%s: persistence/domain must not import %s", path, imp.Path.Value)
+					}
+				}
+			} else {
+				ast.Inspect(f, func(n ast.Node) bool {
+					if call, ok := n.(*ast.CallExpr); ok {
+						if sel, ok := call.Fun.(*ast.SelectorExpr); ok {
+							switch sel.Sel.Name {
+							case "Exec", "ExecContext", "Query", "QueryContext", "QueryRow", "QueryRowContext":
+								// URL.Query and template execution aren't database operations.
+								if sel.Sel.Name != "Query" || len(call.Args) != 0 {
+									t.Errorf("%s: SQL operation %s belongs in a typed persistence component", path, sel.Sel.Name)
+								}
+							}
+						}
+					}
+					return true
+				})
+			}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

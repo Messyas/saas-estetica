@@ -15,6 +15,8 @@ import (
 	"syscall"
 	"time"
 
+	"estetica/internal/identity"
+	"estetica/internal/platform/database"
 	"estetica/internal/platform/fault"
 	"estetica/internal/platform/web"
 
@@ -54,7 +56,7 @@ func run(ctx context.Context, logger *slog.Logger, args []string, input io.Reade
 	if err != nil {
 		return fault.New(fault.CodeDatabaseUnavailable, "startup.database_ping", 503, err)
 	}
-	if err = web.Migrate(db); err != nil {
+	if err = database.Migrate(ctx, db); err != nil {
 		var issue *fault.Error
 		if errors.As(err, &issue) {
 			return issue
@@ -69,7 +71,7 @@ func run(ctx context.Context, logger *slog.Logger, args []string, input io.Reade
 		if !scanner.Scan() {
 			return fault.New(fault.CodePasswordInputRequired, "cli.read_password", 400, scanner.Err())
 		}
-		if err = web.Create(db, args[1], args[2], scanner.Text()); err != nil {
+		if err = identity.NewStore(db).Create(ctx, args[1], args[2], scanner.Text()); err != nil {
 			var issue *fault.Error
 			if errors.As(err, &issue) {
 				return issue

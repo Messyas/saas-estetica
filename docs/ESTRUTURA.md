@@ -9,9 +9,11 @@ O projeto tem um executável web. Go renderiza HTML no servidor, Sass compila o 
 | [cmd/](../cmd/) | Pontos de entrada dos executáveis. |
 | [cmd/web/](../cmd/web/) | Inicialização HTTP, TLS, conexão com PostgreSQL, criação de conta e teste de negociação TLS. |
 | [internal/](../internal/) | Código Go de uso interno. Novos módulos de negócio podem entrar aqui quando houver uma funcionalidade concreta. |
-| [internal/platform/](../internal/platform/) | Infraestrutura compartilhada. Contém os pacotes web e fault. |
+| [internal/identity/](../internal/identity/) | Política de senha, criação de conta, Store/Tx e consultas tipadas de autenticação, MFA, OAuth e e-mail. Sem dependência HTTP/UI. |
+| [internal/platform/](../internal/platform/) | Infraestrutura compartilhada: database, web e fault. |
+| [internal/platform/database/](../internal/platform/database/) | Runner de migrations, ledger e arquivos SQL em migrations/, incluindo baseline 0001_auth.sql. |
 | [internal/platform/fault/](../internal/platform/fault/) | Códigos de erro tipados, contexto de operação e registro seguro de causas. Veja [ERROR_HANDLING.md](ERROR_HANDLING.md). |
-| [internal/platform/web/](../internal/platform/web/) | Rotas, renderização, sessões, login, segundo fator, Google, e-mail e testes ao lado do código. |
+| [internal/platform/web/](../internal/platform/web/) | Rotas e composição em app.go, render/geração de CSS em render.go, proteção HTTP em middleware.go, métricas em metrics.go; handlers auth, panel, security, google e mail. Sem SQL direto. |
 | [templates/](../internal/platform/web/templates/) | Documento HTML único em layout.html. Seleciona a tela, mantém #shell e carrega os arquivos estáticos. |
 | [templates/components/](../internal/platform/web/templates/components/) | Partes nomeadas de HTML. Reutilize navigation, topbar, credentials, otp, password-pair, schedule e badge. |
 | [templates/pages/](../internal/platform/web/templates/pages/) | Composição das telas. agenda.html contém a agenda, account.html reúne os ajustes e access.html cobre entrada, recuperação e fatores de acesso. |
@@ -20,7 +22,7 @@ O projeto tem um executável web. Go renderiza HTML no servidor, Sass compila o 
 | [scss/layout/](../internal/platform/web/scss/layout/) | Grade geral, área de conteúdo e classes de alinhamento .stack e .cluster. |
 | [scss/components/](../internal/platform/web/scss/components/) | Estilos separados por componente, incluindo botões, campos, cartões, métricas, navegação, selos e tabela de horários. |
 | [assets/](../internal/platform/web/assets/) | Arquivos servidos pelo Go. ui.css é gerado, theme.js controla as interações locais e htmx.min.js é a biblioteca vendorizada. |
-| [docs/](./) | [Plano de execução](IMPLEMENTATION.md), [MVP](MVP.md), [testes](TESTING.md), [design system](DESIGN_SYSTEM.md), [dashboards](DASHBOARDS.md), [tabelas e paginação](TABLES.md), [Guia visual](GUIA.md), [catálogo](COMPONENTES.md), [autenticação](AUTENTICACAO.md), [amostra](amostra.html) e [deploy futuro](DEPLOY.md). |
+| [docs/](./) | [Plano de execução](IMPLEMENTATION.md), [MVP](MVP.md), [testes](TESTING.md), [design system](DESIGN_SYSTEM.md), [dashboards](DASHBOARDS.md), [tabelas e paginação](TABLES.md), [arquitetura](ARCHITECTURE.md), [Guia visual](GUIA.md), [catálogo](COMPONENTES.md), [autenticação](AUTENTICACAO.md), [amostra](amostra.html) e [deploy futuro](DEPLOY.md). |
 | [ops/](../ops/) | Exemplo opcional para coleta local de métricas pelo Prometheus. |
 
 Na raiz, README.md explica como rodar o sistema, AGENTS.md orienta contribuições, go.mod e go.sum fixam dependências Go. Dockerfile e compose.yaml permitem desenvolvimento local. Copie apenas os nomes de configuração de .env.example. Mantenha valores privados fora do Git.
@@ -56,7 +58,7 @@ Exemplo de composição para uma seção futura. O handler fornece os dados já 
 
 1. Comece por um teste de renderização em ui_test.go. Descreva a saída esperada para o estado vazio, preenchido ou inválido.
 2. Procure o componente em templates/components e o estilo em scss/components. Nomeie blocos, partes e variantes como .button, .schedule__time e .button--primary. Evite depender da ordem das colunas ou de seletores globais.
-3. Para uma tela nova, crie um template nomeado em templates/pages e inclua a chamada no layout. As duas pastas de HTML são lidas na inicialização. Se introduzir outro nível de pastas, ajuste ParseFS em app.go.
+3. Para uma tela nova, crie um template nomeado em templates/pages e inclua a chamada no layout. As duas pastas de HTML são lidas na inicialização. Se introduzir outro nível de pastas, ajuste ParseFS em render.go.
 4. Para um componente visual novo, crie um parcial como _example.scss e declare @use "components/example" em ui.scss. Mantenha as variáveis de tema em _tokens.scss. Atualize o catálogo com os caminhos correspondentes.
 5. Gere o CSS e a amostra conforme abaixo. Revise a tela com teclado, sem JS, nos dois temas e em larguras de celular e desktop.
 

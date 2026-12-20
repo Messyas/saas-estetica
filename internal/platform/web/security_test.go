@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"database/sql"
 	"log/slog"
 	"net"
@@ -13,6 +14,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"estetica/internal/identity"
+	"estetica/internal/platform/database"
 
 	"github.com/pquerna/otp/totp"
 )
@@ -36,15 +40,15 @@ func TestFactors(t *testing.T) {
 	exec("CREATE SCHEMA studio_factors")
 	defer exec("DROP SCHEMA studio_factors CASCADE")
 	exec("SET search_path=studio_factors")
-	if e = Migrate(db); e != nil {
+	if e = database.Migrate(context.Background(), db); e != nil {
 		t.Fatal(e)
 	}
 	const pass = "minha frase de teste forte"
 	const email = "ana@example.org"
-	if Create(db, "A", email, strings.Repeat("a", 18)) == nil {
+	if identity.NewStore(db).Create(context.Background(), "A", email, strings.Repeat("a", 18)) == nil {
 		t.Fatal("repetitive password accepted")
 	}
-	if e = Create(db, "A", email, pass); e != nil {
+	if e = identity.NewStore(db).Create(context.Background(), "A", email, pass); e != nil {
 		t.Fatal(e)
 	}
 	t.Setenv("MFA_KEY", strings.Repeat("01", 32))
@@ -78,7 +82,7 @@ func TestFactors(t *testing.T) {
 	form := url.Values{"email": {email}, "password": {pass}}
 	call("/login", form, 303)
 	call("/security/password", url.Values{"password": {pass}, "new": {"outra frase muito longa"}, "confirm": {"diferente"}}, 400)
-	idApp := app{db: db, secure: true}
+	idApp := app{store: identity.NewStore(db), secure: true}
 	identity := func(link bool, sub string, status int) {
 		r := httptest.NewRequest("GET", "https://crm.test/google/callback", nil)
 		r.AddCookie(jar["studio"])

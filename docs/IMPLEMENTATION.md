@@ -1,6 +1,6 @@
 # Handoff de engenharia: como concluir o Estúdio
 
-Este é o ponto de entrada para a IA que assumir o projeto. Leia [AGENTS.md](../AGENTS.md), [MVP](MVP.md), [testes](TESTING.md), [design system](DESIGN_SYSTEM.md), [dashboards e performance](DASHBOARDS.md) e [tabelas e carregamento sob demanda](TABLES.md). **Objetivo: produto funcional local, não protótipo e não deploy.** Não declare funcionalidades concluídas sem código, teste e evidência. Os nomes de módulos, papéis, rotas e escolhas de negócio introduzidos nestes documentos são propostas iniciais para preencher lacunas; preserve a intenção, registre alterações de contrato e peça decisão se houver impacto financeiro, de privacidade ou de segurança.
+Este é o ponto de entrada para a IA que assumir o projeto. Leia [AGENTS.md](../AGENTS.md), [arquitetura](ARCHITECTURE.md), [MVP](MVP.md), [testes](TESTING.md), [design system](DESIGN_SYSTEM.md), [dashboards e performance](DASHBOARDS.md) e [tabelas e carregamento sob demanda](TABLES.md). **Objetivo: produto funcional local, não protótipo e não deploy.** Não declare funcionalidades concluídas sem código, teste e evidência. Os nomes de módulos, papéis, rotas e escolhas de negócio introduzidos nestes documentos são propostas iniciais para preencher lacunas; preserve a intenção, registre alterações de contrato e peça decisão se houver impacto financeiro, de privacidade ou de segurança.
 
 ## 1. Inventário no início da delegação
 
@@ -11,7 +11,7 @@ Base de referência no GitHub: [3289d0a](https://github.com/Messyas/saas-estetic
 | Stack | Go 1.27.5 em go.mod, net/http, html/template, PostgreSQL, HTMX 2.0.8 local, Sass com CSS gerado, Compose local | Preservar ferramentas e versões fixadas; validar instalação na máquina alvo |
 | Login | Argon2id, sessões com hash, rate limiting, logout, proteção entre origens | Revisar todas as rotas e concorrência; isolamento de clínica/membro e autorização não existem completos |
 | MFA e recuperação | TOTP, códigos de reserva, confirmação e-mail, troca/redefinição, Mailpit local, opção Google com PKCE/OIDC, TLS híbrido testado | Provedor real e Google externo não validados; revisão de política, abusos, verificação e onboarding |
-| Banco | Migrate em auth.go, tabelas accounts/sessions/attempts/mail_codes/recovery/oauth_flow; clínica textual | Migrações versionadas e modelo de negócio; não há dados de agenda, clientes ou vendas |
+| Banco | Baseline versionada em internal/platform/database/migrations/0001_auth.sql, tabelas accounts/sessions/attempts/mail_codes/recovery/oauth_flow e ledger; clínica textual | Evoluir migrations e modelo de negócio; não há dados de agenda, clientes ou vendas |
 | UI | Agenda vazia, tela de conta/login, navegação e temas, amostra HTML fictícia, estilos Sass modularizados | Todas as telas de negócio e estados reais; componentes do catálogo faltantes sob demanda |
 | Agenda, clientes, campanhas e alertas | Documentação e estados de demo | Persistência, transições, filtros, regras, tarefas e interface reais |
 | Dashboards | Painel inicial da agenda vazio, sem dashboards consolidados | /dashboard e /admin/dashboard, autorização global independente e read models incrementais; ver DASHBOARDS.md |
@@ -23,15 +23,15 @@ Base de referência no GitHub: [3289d0a](https://github.com/Messyas/saas-estetic
 
 ## 2. Arquitetura mínima e mapa a evoluir
 
-Monólito modular com um binário Go, camada de domínio com regras independentes de HTTP, persistência via database/sql/PostgreSQL e renderização no servidor. Separar por responsabilidade quando o comportamento concreto surgir; não criar dezenas de pacotes vazios, abstração de repositório genérica, microserviços, Redis, front Next ou fila externa. Injetar dependências (DB, clock, sender) no ponto de composição. Context com prazo para I/O; transação envolve invariantes do caso de uso. Funções puras para cálculo e elegibilidade; fake para bordas externas; SQL real para restrições. Nenhum DTO bind automático à entidade inteira.
+Aplicar [ARCHITECTURE.md](ARCHITECTURE.md). Monólito modular com um binário Go, camada de domínio com regras independentes de HTTP, persistência via database/sql/PostgreSQL e renderização no servidor. Separar por responsabilidade quando o comportamento concreto surgir; não criar dezenas de pacotes vazios, abstração de repositório genérica, microserviços, Redis, front Next ou fila externa. Injetar dependências (DB, clock, sender) no ponto de composição. Context com prazo para I/O; transação envolve invariantes do caso de uso. Funções puras para cálculo e elegibilidade; fake para bordas externas; SQL real para restrições. Nenhum DTO bind automático à entidade inteira.
 
 | Caminho proposto | Responsabilidade |
 |---|---|
 | cmd/web | startup, configuração, lifecycle, worker e shutdown |
 | internal/platform/web | HTTP, middleware, formulários, view models, templates e Sass existentes; dividir handlers por domínio conforme crescem |
 | internal/platform/fault | códigos, operações, status e diagnósticos estruturados |
-| internal/platform/db (se necessário) | conexão, aplicação de migrations, transações; não ocultar SQL do domínio |
-| internal/identity | clínicas, membros e permissões; migrar auth gradualmente, manter testes atuais |
+| internal/platform/database (existente) | Aplicação de migrations versionadas; infraestrutura de conexão quando necessária |
+| internal/identity (existente) | Store/Tx de autenticação e política de senha; evoluir clínicas, membros, permissões e extrair services dos fluxos HTTP conforme necessário |
 | internal/clients, internal/catalog | cadastro, contato e catálogo |
 | internal/appointments | agenda, presença e transições |
 | internal/billing | vendas, parcelas, journal de ajustes, pacote e indicadores |
@@ -40,7 +40,7 @@ Monólito modular com um binário Go, camada de domínio com regras independente
 | internal/platform/pagination (quando houver reuso concreto) | Contratos de paginação, cursor e validação; queries SQL e autorização ficam no domínio. Ver TABLES.md. |
 | internal/dashboard | Query objects, view models, projeções e consolidação incremental, com consultas separadas por escopo; ver DASHBOARDS.md |
 | internal/alerts | regras derivadas, resolução e adiamento |
-| migrations | SQL versionado, explícito e testado, sem DDL destrutivo automático |
+| internal/platform/database/migrations (existente) | SQL versionado, explícito e testado, sem DDL destrutivo automático |
 
 Não mover tudo por estilo. Atualizar [ESTRUTURA.md](ESTRUTURA.md) a cada módulo criado. Seguir [ERROR_HANDLING.md](ERROR_HANDLING.md): nomes, rotas, comentários, logs, testes e diagnósticos em inglês; pt-BR de UI separado; erros tipados com causa e operação; nunca logar PII ou ignorar falha. Status coerentes: 400 entrada inválida, 401 sessão/credencial, 403 permissão/CSRF, 404 não encontrado (inclusive ID de outra clínica), 409 conflito (agenda, duplicidade, versão), 429 limite, 503 dependência, 500 inesperado. Para formulários HTML, conservar contrato do GUIA: se usar status 4xx com HTMX, configure swap explícito apenas para erros de formulário esperados e teste; não converter falha de autorização em sucesso. Manter X-Error-Code e request correlation.
 
@@ -62,7 +62,7 @@ Não mover tudo por estilo. Atualizar [ESTRUTURA.md](ESTRUTURA.md) a cada módul
 
 Usar FK que inclua clinic_id nas referências entre entidades de negócio (unique(clinic_id,id) no destino), NOT NULL/constraints e índices por clínica/período. Toda query por ID leva a clínica autenticada; toda soma e join também. SQL parametrizado; nunca interpolar input em ORDER BY ou filtros, usar allowlist. Teste com duas clínicas de MESMO nome e IDs diferentes. Nas escritas críticas usar locks/constraints que funcionem com concorrência; não confiar apenas em SELECT prévio. Para agenda, opção de exclusion constraint com ranges e btree_gist se disponível, ou transação com lock por profissional e reconsulta; validar sob concorrência real. Para finanças, idempotency key ligada a clínica/ação, lock do saldo e histórico append-only. IDs UUID ou bigint consistentes, nunca assumir que são autorização.
 
-Migrações: primeiro snapshot do esquema atual, versionar baseline sem recriar dados existentes; executar em banco descartável novo e em fixture que represente a versão antiga. Uma migração deve falhar de modo controlado em estado inesperado; não marcar aplicada antes de commit. Locks de migração, status explícito e reversão segura (rollback transacional ou correção forward). CLI create-user e testes devem funcionar no novo esquema. Não agrupar contas existentes por nome textual nem apagar tabelas para corrigir um teste.
+Migrações: baseline 0001_auth.sql já versionada e testada com esquema novo/legado; para cada evolução, executar em banco descartável novo e em fixture que represente a versão antiga. Uma migração deve falhar de modo controlado em estado inesperado; não marcar aplicada antes de commit. Locks de migração, status explícito e reversão segura (rollback transacional ou correção forward). CLI create-user e testes devem funcionar no novo esquema. Não agrupar contas existentes por nome textual nem apagar tabelas para corrigir um teste.
 
 ## 4. Processamento em segundo plano
 

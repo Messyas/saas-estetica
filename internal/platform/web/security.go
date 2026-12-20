@@ -13,29 +13,13 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
+	"estetica/internal/identity"
 	"estetica/internal/platform/fault"
 
 	"github.com/pquerna/otp/totp"
 )
 
-func validPassword(p, email string) bool {
-	x := normalize(p)
-	if !utf8.ValidString(p) || utf8.RuneCountInString(p) < 15 || len(p) > 512 || x == "" || x == email || x == strings.Split(email, "@")[0] {
-		return false
-	}
-	switch x {
-	case "123456789012345", "1234567890123456", "passwordpassword", "qwertyuiopasdfgh", "senha1234567890":
-		return false
-	}
-	for n := 1; n <= 8 && n <= len(x)/2; n++ {
-		if strings.Repeat(x[:n], len(x)/n) == x {
-			return false
-		}
-	}
-	return true
-}
 func vault() cipher.AEAD {
 	key, e := hex.DecodeString(os.Getenv("MFA_KEY"))
 	if e != nil || len(key) != 32 {
@@ -51,7 +35,7 @@ func vault() cipher.AEAD {
 	}
 	return v
 }
-func checkCode(tx *sql.Tx, id int64, sealed []byte, code string, backup bool) *fault.Error {
+func checkCode(tx *identity.Tx, id int64, sealed []byte, code string, backup bool) *fault.Error {
 	const op = "mfa.verify"
 	invalid := func() *fault.Error { return fault.New(fault.CodeInvalidFactor, op, 401, nil) }
 	if len(sealed) == 0 {
@@ -76,8 +60,8 @@ func checkCode(tx *sql.Tx, id int64, sealed []byte, code string, backup bool) *f
 		return nil
 	}
 	if backup && len(code) == 26 {
-		var ok bool
-		return consume(tx.QueryRow("DELETE FROM recovery WHERE account=$1 AND value=$2 RETURNING true", id, digest(code)).Scan(&ok))
+		_, err := tx.ConsumeRecovery(id, identity.Digest(code))
+		return consume(err)
 	}
 	now := time.Now()
 	for _, shift := range []int{0, -1, 1} {
@@ -87,8 +71,8 @@ func checkCode(tx *sql.Tx, id int64, sealed []byte, code string, backup bool) *f
 			return fault.New(fault.CodeMFACodeGenerationFailed, op, 503, err)
 		}
 		if subtle.ConstantTimeCompare([]byte(code), []byte(want)) == 1 {
-			var ok bool
-			return consume(tx.QueryRow("UPDATE accounts SET last_step=$2 WHERE id=$1 AND last_step<$2 RETURNING true", id, t.Unix()/30).Scan(&ok))
+			_, err := tx.ConsumeStep(id, t.Unix()/30)
+			return consume(err)
 		}
 	}
 	return invalid()
@@ -106,8 +90,8 @@ func (a *app) security(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	key := token(r)
 	challenge := r.URL.Path == "/second-factor"
-	var id int64
-	if err := a.db.QueryRowContext(ctx, "SELECT account FROM sessions WHERE token=$1 AND expires>now() AND pending=$2", key, challenge).Scan(&id); err != nil {
+	id, err := a.store.SessionAccount(ctx, key, challenge)
+	if err != nil {
 		queryFailure(w, err, fault.CodeInvalidSession, "security.session", 401)
 		return
 	}
@@ -122,22 +106,21 @@ func (a *app) security(w http.ResponseWriter, r *http.Request) {
 		unavailable(w, fault.CodeAuthCapacityExceeded, "security.verify", nil)
 		return
 	}
-	tx, e := a.db.BeginTx(ctx, nil)
+	tx, e := a.store.Begin(ctx)
 	if e != nil {
 		unavailable(w, fault.CodeTransactionBeginFailed, "security.update", e)
 		return
 	}
 	defer rollback(w, tx, "security.update")
-	var salt, hash, secret, setup []byte
-	var email string
-	if err := tx.QueryRow(`SELECT salt,hash,email,factor,CASE WHEN setup_until>now() THEN setup END FROM accounts JOIN sessions ON account=id WHERE token=$1 AND account=$2 AND expires>now() AND pending=$3 FOR UPDATE`, key, id, challenge).Scan(&salt, &hash, &email, &secret, &setup); err != nil {
+	salt, hash, email, secret, setup, err := tx.LockSession(key, id, challenge)
+	if err != nil {
 		queryFailure(w, err, fault.CodeInvalidSession, "security.lock_session", 401)
 		return
 	}
 	get := r.PostForm.Get
 	act := r.PathValue("action")
 	commit := func() bool {
-		if _, err := tx.Exec("DELETE FROM attempts WHERE key=$1", digest(limit)); err != nil {
+		if err := tx.ResetAttempts(identity.Digest(limit)); err != nil {
 			unavailable(w, fault.CodeRateLimitResetFailed, "security.update", err)
 			return false
 		}
@@ -156,7 +139,7 @@ func (a *app) security(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		v := rand.Text()
-		if _, e = tx.Exec("UPDATE sessions SET pending=false,token=$1,expires=now()+interval '8 hours' WHERE token=$2", digest(v), key); e != nil {
+		if e = tx.CompleteMFA(identity.Digest(v), key); e != nil {
 			unavailable(w, fault.CodeSessionRotationFailed, "mfa.complete", e)
 			return
 		}
@@ -167,7 +150,7 @@ func (a *app) security(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if act != "confirm-mfa" {
-		if subtle.ConstantTimeCompare(derive(get("password"), salt), hash) != 1 {
+		if subtle.ConstantTimeCompare(identity.Derive(get("password"), salt), hash) != 1 {
 			reject(w, fault.CodeInvalidCredentials, "security.reauthenticate", 401)
 			return
 		}
@@ -196,7 +179,7 @@ func (a *app) security(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		sealed := v.Seal(nil, nil, []byte(k.Secret()), []byte(strconv.FormatInt(id, 10)))
-		if _, e = tx.Exec("UPDATE sessions SET setup=$1,setup_until=now()+interval '5 minutes' WHERE token=$2", sealed, key); e != nil {
+		if e = tx.StoreSetup(sealed, key); e != nil {
 			unavailable(w, fault.CodeMFASetupStoreFailed, "mfa.setup", e)
 			return
 		}
@@ -213,45 +196,45 @@ func (a *app) security(w http.ResponseWriter, r *http.Request) {
 			respond(w, issue)
 			return
 		}
-		_, e = tx.Exec("UPDATE accounts SET factor=$1 WHERE id=$2", setup, id)
+		e = tx.EnableMFA(setup, id)
 		for i := 0; i < 8 && e == nil; i++ {
 			c := rand.Text()
 			codes = append(codes, c)
-			_, e = tx.Exec("INSERT INTO recovery VALUES($1,$2)", id, digest(c))
+			e = tx.AddRecovery(id, identity.Digest(c))
 		}
 	case "disable-mfa":
 		if secret == nil {
 			reject(w, fault.CodeMFANotEnabled, "mfa.disable", 401)
 			return
 		}
-		_, e = tx.Exec("UPDATE accounts SET factor=NULL,last_step=-1 WHERE id=$1", id)
+		e = tx.DisableMFA(id)
 		if e == nil {
-			_, e = tx.Exec("DELETE FROM recovery WHERE account=$1", id)
+			e = tx.ClearRecovery(id)
 		}
 	case "password":
 		p := get("new")
-		if !validPassword(p, email) || p == get("password") || p != get("confirm") {
+		if !identity.ValidPassword(p, email) || p == get("password") || p != get("confirm") {
 			reject(w, fault.CodePasswordPolicyViolation, "account.change_password", 400)
 			return
 		}
 		rand.Read(salt)
-		_, e = tx.Exec("UPDATE accounts SET salt=$1,hash=$2 WHERE id=$3", salt, derive(p, salt), id)
+		e = tx.ChangePassword(salt, identity.Derive(p, salt), id)
 	case "link-google":
 		if commit() {
 			a.googleStart(w, r, key)
 		}
 		return
 	case "unlink-google":
-		_, e = tx.Exec("UPDATE accounts SET google_sub=NULL WHERE id=$1", id)
+		e = tx.UnlinkGoogle(id)
 	default:
 		reject(w, fault.CodeResourceNotFound, "security.action", 404)
 		return
 	}
 	if e == nil {
-		_, e = tx.Exec("UPDATE accounts SET revision=revision+1 WHERE id=$1", id)
+		e = tx.IncrementRevision(id)
 	}
 	if e == nil {
-		_, e = tx.Exec("DELETE FROM sessions WHERE account=$1", id)
+		e = tx.RevokeAccountSessions(id)
 	}
 	if e != nil {
 		unavailable(w, fault.CodeSecurityUpdateFailed, "security."+act, e)

@@ -12,6 +12,8 @@ Esta é a especificação de testes da implementação futura, não um relatóri
 
 Fontes já usadas na base: [Simon Willison – Red/Green TDD com agentes](https://simonwillison.net/guides/agentic-engineering-patterns/red-green-tdd/), [Martin Fowler – TDD](https://martinfowler.com/bliki/TestDrivenDevelopment.html), [Go testing](https://pkg.go.dev/testing), [Go fuzzing](https://go.dev/doc/security/fuzz/). Use a documentação da versão fixada se mudar API. Teste não é prova absoluta de ausência de falhas.
 
+TestDependencyBoundaries, TestMigrationBaseline e testes independentes de senha agora integram a suíte; respeitar as fronteiras em [ARCHITECTURE.md](ARCHITECTURE.md).
+
 ## 2. Camadas, ambiente e padrões
 
 | Camada | Ferramenta e cobertura exigida |

@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	"estetica/internal/identity"
 	"estetica/internal/platform/fault"
 )
 
@@ -56,7 +57,7 @@ func queryFailure(w http.ResponseWriter, err error, code fault.Code, op string, 
 }
 
 // A deferred rollback also runs after a successful commit. ErrTxDone is expected.
-func rollback(w http.ResponseWriter, tx *sql.Tx, op string) {
+func rollback(w http.ResponseWriter, tx *identity.Tx, op string) {
 	if err := tx.Rollback(); err != nil && !errors.Is(err, sql.ErrTxDone) {
 		report(w, fault.New(fault.CodeTransactionRollbackFailed, op, 503, err))
 	}

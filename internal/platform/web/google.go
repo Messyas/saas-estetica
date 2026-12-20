@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"estetica/internal/identity"
 	"estetica/internal/platform/fault"
 
 	"github.com/coreos/go-oidc/v3/oidc"
@@ -34,11 +35,11 @@ func (a *app) googleStart(w http.ResponseWriter, r *http.Request, link []byte) {
 		return
 	}
 	state, binding, nonce, verifier := rand.Text(), rand.Text(), rand.Text(), oauth2.GenerateVerifier()
-	if _, err := a.db.ExecContext(r.Context(), "DELETE FROM oauth_flow WHERE expires<=now()"); err != nil {
+	if err := a.store.CleanupOAuth(r.Context()); err != nil {
 		unavailable(w, fault.CodeOAuthCleanupFailed, "oauth.start", err)
 		return
 	}
-	_, e := a.db.ExecContext(r.Context(), "INSERT INTO oauth_flow VALUES($1,$2,$3,$4,$5,now()+interval '5 minutes')", digest(state), digest(binding), verifier, nonce, link)
+	e := a.store.CreateOAuth(r.Context(), identity.Digest(state), identity.Digest(binding), verifier, nonce, link)
 	if e != nil {
 		unavailable(w, fault.CodeOAuthStateStoreFailed, "oauth.start", e)
 		return
@@ -59,11 +60,9 @@ func (a *app) googleFinish(w http.ResponseWriter, r *http.Request) {
 		reject(w, fault.CodeOAuthCallbackInvalid, "oauth.callback", 400)
 		return
 	}
-	var nonce, verifier string
-	var link []byte
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
-	e = a.db.QueryRowContext(ctx, "DELETE FROM oauth_flow WHERE state=$1 AND binding=$2 AND expires>now() RETURNING nonce,verifier,link", digest(q.Get("state")), digest(cookie.Value)).Scan(&nonce, &verifier, &link)
+	nonce, verifier, link, e := a.store.ConsumeOAuth(ctx, identity.Digest(q.Get("state")), identity.Digest(cookie.Value))
 	if e != nil {
 		queryFailure(w, e, fault.CodeOAuthStateInvalid, "oauth.consume_state", 400)
 		return
@@ -96,16 +95,15 @@ func (a *app) googleFinish(w http.ResponseWriter, r *http.Request) {
 		reject(w, fault.CodeOAuthIdentityInvalid, "oauth.validate_claims", 401)
 		return
 	}
-	a.googleIdentity(w, r, link, id.Subject, normalize(claims.Email))
+	a.googleIdentity(w, r, link, id.Subject, identity.Normalize(claims.Email))
 }
 func (a *app) googleIdentity(w http.ResponseWriter, r *http.Request, link []byte, sub, email string) {
-	var uid, rev int64
 	if link != nil {
 		if subtle.ConstantTimeCompare(token(r), link) != 1 {
 			reject(w, fault.CodeOAuthLinkDenied, "oauth.check_binding", 401)
 			return
 		}
-		res, e := a.db.ExecContext(r.Context(), `UPDATE accounts SET google_sub=$1,email_verified=true WHERE email=$2 AND google_sub IS NULL AND id IN (SELECT account FROM sessions WHERE token=$3 AND NOT pending AND expires>now())`, sub, email, link)
+		res, e := a.store.LinkGoogle(r.Context(), sub, email, link)
 		if e != nil {
 			var pg *pq.Error
 			if errors.As(e, &pg) && pg.Code == "23505" {
@@ -127,7 +125,8 @@ func (a *app) googleIdentity(w http.ResponseWriter, r *http.Request, link []byte
 		http.Redirect(w, r, "/account", 303)
 		return
 	}
-	if err := a.db.QueryRowContext(r.Context(), "SELECT id,revision FROM accounts WHERE google_sub=$1 AND email=$2", sub, email).Scan(&uid, &rev); err != nil {
+	uid, rev, err := a.store.GoogleAccount(r.Context(), sub, email)
+	if err != nil {
 		queryFailure(w, err, fault.CodeOAuthAccountNotLinked, "oauth.lookup_account", 401)
 		return
 	}

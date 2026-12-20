@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"estetica/internal/identity"
 	"estetica/internal/platform/fault"
 )
 
@@ -42,24 +43,22 @@ func (a *app) mail(w http.ResponseWriter, r *http.Request) {
 	switch r.URL.Path {
 	case "/recover/confirm":
 		p := get("new")
-		if !validPassword(p, "") || p != get("confirm") {
+		if !identity.ValidPassword(p, "") || p != get("confirm") {
 			reject(w, fault.CodePasswordPolicyViolation, "mail.reset_password", 400)
 			return
 		}
-		tx, e := a.db.BeginTx(ctx, nil)
+		tx, e := a.store.Begin(ctx)
 		if e != nil {
 			unavailable(w, fault.CodeTransactionBeginFailed, "mail.reset_password", e)
 			return
 		}
 		defer rollback(w, tx, "mail.reset_password")
-		var id, rev int64
-		var email string
-		e = tx.QueryRow(`SELECT a.id,a.email,a.revision FROM accounts a JOIN mail_codes m ON a.id=m.account AND a.revision=m.revision WHERE m.purpose='reset' AND m.value=$1 AND m.expires>now() AND a.email_verified FOR UPDATE OF a`, digest(strings.TrimSpace(get("ticket")))).Scan(&id, &email, &rev)
+		id, email, _, e := tx.LockReset(identity.Digest(strings.TrimSpace(get("ticket"))))
 		if e != nil {
 			queryFailure(w, e, fault.CodeMailCodeInvalid, "mail.validate_reset", 401)
 			return
 		}
-		if !validPassword(p, email) {
+		if !identity.ValidPassword(p, email) {
 			reject(w, fault.CodePasswordPolicyViolation, "mail.reset_password", 401)
 			return
 		}
@@ -72,12 +71,12 @@ func (a *app) mail(w http.ResponseWriter, r *http.Request) {
 		}
 		salt := make([]byte, 16)
 		rand.Read(salt)
-		_, e = tx.Exec("UPDATE accounts SET salt=$1,hash=$2,revision=revision+1 WHERE id=$3", salt, derive(p, salt), id)
+		e = tx.ResetPassword(salt, identity.Derive(p, salt), id)
 		if e == nil {
-			_, e = tx.Exec("DELETE FROM sessions WHERE account=$1", id)
+			e = tx.RevokeAccountSessions(id)
 		}
 		if e == nil {
-			_, e = tx.Exec("DELETE FROM mail_codes WHERE account=$1", id)
+			e = tx.ClearMailCodes(id)
 		}
 		if e != nil {
 			unavailable(w, fault.CodePasswordResetFailed, "mail.reset_password", e)
@@ -90,9 +89,7 @@ func (a *app) mail(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/login", 303)
 		return
 	case "/email/confirm":
-		var id int64
-		e := a.db.QueryRowContext(ctx, `WITH used AS (DELETE FROM mail_codes WHERE purpose='verify' AND value=$1 AND expires>now() AND account IN (SELECT account FROM sessions WHERE token=$2 AND NOT pending AND expires>now()) RETURNING account,revision)
-UPDATE accounts a SET email_verified=true FROM used WHERE a.id=used.account AND a.revision=used.revision RETURNING a.id`, digest(strings.TrimSpace(get("ticket"))), token(r)).Scan(&id)
+		_, e := a.store.ConfirmEmail(ctx, identity.Digest(strings.TrimSpace(get("ticket"))), token(r))
 		if e != nil {
 			queryFailure(w, e, fault.CodeMailCodeInvalid, "mail.confirm_email", 401)
 			return
@@ -101,10 +98,12 @@ UPDATE accounts a SET email_verified=true FROM used WHERE a.id=used.account AND 
 		return
 	}
 	purpose := "reset"
-	email := normalize(get("email"))
+	email := identity.Normalize(get("email"))
 	if r.URL.Path == "/email/send" {
 		purpose = "verify"
-		if err := a.db.QueryRowContext(ctx, "SELECT email FROM accounts JOIN sessions ON id=account WHERE token=$1 AND expires>now() AND NOT pending", token(r)).Scan(&email); err != nil {
+		var err error
+		email, err = a.store.SessionEmail(ctx, token(r))
+		if err != nil {
 			queryFailure(w, err, fault.CodeInvalidSession, "mail.request_verification", 401)
 			return
 		}
@@ -113,10 +112,7 @@ UPDATE accounts a SET email_verified=true FROM used WHERE a.id=used.account AND 
 		return
 	}
 	ticket := rand.Text()
-	var id int64
-	e := a.db.QueryRowContext(ctx, `INSERT INTO mail_codes(account,purpose,value,expires,revision)
-SELECT id,$1,$2,now()+interval '15 minutes',revision FROM accounts WHERE email=$3 AND (email_verified OR $1='verify')
-ON CONFLICT(account,purpose) DO UPDATE SET value=excluded.value,expires=excluded.expires,revision=excluded.revision RETURNING account`, purpose, digest(ticket), email).Scan(&id)
+	_, e := a.store.CreateMailCode(ctx, purpose, identity.Digest(ticket), email)
 	if e != nil && !errors.Is(e, sql.ErrNoRows) {
 		unavailable(w, fault.CodeMailCodeStoreFailed, "mail.create_code", e)
 		return

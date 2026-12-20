@@ -1,12 +1,18 @@
 # SaaS de estética • Instruções para agentes
 
-**Antes de qualquer implementação**, leia [o plano de execução](docs/IMPLEMENTATION.md), [os requisitos do MVP](docs/MVP.md), [a matriz de testes](docs/TESTING.md), [o design system](docs/DESIGN_SYSTEM.md), [os dashboards e desempenho](docs/DASHBOARDS.md), [as tabelas e paginação](docs/TABLES.md), [a estrutura](docs/ESTRUTURA.md), [o guia](docs/GUIA.md) e consulte [o catálogo](docs/COMPONENTES.md). O catálogo lista referências externas. Só considere implementado o que encontrar e verificar no repositório.
+**Antes de qualquer implementação**, leia [a arquitetura](docs/ARCHITECTURE.md), [o plano de execução](docs/IMPLEMENTATION.md), [os requisitos do MVP](docs/MVP.md), [a matriz de testes](docs/TESTING.md), [o design system](docs/DESIGN_SYSTEM.md), [os dashboards e desempenho](docs/DASHBOARDS.md), [as tabelas e paginação](docs/TABLES.md), [a estrutura](docs/ESTRUTURA.md), [o guia](docs/GUIA.md) e consulte [o catálogo](docs/COMPONENTES.md). O catálogo lista referências externas. Só considere implementado o que encontrar e verificar no repositório.
 
 ## Delegação e fonte de verdade
 
 - Entregue uma fase vertical por vez na ordem de IMPLEMENTATION.md; primeiro execute baseline e isolamento de clínica. Não assuma que uma referência visual ou plano é funcionalidade existente.
 - Use os IDs de MVP.md, as condições de TESTING.md e o registro de evidências como portões de aceite. Se houver conflito entre exemplo antigo e contrato consolidado, MVP.md e IMPLEMENTATION.md definem comportamento, DESIGN_SYSTEM.md e GUIA.md seção 7 definem a UI. Registre decisões e peça esclarecimento se afetar dinheiro, segurança ou privacidade.
 - Requisitos propostos que ainda não foram implementados não são testes aprovados. Nenhuma fase termina com dados fictícios no ambiente autenticado, rota de fachada, erro silenciado, teste obrigatório pulado ou integração externa não autorizada.
+
+## Arquitetura e SOLID em Go
+
+- Seguir ARCHITECTURE.md e Google Go Style Guide; usar encapsulamento, composição, interfaces pequenas no consumidor quando houver necessidade real, structs concretos por padrão. Nada de framework de injeção, repositório genérico, camadas vazias ou alteração de linguagem por hipótese de performance.
+- SQL somente nos stores/query objects e migrações versionadas no pacote database. HTTP/web não executa Exec/Query/QueryRow, não define DDL; render e templates não conhecem banco. TestDependencyBoundaries deve passar.
+- Novos domínios devem manter regras testáveis sem HTTP; não introduzir dependências invertidas nem perder atomicidade por separar arquivos. Perfis/benchmark antes de otimizar, sem sacrificar segurança ou manutenibilidade.
 
 ## Antes de editar
 

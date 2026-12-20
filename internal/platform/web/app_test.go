@@ -2,9 +2,9 @@ package web
 
 import (
 	"bytes"
+	"context"
 	"database/sql"
 	"errors"
-	"estetica/internal/platform/fault"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -12,6 +12,10 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"estetica/internal/identity"
+	"estetica/internal/platform/database"
+	"estetica/internal/platform/fault"
 
 	_ "github.com/lib/pq"
 )
@@ -36,16 +40,16 @@ func TestLogin(t *testing.T) {
 	exec("CREATE SCHEMA test_studio")
 	defer exec("DROP SCHEMA test_studio CASCADE")
 	exec("SET search_path=test_studio")
-	if e := Migrate(db); e != nil {
+	if e := database.Migrate(context.Background(), db); e != nil {
 		t.Fatal(e)
 	}
 	const email = "teste@example.org"
 	const pass = "uma-frase-longa-unica"
-	if e := Create(db, "Clínica A", email, pass); e != nil {
+	if e := identity.NewStore(db).Create(context.Background(), "Clínica A", email, pass); e != nil {
 		t.Fatal(e)
 	}
 	var issue *fault.Error
-	if err := Create(db, "Clínica A", email, pass); !errors.As(err, &issue) || issue.Code != fault.CodeAccountAlreadyExists {
+	if err := identity.NewStore(db).Create(context.Background(), "Clínica A", email, pass); !errors.As(err, &issue) || issue.Code != fault.CodeAccountAlreadyExists {
 		t.Fatalf("expected duplicate account error, got %v", err)
 	}
 	var logs bytes.Buffer

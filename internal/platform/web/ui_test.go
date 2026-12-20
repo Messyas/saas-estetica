@@ -12,7 +12,7 @@ func TestDashboardWithoutDemoData(t *testing.T) {
 	s := w.Body.String()
 	for _, text := range []string{"Agenda de hoje", "Clínica &lt;A&gt;", "Nenhum horário", "Minha conta", "id=\"theme\""} {
 		if !strings.Contains(s, text) {
-			t.Errorf("ausente %q", text)
+			t.Errorf("missing %q", text)
 		}
 	}
 	if strings.Contains(s, "Clínica <A>") || strings.Contains(s, "Ana Lima") {
@@ -38,7 +38,7 @@ func TestLayoutContracts(t *testing.T) {
 			render(w, 200, tc.data)
 			s := w.Body.String()
 			if w.Code != 200 || strings.Count(s, "<h1") != 1 || strings.Count(s, "<main") != 1 || strings.Count(s, `id="shell"`) != 1 {
-				t.Fatal("layout incompleto ou duplicate account accepted")
+				t.Fatal("incomplete layout")
 			}
 			for _, x := range tc.want {
 				if !strings.Contains(s, x) {
