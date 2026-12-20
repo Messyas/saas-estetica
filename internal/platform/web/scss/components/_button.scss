@@ -67,7 +67,7 @@
     border-color: var(--danger-line);
     color: var(--danger);
     box-shadow: none;
-    &:hover:not(:disabled) { background: var(--danger); border-color: var(--danger); color: var(--on-primary); }
+    &:hover:not(:disabled) { background: var(--danger-solid); border-color: var(--danger-solid); color: var(--on-primary); }
   }
 
   &--full { width: 100%; }

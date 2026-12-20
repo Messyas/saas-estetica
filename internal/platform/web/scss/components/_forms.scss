@@ -121,7 +121,6 @@
   background: var(--tint);
   color: var(--accent);
   border: 1px solid var(--tint-strong);
-  border-inline-start: 3px solid var(--accent);
   border-radius: var(--radius);
   font-size: var(--caption);
 
@@ -129,13 +128,11 @@
     background: var(--positive-bg);
     color: var(--positive);
     border-color: var(--positive-line);
-    border-inline-start-color: var(--positive);
   }
 
   &--danger {
     background: var(--danger-bg);
     color: var(--danger);
     border-color: var(--danger-line);
-    border-inline-start-color: var(--danger);
   }
 }

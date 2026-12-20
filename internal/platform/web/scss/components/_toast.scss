@@ -25,16 +25,15 @@
   gap: var(--sm);
   padding: var(--sm) var(--md);
   border: 1px solid var(--line-strong);
-  border-inline-start: 3px solid var(--accent);
   border-radius: var(--radius);
-  background: var(--surface);
+  background: var(--surface-elevated);
   color: var(--text);
   box-shadow: var(--shadow-overlay);
   font-size: var(--caption);
   animation: toast-in var(--dur-toast) var(--ease);
 
-  &--success { border-inline-start-color: var(--positive); }
-  &--error { border-inline-start-color: var(--danger); }
+  &--success { border-color: var(--positive-line); background: var(--positive-bg); color: var(--positive); }
+  &--error { border-color: var(--danger-line); background: var(--danger-bg); color: var(--danger); }
 
   &__close {
     border: 0;

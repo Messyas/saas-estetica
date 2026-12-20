@@ -181,7 +181,7 @@ progress.meter {
   margin-top: .2rem;
 
   &::-webkit-progress-bar { background: var(--line); border-radius: 999px; }
-  &::-webkit-progress-value { background: var(--primary); border-radius: 999px; transition: width var(--dur-dialog) var(--ease); }
+  &::-webkit-progress-value { background: var(--primary); border-radius: 999px; }
   &::-moz-progress-bar { background: var(--primary); border-radius: 999px; }
 
   &--positive::-webkit-progress-value { background: var(--positive); }

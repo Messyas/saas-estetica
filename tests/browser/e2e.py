@@ -19,9 +19,14 @@ from playwright.sync_api import Page, Route, expect, sync_playwright
 
 VIEWPORTS = [
     (320, 800),
+    (360, 800),
     (390, 844),
+    (430, 932),
     (768, 1024),
+    (1024, 768),
+    (1280, 720),
     (1440, 900),
+    (1920, 1080),
 ]
 
 
@@ -112,10 +117,11 @@ def run_suite(args: argparse.Namespace) -> None:
             check_a11y_and_overflow(page, f"{path}-zoom200-720w")
         page.set_viewport_size({"width": 1440, "height": 900})
 
-        # Responsive viewport sweep
+        # Responsive viewport sweep (all 9 required viewports)
         for w, h in VIEWPORTS:
             page.set_viewport_size({"width": w, "height": h})
-            for path in ["/dashboard", "/team", "/clients", "/appointments", "/billing"]:
+            paths = ["/dashboard", "/team", "/clients", "/appointments", "/billing"] if w in (320, 390, 768, 1440) else ["/dashboard", "/appointments", "/billing"]
+            for path in paths:
                 page.goto(f"{base}{path}", wait_until="networkidle")
                 check_a11y_and_overflow(page, f"{path}-{w}x{h}")
             if w == 390 and h == 844:
@@ -131,6 +137,37 @@ def run_suite(args: argparse.Namespace) -> None:
                 page.screenshot(path=str(out_dir / "agenda_768.png"), full_page=False)
 
         page.set_viewport_size({"width": 1440, "height": 900})
+
+        # --- Journey 0: Desktop sidebar collapse & Command Palette (Ctrl+K) ---
+        page.goto(f"{base}/dashboard", wait_until="networkidle")
+        page.locator("#toggle").click()
+        expect(page.locator("#shell.shell--collapsed")).to_be_visible()
+        expect(page.locator("#side")).to_be_visible()
+        page.locator("#toggle").click()
+        expect(page.locator("#shell:not(.shell--collapsed)")).to_be_visible()
+
+        page.keyboard.press("Control+k")
+        cmd_dlg = page.locator("#command-dialog")
+        expect(cmd_dlg).to_be_visible()
+        cmd_dlg.locator("[data-cmd-input]").fill("Catálogo")
+        page.keyboard.press("Enter")
+        page.wait_for_url(f"{base}/catalog", timeout=10000)
+        expect(page.locator("h1")).to_have_text("Catálogo")
+
+        # --- Journey 0b: Visual Agenda timegrid slot click + Week/List views ---
+        page.goto(f"{base}/appointments", wait_until="networkidle")
+        expect(page.locator(".cal-grid.cal-grid--positioned")).to_be_visible()
+        first_slot = page.locator(".cal-slot").first
+        first_slot.click()
+        dlg0 = page.locator("#modal-dialog")
+        expect(dlg0).to_be_visible()
+        expect(dlg0.locator('input[name="start_time"]')).to_have_value("07:00")
+        dlg0.locator("[data-dialog-close]").first.click()
+        expect(dlg0).to_be_hidden()
+        page.goto(f"{base}/appointments?view=week", wait_until="networkidle")
+        expect(page.locator(".cal-week")).to_be_visible()
+        page.goto(f"{base}/appointments?view=list", wait_until="networkidle")
+        check_a11y_and_overflow(page, "agenda-list-1440")
 
         # --- Journey 1: Team Reference Screen (invalid, dirty cancel, create, focus, filter+edit, 10x cycle) ---
         page.goto(f"{base}/team", wait_until="networkidle")

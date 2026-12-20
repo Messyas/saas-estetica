@@ -54,16 +54,15 @@
   gap: var(--sm);
   padding: .625rem var(--md);
   border: 1px solid var(--line);
-  border-inline-start: 3px solid var(--primary);
   border-radius: var(--radius);
   background: var(--surface);
   text-decoration: none;
   color: var(--text);
 
-  &[data-state="confirmed"], &[data-state="completed"] { border-inline-start-color: var(--positive); }
-  &[data-state="waiting"], &[data-state="in_progress"], &[data-state="scheduled"] { border-inline-start-color: var(--waiting); }
-  &[data-state="cancelled"], &[data-state="no_show"] { border-inline-start-color: var(--danger); opacity: .72; }
-  &[data-state="rescheduled"] { border-inline-start-color: var(--info); }
+  &[data-state="confirmed"], &[data-state="completed"] { border-color: var(--positive-line); }
+  &[data-state="waiting"], &[data-state="in_progress"], &[data-state="scheduled"] { border-color: var(--waiting-line); }
+  &[data-state="cancelled"], &[data-state="no_show"] { border-color: var(--danger-line); opacity: .75; }
+  &[data-state="rescheduled"] { border-color: var(--info-line); }
 
   &__time {
     font-size: var(--micro);
@@ -214,10 +213,9 @@
   display: flex;
   flex-direction: column;
   gap: 1px;
-  padding: .3rem .45rem;
+  padding: .3rem .5rem;
   border-radius: var(--radius-sm);
   border: 1px solid var(--line-strong);
-  border-inline-start: 3px solid var(--primary);
   background: var(--surface-elevated);
   color: var(--text);
   text-decoration: none;
@@ -243,26 +241,22 @@
   &[data-state="confirmed"], &[data-state="completed"] {
     background: var(--positive-bg);
     border-color: var(--positive-line);
-    border-inline-start-color: var(--positive);
   }
 
   &[data-state="waiting"], &[data-state="in_progress"], &[data-state="scheduled"] {
     background: var(--waiting-bg);
     border-color: var(--waiting-line);
-    border-inline-start-color: var(--waiting);
   }
 
   &[data-state="cancelled"], &[data-state="no_show"] {
     background: var(--danger-bg);
     border-color: var(--danger-line);
-    border-inline-start-color: var(--danger);
-    opacity: .72;
+    opacity: .74;
   }
 
   &[data-state="rescheduled"] {
     background: var(--info-bg);
     border-color: var(--info-line);
-    border-inline-start-color: var(--info);
   }
 
   &:hover, &:focus-visible {
