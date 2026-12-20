@@ -1,0 +1,421 @@
+package billing
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"net/url"
+	"os"
+	"sync"
+	"testing"
+	"time"
+
+	"estetica/internal/catalog"
+	"estetica/internal/clients"
+	"estetica/internal/identity"
+	"estetica/internal/platform/database"
+	"estetica/internal/platform/fault"
+	"estetica/internal/platform/pagination"
+	_ "github.com/lib/pq"
+)
+
+type billingFixture struct {
+	db               *sql.DB
+	store            Store
+	catStore         catalog.Store
+	clinicA, clinicB int64
+	actorA, actorB   int64
+	profA, profB     int64
+	clientA, clientB int64
+	pkgA, svcA       int64
+	tz               string
+}
+
+func openBillingFixture(t *testing.T, schema string) billingFixture {
+	t.Helper()
+	dsn := os.Getenv("TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("disposable PostgreSQL is unavailable")
+	}
+	admin, err := sql.Open("postgres", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = admin.Close() })
+	ctx := context.Background()
+	if _, err := admin.ExecContext(ctx, "DROP SCHEMA IF EXISTS "+schema+" CASCADE"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := admin.ExecContext(ctx, "CREATE SCHEMA "+schema); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = admin.ExecContext(ctx, "DROP SCHEMA IF EXISTS "+schema+" CASCADE") })
+
+	u, err := url.Parse(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := u.Query()
+	q.Set("search_path", schema)
+	u.RawQuery = q.Encode()
+
+	db, err := sql.Open("postgres", u.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.SetMaxOpenConns(4)
+	t.Cleanup(func() { _ = db.Close() })
+	if err := database.Migrate(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	idStore := identity.NewStore(db)
+	if err := idStore.Create(ctx, "Clínica Igual", "a@example.test", "uma-frase-longa-unica"); err != nil {
+		t.Fatal(err)
+	}
+	if err := idStore.Create(ctx, "Clínica Igual", "b@example.test", "uma-frase-longa-unica"); err != nil {
+		t.Fatal(err)
+	}
+	actorA, _ := idStore.AccountByEmail(ctx, "a@example.test")
+	actorB, _ := idStore.AccountByEmail(ctx, "b@example.test")
+	clA, _ := idStore.ListAccountClinics(ctx, actorA)
+	clB, _ := idStore.ListAccountClinics(ctx, actorB)
+
+	catStore := catalog.NewStore(db)
+	profA, _ := catStore.CreateProfessional(ctx, clA[0].ClinicID, actorA, "Dra. Ana", 0)
+	profB, _ := catStore.CreateProfessional(ctx, clB[0].ClinicID, actorB, "Dra. Ana", 0)
+	pkgA, _ := catStore.CreateItem(ctx, clA[0].ClinicID, actorA, catalog.ItemInput{
+		Kind: catalog.KindPackage, Name: "Pacote 5 Sessões", PriceCents: 60000, SessionCount: 5,
+	})
+	svcA, _ := catStore.CreateItem(ctx, clA[0].ClinicID, actorA, catalog.ItemInput{
+		Kind: catalog.KindService, Name: "Retoque", PriceCents: 5000, DurationMinutes: 30,
+	})
+	cStore := clients.NewStore(db)
+	clientA, _ := cStore.Create(ctx, clA[0].ClinicID, actorA, clients.Input{Name: "Ana"})
+	clientB, _ := cStore.Create(ctx, clB[0].ClinicID, actorB, clients.Input{Name: "Bia"})
+
+	return billingFixture{
+		db: db, store: NewStore(db, nil), catStore: catStore,
+		clinicA: clA[0].ClinicID, clinicB: clB[0].ClinicID,
+		actorA: actorA, actorB: actorB,
+		profA: profA, profB: profB,
+		clientA: clientA, clientB: clientB,
+		pkgA: pkgA, svcA: svcA,
+		tz: "America/Manaus",
+	}
+}
+
+func TestSplitInstallments(t *testing.T) {
+	parts, err := SplitInstallments(10000, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(parts) != 3 || parts[0] != 3333 || parts[1] != 3333 || parts[2] != 3334 {
+		t.Fatalf("unexpected split: %v", parts)
+	}
+	for _, bad := range []int{0, -1, 25} {
+		if _, err := SplitInstallments(10000, bad); err == nil {
+			t.Errorf("expected error for count=%d", bad)
+		}
+	}
+}
+
+func TestMandatoryPackageAccountingExample(t *testing.T) {
+	fx := openBillingFixture(t, "studio_billing_example")
+	ctx := context.Background()
+
+	mar10 := time.Date(2026, 3, 10, 15, 0, 0, 0, time.UTC)
+	mar31 := time.Date(2026, 3, 31, 23, 0, 0, 0, time.UTC)
+	apr05 := time.Date(2026, 4, 5, 15, 0, 0, 0, time.UTC)
+	apr20 := time.Date(2026, 4, 20, 15, 0, 0, 0, time.UTC)
+	apr30 := time.Date(2026, 4, 30, 23, 0, 0, 0, time.UTC)
+
+	// March: confirm R$ 600 package (3 installments of R$ 200), pay R$ 200 in March.
+	saleID, err := fx.store.CreateAndConfirmSale(ctx, fx.clinicA, fx.actorA, CreateSaleInput{
+		ClientID: fx.clientA, ProfessionalID: fx.profA,
+		Items:        []SaleItemInput{{CatalogItemID: fx.pkgA, Quantity: 1}},
+		Installments: 3, FirstDueOn: "2026-03-10", ConfirmedAt: mar10,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Mutating/archiving catalog item must NOT affect frozen sale snapshot.
+	if err := fx.catStore.SetItemActive(ctx, fx.clinicA, fx.actorA, fx.pkgA, false); err != nil {
+		t.Fatal(err)
+	}
+	det, err := fx.store.GetDetail(ctx, fx.clinicA, saleID)
+	if err != nil || len(det.Installments) != 3 || len(det.Entitlements) != 1 || det.Items[0].UnitPriceCents != 60000 {
+		t.Fatalf("unexpected confirmed package detail: %+v err=%v", det, err)
+	}
+	if _, err := fx.store.RecordPayment(ctx, fx.clinicA, fx.actorA, det.Installments[0].ID, 20000, "pix", mar10, "pay-mar"); err != nil {
+		t.Fatal(err)
+	}
+
+	// March indicators as of March 31: billed 60000, received 20000, receivable 40000, buyers 1, ticket 60000.
+	marInd, err := fx.store.Indicators(ctx, fx.clinicA, fx.tz, "2026-03", mar31)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if marInd.BilledCents != 60000 || marInd.ReceivedCents != 20000 || marInd.ReceivableCents != 40000 || marInd.DistinctBuyers != 1 || !marInd.HasAverageTicket || marInd.AverageTicketCents != 60000 {
+		t.Fatalf("march indicators mismatch: %+v", marInd)
+	}
+
+	// April: consume 1 package session (0 new billing), pay 2nd R$ 200 in April.
+	if err := fx.store.ConsumePackageSession(ctx, fx.clinicA, fx.actorA, det.Entitlements[0].ID, 0, apr05, "use-1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fx.store.RecordPayment(ctx, fx.clinicA, fx.actorA, det.Installments[1].ID, 20000, "pix", apr05, "pay-apr"); err != nil {
+		t.Fatal(err)
+	}
+	aprBefore, err := fx.store.Indicators(ctx, fx.clinicA, fx.tz, "2026-04", apr05.Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if aprBefore.BilledCents != 0 || aprBefore.ReceivedCents != 20000 || aprBefore.ReceivableCents != 20000 || aprBefore.DistinctBuyers != 0 || aprBefore.HasAverageTicket {
+		t.Fatalf("april (before new sale) indicators mismatch: %+v", aprBefore)
+	}
+
+	// Verify March historical as-of snapshot was NOT mutated by April payment!
+	marAgain, err := fx.store.Indicators(ctx, fx.clinicA, fx.tz, "2026-03", mar31)
+	if err != nil || marAgain.ReceivableCents != 40000 {
+		t.Fatalf("as-of march receivable drifted after april payment: %+v err=%v", marAgain, err)
+	}
+
+	// April: new R$ 50 sale -> billed 5000, received 20000, receivable 25000, buyers 1, ticket 5000.
+	if _, err := fx.store.CreateAndConfirmSale(ctx, fx.clinicA, fx.actorA, CreateSaleInput{
+		ClientID: fx.clientA, ProfessionalID: fx.profA,
+		Items:        []SaleItemInput{{CatalogItemID: fx.svcA, Quantity: 1}},
+		Installments: 1, FirstDueOn: "2026-05-10", ConfirmedAt: apr20,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	aprAfter, err := fx.store.Indicators(ctx, fx.clinicA, fx.tz, "2026-04", apr30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if aprAfter.BilledCents != 5000 || aprAfter.ReceivedCents != 20000 || aprAfter.ReceivableCents != 25000 || aprAfter.DistinctBuyers != 1 || !aprAfter.HasAverageTicket || aprAfter.AverageTicketCents != 5000 {
+		t.Fatalf("april (after R$50 sale) indicators mismatch: %+v", aprAfter)
+	}
+}
+
+func TestConcurrentPaymentsAndIdempotency(t *testing.T) {
+	fx := openBillingFixture(t, "studio_billing_pay_race")
+	ctx := context.Background()
+	now := time.Date(2026, 12, 19, 15, 0, 0, 0, time.UTC)
+
+	saleID, err := fx.store.CreateAndConfirmSale(ctx, fx.clinicA, fx.actorA, CreateSaleInput{
+		ClientID: fx.clientA, ProfessionalID: fx.profA,
+		Items:        []SaleItemInput{{CatalogItemID: fx.pkgA, Quantity: 1}},
+		Installments: 3, FirstDueOn: "2026-12-19", ConfirmedAt: now,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	det, _ := fx.store.GetDetail(ctx, fx.clinicA, saleID)
+	instID := det.Installments[0].ID // 20000
+
+	// Idempotent replay returns same payment ID without duplicating.
+	pay1, err := fx.store.RecordPayment(ctx, fx.clinicA, fx.actorA, instID, 12000, "pix", now, "idem-12k")
+	if err != nil {
+		t.Fatal(err)
+	}
+	payReplay, err := fx.store.RecordPayment(ctx, fx.clinicA, fx.actorA, instID, 12000, "pix", now, "idem-12k")
+	if err != nil || payReplay != pay1 {
+		t.Fatalf("expected idempotent replay %d, got %d err=%v", pay1, payReplay, err)
+	}
+	if _, err := fx.store.RecordPayment(ctx, fx.clinicA, fx.actorA, instID, 8001, "pix", now, ""); err == nil {
+		t.Fatal("expected PAYMENT_EXCEEDS_BALANCE paying 8001 on remaining 8000")
+	}
+	if _, err := fx.store.RecordPayment(ctx, fx.clinicA, fx.actorA, instID, 8000, "cash", now, ""); err != nil {
+		t.Fatalf("expected paying remaining 8000 to succeed: %v", err)
+	}
+
+	// Race two 15000 payments on second 20000 installment.
+	inst2 := det.Installments[1].ID
+	start := make(chan struct{})
+	errs := make(chan error, 2)
+	var wg sync.WaitGroup
+	for _, key := range []string{"race-1", "race-2"} {
+		wg.Add(1)
+		go func(k string) {
+			defer wg.Done()
+			<-start
+			_, err := fx.store.RecordPayment(ctx, fx.clinicA, fx.actorA, inst2, 15000, "pix", now, k)
+			errs <- err
+		}(key)
+	}
+	close(start)
+	wg.Wait()
+	close(errs)
+	var okCount, exceedCount int
+	for err := range errs {
+		if err == nil {
+			okCount++
+			continue
+		}
+		var fe *fault.Error
+		if errors.As(err, &fe) && fe.Code == fault.CodePaymentExceedsBalance {
+			exceedCount++
+			continue
+		}
+		t.Fatalf("unexpected concurrent payment error: %v", err)
+	}
+	if okCount != 1 || exceedCount != 1 {
+		t.Fatalf("expected 1 success and 1 PAYMENT_EXCEEDS_BALANCE, got ok=%d exceed=%d", okCount, exceedCount)
+	}
+}
+
+func TestReturnCancellationAndRefund(t *testing.T) {
+	fx := openBillingFixture(t, "studio_billing_return")
+	ctx := context.Background()
+	mar := time.Date(2026, 3, 10, 15, 0, 0, 0, time.UTC)
+	apr := time.Date(2026, 4, 10, 15, 0, 0, 0, time.UTC)
+
+	saleID, err := fx.store.CreateAndConfirmSale(ctx, fx.clinicA, fx.actorA, CreateSaleInput{
+		ClientID: fx.clientA, ProfessionalID: fx.profA,
+		Items:        []SaleItemInput{{CatalogItemID: fx.pkgA, Quantity: 1}},
+		Installments: 3, FirstDueOn: "2026-03-10", ConfirmedAt: mar,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	det, _ := fx.store.GetDetail(ctx, fx.clinicA, saleID)
+	if _, err := fx.store.RecordPayment(ctx, fx.clinicA, fx.actorA, det.Installments[0].ID, 20000, "pix", mar, "p1"); err != nil {
+		t.Fatal(err)
+	}
+
+	// Return 50000 of 60000 sale with 20000 already paid -> cancels 40000 open balance + refunds 10000.
+	if err := fx.store.RecordReturn(ctx, fx.clinicA, fx.actorA, saleID, 50000, apr, "Desistência", "ret-1"); err != nil {
+		t.Fatal(err)
+	}
+	// Idempotent replay succeeds without double-adjusting.
+	if err := fx.store.RecordReturn(ctx, fx.clinicA, fx.actorA, saleID, 50000, apr, "Desistência", "ret-1"); err != nil {
+		t.Fatal(err)
+	}
+	// Exceeding remaining net (10000) returns ADJUSTMENT_EXCEEDS_LIMIT.
+	err = fx.store.RecordReturn(ctx, fx.clinicA, fx.actorA, saleID, 10001, apr, "Excesso", "ret-2")
+	var fe *fault.Error
+	if !errors.As(err, &fe) || fe.Code != fault.CodeAdjustmentExceedsLimit {
+		t.Fatalf("expected ADJUSTMENT_EXCEEDS_LIMIT, got %v", err)
+	}
+
+	detAfter, err := fx.store.GetDetail(ctx, fx.clinicA, saleID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(detAfter.Payments) != 1 || detAfter.Payments[0].AmountCents != 20000 {
+		t.Fatalf("original payment must remain untouched: %+v", detAfter.Payments)
+	}
+	var retSum, refSum int64
+	for _, adj := range detAfter.Adjustments {
+		if adj.Kind == "return" {
+			retSum += adj.AmountCents
+		} else if adj.Kind == "refund" {
+			refSum += adj.AmountCents
+		}
+	}
+	if retSum != 50000 || refSum != 10000 {
+		t.Fatalf("expected return=50000 refund=10000, got return=%d refund=%d", retSum, refSum)
+	}
+
+	aprInd, err := fx.store.Indicators(ctx, fx.clinicA, fx.tz, "2026-04", apr.Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if aprInd.ReceivableCents != 0 || aprInd.ReceivedCents != -10000 {
+		t.Fatalf("expected april receivable=0 received=-10000 (refund), got %+v", aprInd)
+	}
+	marAfter, err := fx.store.Indicators(ctx, fx.clinicA, fx.tz, "2026-03", apr.Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if marAfter.BilledCents != 10000 || marAfter.ReceivedCents != 20000 {
+		t.Fatalf("expected march revised billed=10000 received=20000, got %+v", marAfter)
+	}
+}
+
+func TestConcurrentPackageConsume(t *testing.T) {
+	fx := openBillingFixture(t, "studio_billing_pkg_race")
+	ctx := context.Background()
+	now := time.Date(2026, 12, 19, 15, 0, 0, 0, time.UTC)
+
+	onePkg, err := fx.catStore.CreateItem(ctx, fx.clinicA, fx.actorA, catalog.ItemInput{
+		Kind: catalog.KindPackage, Name: "Pacote 1 Sessão", PriceCents: 10000, SessionCount: 1,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	saleID, err := fx.store.CreateAndConfirmSale(ctx, fx.clinicA, fx.actorA, CreateSaleInput{
+		ClientID: fx.clientA, ProfessionalID: fx.profA,
+		Items:        []SaleItemInput{{CatalogItemID: onePkg, Quantity: 1}},
+		Installments: 1, FirstDueOn: "2026-12-19", ConfirmedAt: now,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	det, _ := fx.store.GetDetail(ctx, fx.clinicA, saleID)
+	entID := det.Entitlements[0].ID
+
+	start := make(chan struct{})
+	errs := make(chan error, 2)
+	var wg sync.WaitGroup
+	for _, key := range []string{"use-a", "use-b"} {
+		wg.Add(1)
+		go func(k string) {
+			defer wg.Done()
+			<-start
+			errs <- fx.store.ConsumePackageSession(ctx, fx.clinicA, fx.actorA, entID, 0, now, k)
+		}(key)
+	}
+	close(start)
+	wg.Wait()
+	close(errs)
+	var okCount, emptyCount int
+	for err := range errs {
+		if err == nil {
+			okCount++
+			continue
+		}
+		var fe *fault.Error
+		if errors.As(err, &fe) && fe.Code == fault.CodeInsufficientCredits {
+			emptyCount++
+			continue
+		}
+		t.Fatalf("unexpected package consume error: %v", err)
+	}
+	if okCount != 1 || emptyCount != 1 {
+		t.Fatalf("expected 1 success and 1 INSUFFICIENT_CREDITS, got ok=%d empty=%d", okCount, emptyCount)
+	}
+	pkgs, _ := fx.store.ListClientPackages(ctx, fx.clinicA, fx.clientA)
+	if len(pkgs) != 1 || pkgs[0].RemainingSessions != 0 {
+		t.Fatalf("expected 0 remaining sessions, got %+v", pkgs)
+	}
+}
+
+func TestBillingCursorPaginationAndIsolation(t *testing.T) {
+	fx := openBillingFixture(t, "studio_billing_page")
+	ctx := context.Background()
+	tied := time.Date(2026, 12, 10, 15, 0, 0, 0, time.UTC)
+	codec := pagination.NewCodec([]byte("01234567890123456789012345678901"), time.Now)
+
+	for range 30 {
+		if _, err := fx.store.CreateAndConfirmSale(ctx, fx.clinicA, fx.actorA, CreateSaleInput{
+			ClientID: fx.clientA, ProfessionalID: fx.profA,
+			Items:        []SaleItemInput{{CatalogItemID: fx.svcA, Quantity: 1}},
+			Installments: 1, FirstDueOn: "2026-12-20", ConfirmedAt: tied,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p1, err := fx.store.ListPage(ctx, codec, fx.clinicA, "finance", Filter{Limit: 25})
+	if err != nil || len(p1.Items) != 25 || !p1.HasNext || p1.HasPrev {
+		t.Fatalf("unexpected page 1: len=%d next=%v prev=%v err=%v", len(p1.Items), p1.HasNext, p1.HasPrev, err)
+	}
+	p2, err := fx.store.ListPage(ctx, codec, fx.clinicA, "finance", Filter{Limit: 25, Dir: "after", Cursor: p1.NextCursor})
+	if err != nil || len(p2.Items) != 5 || p2.HasNext || !p2.HasPrev {
+		t.Fatalf("unexpected page 2: len=%d next=%v prev=%v err=%v", len(p2.Items), p2.HasNext, p2.HasPrev, err)
+	}
+	other, err := fx.store.ListPage(ctx, codec, fx.clinicB, "finance", Filter{Limit: 25})
+	if err != nil || len(other.Items) != 0 {
+		t.Fatalf("clinic B leaked sales: %+v err=%v", other, err)
+	}
+}

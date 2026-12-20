@@ -1,0 +1,117 @@
+{{define "sale-detail-card"}}
+<section class="panel stack" aria-labelledby="sale-card-heading">
+  <div class="cluster">
+    <h2 id="sale-card-heading">Venda #{{.Sale.ID}} · <bdi>{{.Sale.ClientName}}</bdi></h2>
+    <span class="badge" data-state="confirmed">Confirmada</span>
+  </div>
+  <p>Profissional: <bdi>{{.Sale.ProfessionalName}}</bdi></p>
+  <p>Bruto: {{moneyBRL .Sale.GrossCents}} · Desconto: {{moneyBRL .Sale.DiscountCents}} · Líquido: <strong>{{moneyBRL .Sale.NetCents}}</strong></p>
+  {{if .Sale.Items}}
+    <table class="schedule">
+      <caption>Itens congelados da venda</caption>
+      <thead>
+        <tr>
+          <th scope="col">Item</th>
+          <th scope="col">Qtd</th>
+          <th scope="col">Unitário</th>
+          <th scope="col">Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Sale.Items}}
+          <tr>
+            <td class="schedule__name"><bdi>{{.ItemName}}</bdi></td>
+            <td>{{.Quantity}}</td>
+            <td>{{moneyBRL .UnitPriceCents}}</td>
+            <td>{{moneyBRL .LineTotalCents}}</td>
+          </tr>
+        {{end}}
+      </tbody>
+    </table>
+  {{end}}
+  {{if .Sale.Installments}}
+    <table class="schedule">
+      <caption>Parcelas</caption>
+      <thead>
+        <tr>
+          <th scope="col">#</th>
+          <th scope="col">Vencimento</th>
+          <th scope="col">Valor</th>
+          <th scope="col">Pago</th>
+          <th scope="col">Cancelado</th>
+          <th scope="col">Saldo</th>
+          <th scope="col">Baixa</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Sale.Installments}}
+          <tr>
+            <td>{{.SequenceNo}}</td>
+            <td>{{.DueOn}}</td>
+            <td>{{moneyBRL .AmountCents}}</td>
+            <td>{{moneyBRL .PaidCents}}</td>
+            <td>{{moneyBRL .CancelledCents}}</td>
+            <td>{{moneyBRL .OpenCents}}</td>
+            <td>
+              {{if gt .OpenCents 0}}
+                <form class="form" method="post" action="/installments/{{.ID}}/payments">
+                  <div class="cluster">
+                    <input name="amount" placeholder="200,00" required>
+                    <select name="method">
+                      <option value="pix">Pix</option>
+                      <option value="cash">Dinheiro</option>
+                      <option value="card">Cartão</option>
+                      <option value="transfer">Transferência</option>
+                    </select>
+                    <button class="button" type="submit">Receber</button>
+                  </div>
+                </form>
+              {{else}}
+                <span class="badge" data-state="completed">Quitada</span>
+              {{end}}
+            </td>
+          </tr>
+        {{end}}
+      </tbody>
+    </table>
+  {{end}}
+  {{if .Sale.Entitlements}}
+    <div class="stack">
+      <h3>Pacotes liberados</h3>
+      {{range .Sale.Entitlements}}
+        <p><bdi>{{.PackageName}}</bdi> · {{.RemainingSessions}} de {{.TotalSessions}} sessões restantes</p>
+      {{end}}
+    </div>
+  {{end}}
+  {{if .Sale.Adjustments}}
+    <div class="stack">
+      <h3>Devoluções e reembolsos</h3>
+      <ul>
+        {{range .Sale.Adjustments}}
+          <li>{{if eq .Kind "refund"}}Reembolso{{else}}Devolução{{end}} · {{moneyBRL .AmountCents}}{{if .Reason}} — <bdi>{{.Reason}}</bdi>{{end}}</li>
+        {{end}}
+      </ul>
+    </div>
+  {{end}}
+  <details class="disclosure">
+    <summary>Registrar devolução / cancelamento</summary>
+    <form class="form" method="post" action="/sales/{{.Sale.ID}}/adjustments">
+      <label class="field">Valor da devolução (R$)
+        <input name="amount" required>
+      </label>
+      <label class="field">Motivo (opcional)
+        <input name="reason" maxlength="500">
+      </label>
+      <button class="button" type="submit">Confirmar ajuste</button>
+    </form>
+  </details>
+</section>
+{{end}}
+
+{{define "sale-detail"}}
+<div>
+  <small><a href="/billing">← Voltar para financeiro</a></small>
+  <h1>Detalhe da venda</h1>
+</div>
+{{template "sale-detail-card" .}}
+{{end}}

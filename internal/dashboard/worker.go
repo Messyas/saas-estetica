@@ -174,6 +174,42 @@ func queryApptCounts(ctx context.Context, q *sql.Tx, clinicID int64, startUTC, e
 	return c, err
 }
 
+type billingCounts struct {
+	salesCount     int
+	distinctBuyers int
+	billedCents    int64
+	receivedCents  int64
+	refundedCents  int64
+}
+
+func queryBillingCounts(ctx context.Context, q *sql.Tx, clinicID int64, startUTC, endUTC time.Time) (billingCounts, error) {
+	var b billingCounts
+	err := q.QueryRowContext(
+		ctx,
+		`WITH sale_net AS (
+		   SELECT s.id, s.client_id,
+		          s.net_cents - COALESCE((SELECT SUM(a.amount_cents) FROM financial_adjustments a WHERE a.clinic_id=s.clinic_id AND a.sale_id=s.id AND a.kind='return'), 0) AS eff_net
+		   FROM sales s
+		   WHERE s.clinic_id=$1 AND s.status='confirmed' AND s.confirmed_at >= $2 AND s.confirmed_at < $3
+		 )
+		 SELECT COUNT(*) FILTER (WHERE eff_net > 0),
+		        COUNT(DISTINCT client_id) FILTER (WHERE eff_net > 0),
+		        COALESCE(SUM(eff_net), 0)
+		 FROM sale_net`,
+		clinicID, startUTC, endUTC,
+	).Scan(&b.salesCount, &b.distinctBuyers, &b.billedCents)
+	if err != nil {
+		return b, err
+	}
+	if err := q.QueryRowContext(ctx, `SELECT COALESCE(SUM(amount_cents), 0) FROM payments WHERE clinic_id=$1 AND received_at >= $2 AND received_at < $3`, clinicID, startUTC, endUTC).Scan(&b.receivedCents); err != nil {
+		return b, err
+	}
+	if err := q.QueryRowContext(ctx, `SELECT COALESCE(SUM(amount_cents), 0) FROM financial_adjustments WHERE clinic_id=$1 AND kind='refund' AND effective_at >= $2 AND effective_at < $3`, clinicID, startUTC, endUTC).Scan(&b.refundedCents); err != nil {
+		return b, err
+	}
+	return b, nil
+}
+
 func (w Worker) clinicTimezone(ctx context.Context, tx *sql.Tx, clinicID int64) (string, error) {
 	var tz string
 	err := tx.QueryRowContext(ctx, `SELECT timezone FROM clinics WHERE id=$1`, clinicID).Scan(&tz)
@@ -219,19 +255,27 @@ func (w Worker) RecomputeClinicDaily(ctx context.Context, clinicID int64, localD
 	if err != nil {
 		return false, err
 	}
+	b, err := queryBillingCounts(ctx, tx, clinicID, startUTC, endUTC)
+	if err != nil {
+		return false, err
+	}
 	now := w.now().UTC()
 	if _, err := tx.ExecContext(
 		ctx,
-		`INSERT INTO dashboard_clinic_daily(clinic_id, local_date, appointments_scheduled, appointments_attended, appointments_completed, appointments_no_show, appointments_cancelled, updated_at)
-VALUES($1, $2, $3, $4, $5, $6, $7, $8)
+		`INSERT INTO dashboard_clinic_daily(clinic_id, local_date, appointments_scheduled, appointments_attended, appointments_completed, appointments_no_show, appointments_cancelled, sales_count, billed_cents, received_cents, refunded_cents, updated_at)
+VALUES($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 ON CONFLICT (clinic_id, local_date) DO UPDATE SET
   appointments_scheduled = excluded.appointments_scheduled,
   appointments_attended = excluded.appointments_attended,
   appointments_completed = excluded.appointments_completed,
   appointments_no_show = excluded.appointments_no_show,
   appointments_cancelled = excluded.appointments_cancelled,
+  sales_count = excluded.sales_count,
+  billed_cents = excluded.billed_cents,
+  received_cents = excluded.received_cents,
+  refunded_cents = excluded.refunded_cents,
   updated_at = excluded.updated_at`,
-		clinicID, localDate, c.scheduled, c.attended, c.completed, c.noShow, c.cancelled, now,
+		clinicID, localDate, c.scheduled, c.attended, c.completed, c.noShow, c.cancelled, b.salesCount, b.billedCents, b.receivedCents, b.refundedCents, now,
 	); err != nil {
 		return false, err
 	}
@@ -297,19 +341,41 @@ func (w Worker) RecomputeClinicMonthly(ctx context.Context, clinicID int64, mont
 	if err != nil {
 		return false, err
 	}
+	b, err := queryBillingCounts(ctx, tx, clinicID, startUTC, endUTC)
+	if err != nil {
+		return false, err
+	}
+	var receivableCents, overdueCents int64
+	asOfLocalDate := w.now().In(loc).Format("2006-01-02")
+	if err := tx.QueryRowContext(
+		ctx,
+		`SELECT COALESCE(SUM(amount_cents - paid_cents - cancelled_cents), 0),
+		        COALESCE(SUM(amount_cents - paid_cents - cancelled_cents) FILTER (WHERE due_on < $2), 0)
+		 FROM installments WHERE clinic_id=$1`,
+		clinicID, asOfLocalDate,
+	).Scan(&receivableCents, &overdueCents); err != nil {
+		return false, err
+	}
 	now := w.now().UTC()
 	if _, err := tx.ExecContext(
 		ctx,
-		`INSERT INTO dashboard_clinic_monthly(clinic_id, month_start, appointments_scheduled, appointments_attended, appointments_completed, appointments_no_show, appointments_cancelled, updated_at)
-VALUES($1, $2, $3, $4, $5, $6, $7, $8)
+		`INSERT INTO dashboard_clinic_monthly(clinic_id, month_start, appointments_scheduled, appointments_attended, appointments_completed, appointments_no_show, appointments_cancelled, sales_count, distinct_buyers, billed_cents, received_cents, refunded_cents, receivable_cents, overdue_cents, updated_at)
+VALUES($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
 ON CONFLICT (clinic_id, month_start) DO UPDATE SET
   appointments_scheduled = excluded.appointments_scheduled,
   appointments_attended = excluded.appointments_attended,
   appointments_completed = excluded.appointments_completed,
   appointments_no_show = excluded.appointments_no_show,
   appointments_cancelled = excluded.appointments_cancelled,
+  sales_count = excluded.sales_count,
+  distinct_buyers = excluded.distinct_buyers,
+  billed_cents = excluded.billed_cents,
+  received_cents = excluded.received_cents,
+  refunded_cents = excluded.refunded_cents,
+  receivable_cents = excluded.receivable_cents,
+  overdue_cents = excluded.overdue_cents,
   updated_at = excluded.updated_at`,
-		clinicID, monthStart, c.scheduled, c.attended, c.completed, c.noShow, c.cancelled, now,
+		clinicID, monthStart, c.scheduled, c.attended, c.completed, c.noShow, c.cancelled, b.salesCount, b.distinctBuyers, b.billedCents, b.receivedCents, b.refundedCents, receivableCents, overdueCents, now,
 	); err != nil {
 		return false, err
 	}

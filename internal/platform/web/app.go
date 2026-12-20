@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"estetica/internal/appointments"
+	"estetica/internal/billing"
 	"estetica/internal/catalog"
 	"estetica/internal/clients"
 	"estetica/internal/identity"
@@ -23,6 +24,7 @@ type app struct {
 	catalog      catalog.Store
 	clients      clients.Store
 	appointments appointments.Store
+	billing      billing.Store
 	pager        pagination.Codec
 	secure       bool
 	slots        chan bool
@@ -45,6 +47,7 @@ func New(db *sql.DB, log *slog.Logger, secure bool) http.Handler {
 		catalog:      catalog.NewStore(db),
 		clients:      clients.NewStore(db),
 		appointments: appointments.NewStore(db, time.Now),
+		billing:      billing.NewStore(db, time.Now),
 		pager:        pagination.NewCodec(cursorKey(), time.Now),
 		secure:       secure,
 		slots:        make(chan bool, 4),
@@ -95,6 +98,13 @@ func New(db *sql.DB, log *slog.Logger, secure bool) http.Handler {
 	m.HandleFunc("GET /appointments/{id}/detail", a.appointmentDetailFragment)
 	m.HandleFunc("POST /appointments/{id}/transition", a.appointmentTransition)
 	m.HandleFunc("POST /appointments/{id}/reschedule", a.appointmentReschedule)
+	m.HandleFunc("GET /billing", a.billingPage)
+	m.HandleFunc("POST /sales", a.saleCreate)
+	m.HandleFunc("GET /sales/{id}", a.saleDetailPage)
+	m.HandleFunc("GET /sales/{id}/detail", a.saleDetailFragment)
+	m.HandleFunc("POST /installments/{id}/payments", a.installmentPay)
+	m.HandleFunc("POST /sales/{id}/adjustments", a.saleAdjust)
+	m.HandleFunc("POST /packages/{id}/consume", a.packageConsume)
 	m.HandleFunc("GET /admin/dashboard", a.adminDashboard)
 	m.HandleFunc("GET /second-factor", func(w http.ResponseWriter, r *http.Request) { render(w, 200, view{Challenge: true}) })
 	m.HandleFunc("POST /second-factor", a.security)

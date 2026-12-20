@@ -12,7 +12,7 @@ import (
 
 // Persistence can use SQL; transport must use typed queries instead of issuing SQL itself.
 func TestDependencyBoundaries(t *testing.T) {
-	for _, root := range []string{"identity", "catalog", "clients", "appointments", "dashboard", "platform/database", "platform/pagination", "platform/web"} {
+	for _, root := range []string{"identity", "catalog", "clients", "appointments", "billing", "dashboard", "platform/database", "platform/pagination", "platform/web"} {
 		if err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 			if err != nil {
 				return err

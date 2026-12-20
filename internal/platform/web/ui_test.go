@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"estetica/internal/billing"
 	"estetica/internal/catalog"
 	"estetica/internal/clients"
 	"estetica/internal/identity"
@@ -42,6 +43,8 @@ func TestLayoutContracts(t *testing.T) {
 		{"clients", view{Clinic: "Clínica <A>", Clients: true, Roles: identity.Roles{Operator: true}, ClientPage: clients.Page{Limit: 25, Sort: "recent", Items: []clients.Summary{{ID: 2, Name: "Ana", Active: true}}}, ClientFilter: clients.Filter{Status: "active"}}, []string{"Clientes", `action="/clients/search"`, `hx-get="/clients/2/detail"`}},
 		{"client_detail", view{Clinic: "Clínica <A>", ClientDetail: true, Roles: identity.Roles{Operator: true}, Client: clients.Detail{ID: 2, Name: "Ana", Notes: "Obs teste", PreferredChannel: "whatsapp", Active: true}}, []string{"Ficha do cliente", "Obs teste", `action="/clients/2/edit"`}},
 		{"appointment_detail", view{Clinic: "Clínica <A>", AppointmentDetail: true, Roles: identity.Roles{Operator: true}, Appointment: AppointmentView{ID: 5, ClientID: 2, ClientName: "Ana", ServiceName: "Limpeza", ProfessionalName: "Dra. Sol", Status: "scheduled", StartLabel: "20/12/2026 09:00", EndLabel: "10:00"}, AllowedTransitions: []string{"confirmed", "cancelled"}}, []string{"Atendimento", `action="/appointments/5/transition"`, `action="/appointments/5/reschedule"`}},
+		{"billing", view{Clinic: "Clínica <A>", Billing: true, Roles: identity.Roles{Finance: true}, BillingIndicators: billing.Indicators{Month: "2026-12", BilledCents: 60000, ReceivedCents: 20000, ReceivableCents: 40000, ValidSalesCount: 1, DistinctBuyers: 1, AverageTicketCents: 60000, HasAverageTicket: true}, SalePage: billing.Page{Limit: 25, Items: []billing.SaleSummary{{ID: 3, ClientName: "Clara", ProfessionalName: "Dra. Bia", NetCents: 60000}}}}, []string{"Financeiro", "R$ 600,00", "R$ 200,00", "R$ 400,00", `hx-get="/sales/3/detail"`}},
+		{"sale_detail", view{Clinic: "Clínica <A>", SaleDetail: true, Roles: identity.Roles{Finance: true}, Sale: billing.SaleDetail{ID: 3, ClientName: "Clara", ProfessionalName: "Dra. Bia", GrossCents: 60000, NetCents: 60000, Installments: []billing.Installment{{ID: 9, SequenceNo: 1, DueOn: "2026-12-20", AmountCents: 20000}}}}, []string{"Detalhe da venda", "R$ 600,00", `action="/installments/9/payments"`, `action="/sales/3/adjustments"`}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := httptest.NewRecorder()

@@ -47,6 +47,12 @@ var publicMessages = map[fault.Code]string{
 	fault.CodeInvalidSchedule:         "Horário inválido. O término precisa ser posterior ao início.",
 	fault.CodeInvalidTransition:       "Esta transição de status não é permitida no momento.",
 	fault.CodeScheduleConflict:        "Já existe outro atendimento para esta profissional neste horário.",
+	fault.CodeAdjustmentExceedsLimit:  "O valor do ajuste excede o saldo líquido permitido para esta venda.",
+	fault.CodeInsufficientCredits:     "Não há sessões disponíveis neste pacote.",
+	fault.CodeInvalidInstallments:     "Número de parcelas inválido. Escolha entre 1 e 24.",
+	fault.CodePaymentExceedsBalance:   "O valor informado excede o saldo em aberto da parcela.",
+	fault.CodeSaleNotConfirmable:      "Esta venda não pode ser confirmada no estado atual.",
+	fault.CodeSaleNotConfirmed:        "A venda precisa estar confirmada para registrar pagamentos ou ajustes.",
 }
 
 func publicMessage(code fault.Code, status int) string {

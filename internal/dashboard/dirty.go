@@ -53,3 +53,7 @@ func MarkClinicAppointmentBucketsTx(ctx context.Context, tx *sql.Tx, clinicID in
 	}
 	return MarkDirtyTx(ctx, tx, KindClinicMonthly, scope, month)
 }
+
+func MarkClinicBillingBucketsTx(ctx context.Context, tx *sql.Tx, clinicID int64, timezone string, effectiveAt time.Time) error {
+	return MarkClinicAppointmentBucketsTx(ctx, tx, clinicID, timezone, effectiveAt)
+}

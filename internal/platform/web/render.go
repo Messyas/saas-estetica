@@ -6,6 +6,7 @@ import (
 	"html/template"
 	"net/http"
 
+	"estetica/internal/billing"
 	"estetica/internal/catalog"
 	"estetica/internal/clients"
 	"estetica/internal/identity"
@@ -32,6 +33,7 @@ type view struct {
 	Account, Team, Admin, AdminFinance    bool
 	Catalog, Clients, ClientDetail        bool
 	AppointmentDetail                     bool
+	Billing, SaleDetail                   bool
 	ClientSearchPOST                      bool
 	HasClinic                             bool
 	Roles                                 identity.Roles
@@ -54,6 +56,10 @@ type view struct {
 	Appointment                           AppointmentView
 	AppointmentEvents                     []EventRow
 	AllowedTransitions                    []string
+	BillingIndicators                     billing.Indicators
+	SalePage                              billing.Page
+	SaleFilter                            billing.Filter
+	Sale                                  billing.SaleDetail
 	Demo                                  bool
 	Rows                                  [][4]string
 }
