@@ -24,10 +24,15 @@ type app struct {
 	slots  chan bool
 }
 type view struct {
-	Clinic, Email, Error string
-	Account              bool
-	Demo                 bool
-	Rows                 [][4]string
+	Mail, Verified, Recover               bool
+	Google, MFA, Linked, Ready, Challenge bool
+	Secret                                string
+	Continue                              string
+	Codes                                 []string
+	Clinic, Email, Error                  string
+	Account                               bool
+	Demo                                  bool
+	Rows                                  [][4]string
 }
 
 func fail(w http.ResponseWriter) { http.Error(w, "Serviço indisponível", 503) }
@@ -70,7 +75,9 @@ func New(db *sql.DB, log *slog.Logger, secure bool) http.Handler {
 		}
 		w.WriteHeader(204)
 	})
-	m.HandleFunc("GET /login", func(w http.ResponseWriter, r *http.Request) { render(w, 200, view{}) })
+	m.HandleFunc("GET /login", func(w http.ResponseWriter, r *http.Request) {
+		render(w, 200, view{Mail: mailbox() != "", Google: googleConfig() != nil})
+	})
 	m.HandleFunc("POST /login", a.login)
 	m.HandleFunc("POST /logout", func(w http.ResponseWriter, r *http.Request) {
 		if _, e := db.ExecContext(r.Context(), "DELETE FROM sessions WHERE token=$1", token(r)); e != nil {
@@ -81,10 +88,10 @@ func New(db *sql.DB, log *slog.Logger, secure bool) http.Handler {
 		http.Redirect(w, r, "/login", 303)
 	})
 	panel := func(w http.ResponseWriter, r *http.Request) {
-		v := view{Account: r.URL.Path == "/conta"}
+		v := view{Mail: mailbox() != "", Google: googleConfig() != nil, Ready: vault() != nil, Account: r.URL.Path == "/conta"}
 		err := sql.ErrNoRows
 		if key := token(r); key != nil {
-			err = db.QueryRowContext(r.Context(), `SELECT clinic,email FROM accounts JOIN sessions ON accounts.id=sessions.account WHERE token=$1 AND expires>now()`, key).Scan(&v.Clinic, &v.Email)
+			err = db.QueryRowContext(r.Context(), `SELECT clinic,email,email_verified,factor IS NOT NULL,google_sub IS NOT NULL FROM accounts JOIN sessions ON accounts.id=sessions.account WHERE token=$1 AND NOT pending AND expires>now()`, key).Scan(&v.Clinic, &v.Email, &v.Verified, &v.MFA, &v.Linked)
 		}
 		if err == sql.ErrNoRows {
 			if r.Header.Get("HX-Request") == "true" {
@@ -103,8 +110,17 @@ func New(db *sql.DB, log *slog.Logger, secure bool) http.Handler {
 	}
 	m.HandleFunc("GET /{$}", panel)
 	m.HandleFunc("GET /conta", panel)
+	m.HandleFunc("GET /segundo-fator", func(w http.ResponseWriter, r *http.Request) { render(w, 200, view{Challenge: true}) })
+	m.HandleFunc("POST /segundo-fator", a.security)
+	m.HandleFunc("POST /seguranca/{action}", a.security)
+	for _, route := range []string{"GET /recuperar", "POST /recuperar", "POST /recuperar/confirmar", "POST /email/enviar", "POST /email/confirmar"} {
+		m.HandleFunc(route, a.mail)
+	}
+	m.HandleFunc("GET /google", func(w http.ResponseWriter, r *http.Request) { a.googleStart(w, r, nil) })
+	m.HandleFunc("GET /google/callback", a.googleFinish)
 	h := http.NewCrossOriginProtection().Handler(m)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Referrer-Policy", "no-referrer")
 		start := time.Now()
 		id := rand.Text()
 		w.Header().Set("X-Request-ID", id)

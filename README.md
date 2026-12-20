@@ -9,6 +9,7 @@ Na raiz do projeto, gere uma senha aleatória hexadecimal para o banco em .env. 
 ```bash
 umask 077
 test -f .env || printf 'DB_PASSWORD=%s\n' "$(openssl rand -hex 32)" > .env
+grep -q '^MFA_KEY=' .env || printf 'MFA_KEY=%s\n' "$(openssl rand -hex 32)" >> .env
 docker compose up -d --build
 docker compose ps
 read -rs -p "Senha da profissional (15 caracteres ou mais) " senha
@@ -16,7 +17,7 @@ printf '%s\n' "$senha" | docker compose run --rm -T web create-user "Minha clín
 unset senha
 ```
 
-Abrir http://127.0.0.1:8080/login com o e-mail usado no comando. Não há conta padrão. Use docker compose logs -f web para diagnóstico e docker compose down para parar preservando o volume. O Compose é para desenvolvimento local e expõe apenas portas de loopback.
+Abrir http://localhost:8080/login com o e-mail usado no comando. Não há conta padrão. Use docker compose logs -f web para diagnóstico e docker compose down para parar preservando o volume. O Compose é para desenvolvimento local e expõe apenas portas de loopback.
 
 ## Sem Docker
 
@@ -24,7 +25,7 @@ Use o Go indicado em go.mod e PostgreSQL em banco dedicado, com permissão de cr
 
 ## Acesso e operação
 
-Senhas com Argon2id, sal individual, cookie HttpOnly e SameSite Lax, sessão de oito horas com revogação no logout e limite por e-mail de cinco tentativas em dez minutos. Secure é padrão fora de APP_ENV=local. Usar HTTPS, preservar o Host original no proxy e desabilitar cache de páginas privadas. Não expor métricas ou PostgreSQL no túnel. Não há recuperação de senha, MFA nem cadastro público. Aplicar limitação de tráfego também na borda e revisar segurança antes do piloto.
+Senhas com Argon2id, sal individual, cookie HttpOnly e SameSite Lax, sessão de oito horas com revogação no logout e limite por e-mail de cinco tentativas em dez minutos. Secure é padrão fora de APP_ENV=local. Usar HTTPS, preservar o Host original no proxy e desabilitar cache de páginas privadas. Não expor métricas ou PostgreSQL no túnel. Há 2FA opcional, vínculo Google e recuperação via caixa local de testes. Não há cadastro público. Consulte [Autenticação](docs/AUTENTICACAO.md) para configuração e limites. Aplicar limitação de tráfego também na borda e revisar segurança antes do piloto.
 
 O endpoint /health/ready verifica o banco. A porta 9091 oferece /metrics em formato Prometheus, com contagem de requisições, tempo acumulado em segundos, erros 5xx e rejeições de login. Exemplo em ops/prometheus.yml para coleta no mesmo host. Logs JSON em stdout contêm rota, status, duração em microssegundos e ID da requisição. Não há rastreamento distribuído, envio externo ou alertas configurados no provedor.
 

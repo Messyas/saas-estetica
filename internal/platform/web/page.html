@@ -19,6 +19,24 @@
 <div class="content">
 {{if .Clinic}}
 {{if .Account}}<h1>Minha conta</h1><section><h2>Dados de acesso</h2><p>{{.Email}}</p><p>Clínica · {{.Clinic}}</p></section>
+<section class="security"><h2>Segurança</h2>
+{{if .Verified}}<p>E-mail confirmado</p>{{else if .Mail}}<h3>Confirmar e-mail</h3>
+<form method="post" action="/email/enviar"><button>Enviar código para o Mailpit</button></form>
+<form method="post" action="/email/confirmar"><label>Código de confirmação<input name="ticket" required></label><button>Confirmar e-mail</button></form>{{end}}
+<p>Verificação em duas etapas · {{if .MFA}}Ativa{{else}}Inativa{{end}}</p>
+{{if not .Ready}}<p>Configure MFA_KEY no servidor para usar o autenticador.</p>{{end}}
+<form method="post" action="/seguranca/senha">
+<label>Senha atual<input name="password" type="password" autocomplete="current-password" required></label>
+{{if .MFA}}<label>Código atual ou reserva<input name="code" autocomplete="one-time-code" required></label>{{end}}
+{{if .Ready}}{{if .MFA}}<button formaction="/seguranca/desativar">Desativar segundo fator e sair</button>{{else}}<button formaction="/seguranca/ativar">Configurar aplicativo autenticador</button>{{end}}{{end}}
+{{if .Linked}}<button formaction="/seguranca/desvincular">Desvincular Google e sair</button>{{else if .Google}}<button formaction="/seguranca/google">Vincular Google com o mesmo e-mail</button>{{end}}
+</form>
+<details><summary>Alterar senha</summary><form method="post" action="/seguranca/senha">
+<label>Senha atual<input type="password" autocomplete="current-password" name="password" required></label>
+{{if .MFA}}<label>Código atual ou reserva<input name="code" autocomplete="one-time-code" required></label>{{end}}
+<label>Nova senha · pelo menos 15 caracteres<input type="password" name="new" autocomplete="new-password" minlength="15" required></label>
+<label>Confirmar nova senha<input type="password" name="confirm" autocomplete="new-password" required></label>
+<button class="primary">Salvar e encerrar sessões</button></form></details></section>
 {{else}}
 <small>{{if .Demo}}Demonstração · Dados fictícios{{else}}Visão geral{{end}}</small>
 <h1>Agenda de hoje</h1>
@@ -34,9 +52,18 @@
 <p id="empty" role="status" hidden>Nenhum horário com esse filtro. <button id="clear">Ver todos</button></p>
 {{else}}<div class="empty"><h2>Nenhum horário para exibir</h2><p>A agenda ainda não está conectada. Confira os dados da sua conta antes de começar.</p><a href="/conta">Conferir minha conta →</a></div>{{end}}
 </section>{{end}}
+{{else if .Recover}}<h1>Recuperar senha</h1>{{if .Error}}<p role="status">{{.Error}}</p>{{end}}
+<form method="post" action="/recuperar"><label>E-mail confirmado<input type="email" name="email" required></label><button>Solicitar código local</button></form>
+<form method="post" action="/recuperar/confirmar"><label>Código do Mailpit<input name="ticket" required></label>
+<label>Nova senha · mínimo de 15 caracteres<input type="password" autocomplete="new-password" name="new" required></label>
+<label>Confirmar senha<input type="password" autocomplete="new-password" name="confirm" required></label><button class="primary">Alterar senha</button></form><a href="/login">Voltar ao login</a>
+{{else if .Continue}}<h1>Vincular conta</h1><a href="{{.Continue}}">Continuar no Google</a>
+{{else if .Codes}}<h1>Guarde seus códigos de reserva</h1><p>Salve em um gerenciador de senhas. Cada código funciona uma vez e esta lista não será exibida novamente.</p><ul>{{range .Codes}}<li><code>{{.}}</code></li>{{end}}</ul><a href="/login">Entrar novamente</a>
+{{else if .Secret}}<h1>Configurar autenticador</h1><p>No aplicativo, adicione uma chave manual do tipo baseado em tempo. Use esta chave apenas no seu autenticador.</p><code>{{.Secret}}</code><form method="post" action="/seguranca/confirmar"><label>Código de seis dígitos<input name="code" inputmode="numeric" autocomplete="one-time-code" required></label><button class="primary">Confirmar ativação</button></form>
+{{else if .Challenge}}<h1>Verificação em duas etapas</h1>{{if .Error}}<p role="alert">{{.Error}}</p>{{end}}<form method="post" action="/segundo-fator"><label>Código do autenticador ou reserva<input name="code" autocomplete="one-time-code" required></label><button class="primary">Verificar</button><a href="/login">Voltar ao login</a></form>
 {{else}}<h1>Acessar o painel</h1><form method="post" action="/login">
 {{if .Error}}<p role="alert">{{.Error}}</p>{{end}}
 <label>E-mail<input type="email" name="email" autocomplete="username" required></label>
 <label>Senha<input type="password" name="password" autocomplete="current-password" required></label>
-<button class="primary">Entrar</button></form>{{end}}
+<button class="primary">Entrar</button></form>{{if .Mail}}<p><a href="/recuperar">Esqueci minha senha</a></p>{{end}}{{if .Google}}<p><a href="/google">Entrar com Google</a></p>{{end}}{{end}}
 </div></main></div></body></html>

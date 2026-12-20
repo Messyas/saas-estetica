@@ -3,7 +3,9 @@ package main
 import (
 	"bufio"
 	"context"
+	"crypto/tls"
 	"database/sql"
+	"encoding/hex"
 	"estetica/internal/platform/web"
 	_ "github.com/lib/pq"
 	"log/slog"
@@ -14,6 +16,7 @@ import (
 	"time"
 )
 
+func transportTLS() *tls.Config { return &tls.Config{MinVersion: tls.VersionTLS13} }
 func main() {
 	l := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	stop := func(m string) { l.Error(m); os.Exit(1) }
@@ -41,6 +44,16 @@ func main() {
 		l.Info("conta criada")
 		return
 	}
+	cert, key := os.Getenv("TLS_CERT_FILE"), os.Getenv("TLS_KEY_FILE")
+	if (cert == "") != (key == "") {
+		stop("configure certificado e chave TLS juntos")
+	}
+	if x := os.Getenv("MFA_KEY"); x != "" {
+		v, e := hex.DecodeString(x)
+		if e != nil || len(v) != 32 {
+			stop("MFA_KEY deve conter 64 dígitos hexadecimais")
+		}
+	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 	addr := os.Getenv("HTTP_ADDR")
@@ -53,7 +66,7 @@ func main() {
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /metrics", web.Metrics)
-	servers := []*http.Server{{Addr: addr, Handler: web.New(db, l, os.Getenv("APP_ENV") != "local")}, {Addr: metrics, Handler: mux}}
+	servers := []*http.Server{{Addr: addr, TLSConfig: transportTLS(), Handler: web.New(db, l, cert != "" || os.Getenv("APP_ENV") != "local")}, {Addr: metrics, Handler: mux}}
 	for _, srv := range servers {
 		srv.ReadHeaderTimeout = 5 * time.Second
 		srv.ReadTimeout = 10 * time.Second
@@ -61,7 +74,13 @@ func main() {
 		srv.IdleTimeout = time.Minute
 		go func() {
 			l.Info("iniciando", "addr", srv.Addr)
-			if e := srv.ListenAndServe(); e != http.ErrServerClosed {
+			var e error
+			if srv == servers[0] && cert != "" {
+				e = srv.ListenAndServeTLS(cert, key)
+			} else {
+				e = srv.ListenAndServe()
+			}
+			if e != http.ErrServerClosed {
 				stop("falha ao abrir porta")
 			}
 		}()

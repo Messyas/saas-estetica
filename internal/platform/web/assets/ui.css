@@ -67,3 +67,4 @@ td{border:none;padding:3px 0}
 td:nth-child(n+3){grid-column:2;text-align:start;font-size:.9rem}
 }
 [hidden]{display:none!important}
+.security{margin-block-start:16px}.security form,.security label{display:grid;gap:10px;max-width:28rem}.security summary{cursor:pointer;margin-block:18px;min-height:44px}code{overflow-wrap:anywhere}
