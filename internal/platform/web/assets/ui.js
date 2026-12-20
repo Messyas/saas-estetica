@@ -19,11 +19,12 @@ import {
 import { bindDashboardVisibility } from '/assets/js/dashboard.js';
 import { bindCommandPalette } from '/assets/js/command.js';
 
-const MOBILE_BP = 54 * 16;
+const compact = window.matchMedia('(max-width: 54rem)');
+let drawerTrigger;
 const SIDEBAR_KEY = 'studio-sidebar-collapsed';
 
 function isMobile() {
-  return window.innerWidth <= MOBILE_BP;
+  return compact.matches;
 }
 
 function readCollapsed() {
@@ -50,14 +51,19 @@ function syncShell() {
     shell.classList.toggle('shell--collapsed', collapsed);
     if (toggle) {
       toggle.hidden = false;
-      toggle.setAttribute('aria-expanded', String(!collapsed));
+      toggle.setAttribute('aria-expanded', String(isMobile() ?
+        !!document.querySelector('#side[data-drawer-open]') : !collapsed));
     }
   }
   const theme = document.getElementById('theme');
   if (theme) theme.hidden = false;
 }
 
-function closeDrawer() {
+function closeDrawer(restoreFocus = true) {
+  if (!drawerTrigger) return;
+  for (const el of document.querySelectorAll('#shell > .workspace, #shell > .mobile-nav')) {
+    el.inert = false;
+  }
   const side = document.getElementById('side');
   const backdrop = document.getElementById('drawer-backdrop');
   const toggle = document.getElementById('toggle');
@@ -66,15 +72,21 @@ function closeDrawer() {
   if (backdrop) backdrop.hidden = true;
   if (toggle && isMobile()) toggle.setAttribute('aria-expanded', 'false');
   if (more) more.setAttribute('aria-expanded', 'false');
+  if (restoreFocus && drawerTrigger.isConnected) drawerTrigger.focus();
+  drawerTrigger = undefined;
 }
 
-function openDrawer() {
+function openDrawer(trigger) {
   const side = document.getElementById('side');
   const backdrop = document.getElementById('drawer-backdrop');
   const toggle = document.getElementById('toggle');
   const more = document.getElementById('mobile-more');
   if (!side) return;
+  drawerTrigger = trigger;
   side.setAttribute('data-drawer-open', 'true');
+  for (const el of document.querySelectorAll('#shell > .workspace, #shell > .mobile-nav')) {
+    el.inert = true;
+  }
   if (backdrop) backdrop.hidden = false;
   if (toggle) toggle.setAttribute('aria-expanded', 'true');
   if (more) more.setAttribute('aria-expanded', 'true');
@@ -107,7 +119,15 @@ function suggestEndTime(form) {
   end.value = `${eh}:${em}`;
 }
 
+compact.addEventListener('change', () => {
+  const wasOpen = !!drawerTrigger;
+  closeDrawer(false);
+  syncShell();
+  if (wasOpen) document.getElementById('toggle')?.focus();
+});
+
 function boot() {
+  document.documentElement.dataset.shellReady = 'true';
   syncShell();
   initAllComboboxes(document);
 }
@@ -223,7 +243,7 @@ document.addEventListener('click', event => {
     return;
   }
 
-  if (target.id === 'drawer-backdrop') {
+  if (target.id === 'drawer-backdrop' || target.closest('[data-close-nav]')) {
     closeDrawer();
     return;
   }
@@ -232,7 +252,7 @@ document.addEventListener('click', event => {
     if (isMobile()) {
       const side = document.getElementById('side');
       if (side?.getAttribute('data-drawer-open') === 'true') closeDrawer();
-      else openDrawer();
+      else openDrawer(target.closest('#toggle, #mobile-more'));
     } else {
       const shell = document.getElementById('shell');
       if (!shell) return;
@@ -247,7 +267,7 @@ document.addEventListener('click', event => {
   if (target.closest('#mobile-more')) {
     const side = document.getElementById('side');
     if (side?.getAttribute('data-drawer-open') === 'true') closeDrawer();
-    else openDrawer();
+    else openDrawer(target.closest('#toggle, #mobile-more'));
     return;
   }
 
@@ -267,7 +287,7 @@ document.addEventListener('click', event => {
 
   closeComboboxesOutside(target);
 
-  if (isMobile() && target.closest('#side a')) closeDrawer();
+  if (isMobile() && target.closest('#side a')) closeDrawer(false);
 });
 
 document.addEventListener('keydown', event => {

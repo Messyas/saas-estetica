@@ -51,7 +51,7 @@
     letter-spacing: -.03em;
     font-variant-numeric: tabular-nums;
     color: var(--text);
-    white-space: nowrap;
+    overflow-wrap: anywhere;
 
     a {
       color: inherit;

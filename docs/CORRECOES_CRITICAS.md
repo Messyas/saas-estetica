@@ -52,3 +52,10 @@ Ao entrar pela barra lateral, os 26 links de horário da primeira coluna ocupava
 - Use a altura mínima apenas na distribuição visual das faixas. Preserve horários reais para disponibilidade e persistência. Não ofereça inícios ocupados nem criação em colunas arquivadas. A validação do intervalo completo continua no servidor.
 - Ao incluir um módulo estático, revise a lista no benchmark HTTP e o orçamento comprimido. Registre as medições da rodada sem substituir os dados históricos.
 - Para reproduzir os testes e inspecionar as capturas, veja [UI_ACCEPTANCE.md](UI_ACCEPTANCE.md). A próxima rodada deve incluir sobreposição visual com vários profissionais, mudança de dia no fuso da clínica e uso por teclado com zoom.
+
+## Revisão após 7edde34
+
+- A grade cheia escondia praticamente todo o nome nos blocos curtos. Em faixas paralelas, separe horário e nome em duas linhas dentro dos 36 px. O detalhe continua acessível pelo teclado. No celular, reserve uma linha inteira para o nome e permita quebra.
+- O menu lateral fechado aparecia sobre os indicadores durante a mudança de largura. Oculte-o de imediato, anime só a abertura e sincronize o estado com a mesma media query de 54rem usada pelo Sass. Ao fechar, remova o estado inerte do conteúdo e restaure o foco. Com JavaScript indisponível, mantenha os links na faixa horizontal.
+- O dashboard usa os indicadores existentes. Não adicione consultas, séries fictícias ou percentuais estimados para preencher os cartões. As capturas do painel pronto dependem da execução do worker.
+- Uma tolerância de 0,1% deixava passar o botão Fechar no desktop. Confira a regressão por imagem e a asserção específica do botão. Consulte [UI_ACCEPTANCE.md](UI_ACCEPTANCE.md) antes de atualizar as referências.

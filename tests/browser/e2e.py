@@ -161,6 +161,22 @@ def run_suite(args: argparse.Namespace) -> None:
 
         page.set_viewport_size({"width": 1440, "height": 900})
 
+        # Closed navigation must not obscure content or accept focus after resize.
+        page.set_viewport_size({"width": 390, "height": 844})
+        expect(page.locator("#side")).to_be_hidden()
+        expect(page.locator("#toggle")).to_have_attribute("aria-expanded", "false")
+        more = page.locator("#mobile-more")
+        more.click()
+        expect(page.locator("#side [data-close-nav]")).to_be_focused()
+        page.keyboard.press("Escape")
+        expect(more).to_be_focused()
+        expect(page.locator("#side")).to_be_hidden()
+        more.click()
+        page.set_viewport_size({"width": 1440, "height": 900})
+        expect(page.locator("#drawer-backdrop")).to_be_hidden()
+        expect(page.locator("#side [data-close-nav]")).to_be_hidden()
+        expect(page.locator("main[inert]")).to_have_count(0)
+
         # --- Journey 0: Desktop sidebar collapse & Command Palette (Ctrl+K) ---
         page.goto(f"{base}/dashboard", wait_until="networkidle")
         page.locator("#toggle").click()
@@ -513,7 +529,14 @@ def run_suite(args: argparse.Namespace) -> None:
             expect(page.locator('#dashboard-summary:not([data-poll="true"])')).to_be_visible(timeout=12000)
             expect(page.locator('#dashboard-summary [data-metric="billed"]')).to_have_text("R$ 150,00")
             assert poll_hits > 0
+            check_axe(page, "dashboard-ready")
             page.screenshot(path=str(out_dir / "dashboard_ready.png"))
+            for width in (320, 390):
+                page.set_viewport_size({"width": width, "height": 844})
+                check_a11y_and_overflow(page, f"ready-{width}")
+                expect(page.locator("#side")).to_be_hidden()
+                page.screenshot(path=str(out_dir / f"dashboard_ready_{width}.png"))
+            page.set_viewport_size({"width": 1440, "height": 900})
             hits_when_ready = poll_hits
             # Confirm ZERO further polling requests occur in the next 6 seconds
             page.wait_for_timeout(6000)
@@ -567,6 +590,9 @@ def run_suite(args: argparse.Namespace) -> None:
         nojs_page.goto(f"{base}/appointments?date={future_day}")
         expect(nojs_page.locator(".cal-desktop")).to_be_hidden()
         expect(nojs_page.locator(".cal-mobile-card").filter(has_text="Cliente 0140").first).to_be_visible()
+        nojs_page.set_viewport_size({"width": 390, "height": 844})
+        nojs_page.locator('#side a[href="/clients"]').click()
+        expect(nojs_page.locator("h1")).to_contain_text("Clientes")
         nojs_ctx.close()
 
         browser.close()

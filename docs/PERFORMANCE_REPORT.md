@@ -86,3 +86,7 @@ The same run estimated initial assets by gzip compression of the served files. C
 Local PostgreSQL fixture with 100 clinics, 10,000 clients, 100,000 appointments and 50,000 sales. Other test processes shared this machine. The loopback benchmark ran 200 requests per endpoint at concurrency 10. Clinic dashboard TTFB p95 was 19.50 ms and admin dashboard p95 was 14.13 ms. Fresh data appeared in the HTML within 5.16 s and 10.22 s respectively at p95 over ten serial writes. These figures do not predict end-user latency.
 
 The asset inventory includes command.js and the shared agenda.js. Estimated gzip totals were 8,502 bytes of CSS and 28,439 bytes of JS including HTMX. The benchmark now fails above 20 KiB CSS or 30 KiB JS. Agenda HTML plus initial assets totaled 41,099 bytes. Update the asset list when static imports change. The older totals above describe earlier revisions.
+
+## Dense calendar and dashboard refinement
+
+Go gzip best compression of the local files measured 9,235 bytes of CSS and 28,679 bytes of initial JS, including HTMX. Each file was compressed separately using the same inventory as the HTTP benchmark. The screenshot comparison uses Pillow in the test environment only. No new production dependency or SQL query was introduced. The latency figures above remain historical.

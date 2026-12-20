@@ -31,6 +31,8 @@
   }
 }
 
+.sidebar [data-close-nav] { display: none; }
+
 .sidebar {
   display: flex;
   flex-direction: column;
@@ -144,10 +146,13 @@
     padding: var(--md) var(--sm);
     overflow-y: auto;
     transform: translateX(-105%);
-    transition: transform var(--dur-sheet) var(--ease-out);
+    visibility: hidden;
+    [data-close-nav] { display: inline-flex; }
 
     &[data-drawer-open="true"] {
+      visibility: visible;
       transform: translateX(0);
+      transition: transform var(--dur-sheet) var(--ease-out);
     }
   }
 }
@@ -196,5 +201,25 @@
   @media (max-width: tokens.$compact) {
     border-radius: 0;
     &__path { display: none; }
+  }
+}
+
+// Keep the full navigation reachable when the interactive shell is unavailable.
+@media (max-width: tokens.$compact) {
+  :root:not([data-shell-ready]) {
+    .sidebar {
+      visibility: visible;
+      position: static;
+      transform: none;
+      width: 100%;
+      flex-direction: row;
+      overflow-x: auto;
+      gap: var(--sm);
+      padding: var(--xs);
+      box-shadow: none;
+      &__group, &__footer { display: flex; flex: none; align-items: center; }
+      &__header, &__group-label { display: none; }
+    }
+    #toggle, #cmd-trigger, .mobile-nav { display: none; }
   }
 }

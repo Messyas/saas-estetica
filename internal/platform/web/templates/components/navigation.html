@@ -11,7 +11,7 @@
 <nav class="sidebar" id="side" aria-label="Principal"
   {{if not .Demo}}hx-boost="true" hx-select="#shell" hx-target="#shell" hx-swap="outerHTML"{{end}}>
   <div class="sidebar__header">
-    {{template "brand"}}
+    {{template "brand"}}<button type="button" class="button button--quiet button--sm" data-close-nav>Fechar</button>
   </div>
   {{if .Demo}}
     <div class="sidebar__group">
@@ -127,7 +127,7 @@
 {{define "admin-navigation"}}
 <nav class="sidebar" id="side" aria-label="Administração da plataforma"
   hx-boost="true" hx-select="#shell" hx-target="#shell" hx-swap="outerHTML">
-  <div class="sidebar__header">{{template "brand"}}</div>
+  <div class="sidebar__header">{{template "brand"}}<button type="button" class="button button--quiet button--sm" data-close-nav>Fechar</button></div>
   <div class="sidebar__group">
     <span class="sidebar__group-label">Plataforma</span>
     <a href="/admin/dashboard" {{if not .AdminClinics}}aria-current="page"{{end}}>

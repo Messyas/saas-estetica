@@ -108,7 +108,7 @@ export function bindCommandPalette() {
   document.addEventListener('keydown', event => {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
       const dialog = document.getElementById('command-dialog');
-      if (!dialog || document.querySelector('dialog[open]:not(#command-dialog)')) return;
+      if (!dialog || document.querySelector('dialog[open]:not(#command-dialog), #side[data-drawer-open]')) return;
       event.preventDefault();
       if (dialog.open) dialog.close();
       else openCommandPalette();

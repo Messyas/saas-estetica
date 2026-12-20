@@ -49,10 +49,14 @@
 
 .cal-mobile-card {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
+  .badge { grid-area: 1 / 2; }
+  .cal-mobile-card__info { grid-column: 1 / -1; }
+  transition: background var(--dur-hover) var(--ease);
+  &:hover, &:focus-visible { background: var(--surface-subtle); }
   align-items: center;
   gap: var(--sm);
-  padding: .625rem var(--md);
+  padding: .75rem;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
@@ -72,7 +76,7 @@
     white-space: nowrap;
   }
   &__info { min-width: 0; display: grid; gap: 1px; }
-  &__client { font-weight: 600; font-size: var(--caption); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  &__client { font-weight: 600; font-size: .9375rem; overflow-wrap: anywhere; }
   &__sub { font-size: var(--micro); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
@@ -82,6 +86,7 @@
   background: var(--surface);
   overflow: auto;
   max-height: min(72dvh, 46rem);
+  scroll-padding-block-start: 4.5rem;
   position: relative;
 }
 
@@ -213,7 +218,8 @@
   display: flex;
   flex-direction: column;
   gap: 1px;
-  padding: .3rem .5rem;
+  padding: .375rem .625rem;
+  scroll-margin-block: .375rem;
   border-radius: var(--radius-sm);
   border: 1px solid var(--line-strong);
   background: var(--surface-elevated);
@@ -259,6 +265,12 @@
     border-color: var(--info-line);
   }
 
+  &[data-state] { border-inline-start: 3px solid var(--muted); }
+  &:is([data-state="confirmed"], [data-state="completed"]) { border-inline-start-color: var(--positive); }
+  &:is([data-state="scheduled"], [data-state="waiting"], [data-state="in_progress"]) {
+    border-inline-start-color: var(--waiting);
+    background: color-mix(in srgb, var(--waiting-bg) 55%, var(--surface));
+  }
   &:hover, &:focus-visible {
     z-index: 3;
     transform: translateY(-1px);
@@ -274,7 +286,8 @@
   }
 
   &__client {
-    font-weight: 600;
+    font-size: .875rem;
+    font-weight: 650;
     color: var(--text);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -282,7 +295,7 @@
   }
 
   &__service {
-    font-size: .6875rem;
+    font-size: .75rem;
     color: var(--muted);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -398,4 +411,31 @@
 
   .cal-event__service { display: none; }
   .cal-event__time { flex-shrink: 0; }
+
+  // Adjacent short visits share a lane group. Keep both lines in a 36px block.
+  &:not([data-lanes="1"]) {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 0;
+    padding: 1px .25rem;
+    .cal-event__client { font-size: .75rem; }
+  }
+}
+
+@media (max-width: tokens.$mobile) {
+  #agenda-header .page-header__actions {
+    width: 100%;
+    > * { width: 100%; }
+    .button, .segmented__item { flex: 1 1 auto; min-height: 2.625rem; }
+  }
+  .agenda-summary {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--xs);
+    padding-inline: var(--sm);
+    font-size: var(--micro);
+    &__stat { display: grid; justify-items: center; gap: 0; }
+  }
+  .cal-prof-pills .button { flex: none; min-height: 2.5rem; }
 }

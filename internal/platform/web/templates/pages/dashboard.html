@@ -21,7 +21,7 @@
     <section class="panel stack" aria-labelledby="dash-upcoming-heading">
       <div class="table-toolbar">
         <h2 id="dash-upcoming-heading">Próximos atendimentos</h2>
-        <a class="button button--quiet button--sm" href="/">Ver grade</a>
+        <a class="button button--quiet button--sm" href="/appointments">Ver grade</a>
       </div>
       {{if .DashboardUpcoming}}
         <div class="data-table-wrap">
@@ -65,20 +65,20 @@
 
     <section class="panel stack" aria-labelledby="dash-ops-heading">
       <h2 id="dash-ops-heading">Atenção e relacionamento</h2>
-      <div class="stack stack--sm">
+      <div class="dashboard-actions">
         <div class="cluster cluster--between">
           <div>
             <strong>Alertas abertos</strong>
             <p>Pendências operacionais e retornos</p>
           </div>
-          <a class="button button--sm button--quiet" href="/alerts">{{.DashboardSnap.OpenAlerts}} abertos</a>
+          <a class="button button--sm button--quiet" href="/alerts">{{.DashboardSnap.OpenAlerts}} {{if eq .DashboardSnap.OpenAlerts 1}}aberto{{else}}abertos{{end}}</a>
         </div>
         <div class="cluster cluster--between">
           <div>
             <strong>Campanhas ativas</strong>
             <p>Ações de relacionamento em andamento</p>
           </div>
-          <a class="button button--sm button--quiet" href="/campaigns">{{.DashboardSnap.ActiveCampaigns}} ativas</a>
+          <a class="button button--sm button--quiet" href="/campaigns">{{.DashboardSnap.ActiveCampaigns}} {{if eq .DashboardSnap.ActiveCampaigns 1}}ativa{{else}}ativas{{end}}</a>
         </div>
         <div class="cluster cluster--between">
           <div>
