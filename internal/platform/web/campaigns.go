@@ -38,8 +38,16 @@ func (a *app) campaignsPage(w http.ResponseWriter, r *http.Request) {
 		unavailable(w, fault.CodeDatabaseQueryFailed, "campaigns.list", err)
 		return
 	}
-	profs, _ := a.catalog.ListProfessionals(r.Context(), account.ClinicID, true)
-	tpls, _ := a.messaging.ListTemplates(r.Context(), account.ClinicID, "")
+	profs, err := a.catalog.ListProfessionals(r.Context(), account.ClinicID, true)
+	if err != nil {
+		unavailable(w, fault.CodeDatabaseQueryFailed, "campaigns.list_professionals", err)
+		return
+	}
+	tpls, err := a.messaging.ListTemplates(r.Context(), account.ClinicID, "")
+	if err != nil {
+		unavailable(w, fault.CodeDatabaseQueryFailed, "campaigns.list_templates", err)
+		return
+	}
 	v := a.baseClinicView(account)
 	v.Campaigns = true
 	v.CampaignYear = year
@@ -68,10 +76,18 @@ func parseCampaignForm(r *http.Request) (campaigns.CampaignInput, error) {
 	}
 	var profID, tplID int64
 	if raw := strings.TrimSpace(r.PostForm.Get("owner_professional_id")); raw != "" {
-		profID, _ = strconv.ParseInt(raw, 10, 64)
+		v, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || v < 0 {
+			return campaigns.CampaignInput{}, fault.New(fault.CodeInvalidForm, "campaigns.parse", 400, err)
+		}
+		profID = v
 	}
 	if raw := strings.TrimSpace(r.PostForm.Get("template_id")); raw != "" {
-		tplID, _ = strconv.ParseInt(raw, 10, 64)
+		v, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || v < 0 {
+			return campaigns.CampaignInput{}, fault.New(fault.CodeInvalidForm, "campaigns.parse", 400, err)
+		}
+		tplID = v
 	}
 	return campaigns.CampaignInput{
 		Name:                r.PostForm.Get("name"),
@@ -135,12 +151,36 @@ func (a *app) renderCampaignDetail(w http.ResponseWriter, r *http.Request, accou
 		unavailable(w, fault.CodeDatabaseQueryFailed, "campaigns.get", err)
 		return
 	}
-	occs, _ := a.campaigns.ListOccurrences(r.Context(), account.ClinicID, id)
-	eligible, _ := a.campaigns.PreviewEligible(r.Context(), account.ClinicID, account.Timezone, time.Now(), id)
-	tasks, _ := a.campaigns.ListTasks(r.Context(), account.ClinicID, id)
-	res, _ := a.campaigns.Results(r.Context(), account.ClinicID, id, account.Roles.CanAccessFinance())
-	profs, _ := a.catalog.ListProfessionals(r.Context(), account.ClinicID, true)
-	tpls, _ := a.messaging.ListTemplates(r.Context(), account.ClinicID, "")
+	occs, err := a.campaigns.ListOccurrences(r.Context(), account.ClinicID, id)
+	if err != nil {
+		unavailable(w, fault.CodeDatabaseQueryFailed, "campaigns.list_occurrences", err)
+		return
+	}
+	eligible, err := a.campaigns.PreviewEligible(r.Context(), account.ClinicID, account.Timezone, time.Now(), id)
+	if err != nil {
+		unavailable(w, fault.CodeDatabaseQueryFailed, "campaigns.preview_eligible", err)
+		return
+	}
+	tasks, err := a.campaigns.ListTasks(r.Context(), account.ClinicID, id)
+	if err != nil {
+		unavailable(w, fault.CodeDatabaseQueryFailed, "campaigns.list_tasks", err)
+		return
+	}
+	res, err := a.campaigns.Results(r.Context(), account.ClinicID, id, account.Roles.CanAccessFinance())
+	if err != nil {
+		unavailable(w, fault.CodeDatabaseQueryFailed, "campaigns.results", err)
+		return
+	}
+	profs, err := a.catalog.ListProfessionals(r.Context(), account.ClinicID, true)
+	if err != nil {
+		unavailable(w, fault.CodeDatabaseQueryFailed, "campaigns.list_professionals", err)
+		return
+	}
+	tpls, err := a.messaging.ListTemplates(r.Context(), account.ClinicID, "")
+	if err != nil {
+		unavailable(w, fault.CodeDatabaseQueryFailed, "campaigns.list_templates", err)
+		return
+	}
 	v := a.baseClinicView(account)
 	v.CampaignDetail = true
 	v.Campaign = c
@@ -271,10 +311,25 @@ func (a *app) campaignMaterialize(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 2048)
-	_ = r.ParseForm()
-	occID, _ := strconv.ParseInt(r.PostForm.Get("occurrence_id"), 10, 64)
+	if err := r.ParseForm(); err != nil {
+		reject(w, fault.CodeInvalidForm, "campaigns.materialize", http.StatusBadRequest)
+		return
+	}
+	var occID int64
+	if raw := strings.TrimSpace(r.PostForm.Get("occurrence_id")); raw != "" {
+		parsed, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || parsed < 0 {
+			reject(w, fault.CodeInvalidForm, "campaigns.materialize", http.StatusBadRequest)
+			return
+		}
+		occID = parsed
+	}
 	if occID <= 0 {
-		occs, _ := a.campaigns.ListOccurrences(r.Context(), account.ClinicID, id)
+		occs, err := a.campaigns.ListOccurrences(r.Context(), account.ClinicID, id)
+		if err != nil {
+			unavailable(w, fault.CodeDatabaseQueryFailed, "campaigns.materialize", err)
+			return
+		}
 		if len(occs) == 0 {
 			reject(w, fault.CodeResourceNotFound, "campaigns.materialize", http.StatusNotFound)
 			return
@@ -477,7 +532,11 @@ func (a *app) contactMarkSent(w http.ResponseWriter, r *http.Request) {
 		unavailable(w, fault.CodeDatabaseQueryFailed, "contacts.mark_sent", err)
 		return
 	}
-	camp, _ := a.campaigns.Get(r.Context(), account.ClinicID, task.CampaignID)
+	camp, err := a.campaigns.Get(r.Context(), account.ClinicID, task.CampaignID)
+	if err != nil {
+		unavailable(w, fault.CodeDatabaseQueryFailed, "contacts.mark_sent", err)
+		return
+	}
 	var tplID int64
 	var tplVer int
 	if camp.TemplateID > 0 {

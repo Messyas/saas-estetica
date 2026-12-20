@@ -25,9 +25,9 @@ Statuses: `IMPLEMENTED` · `PARTIALLY IMPLEMENTED` · `MISSING` · `BROKEN` · `
 | --- | --- | --- | --- | --- |
 | 7.1 | End-to-end financial idempotency (`sales`, `payments`, `adjustments`, `package_uses`) | `BROKEN` | `IMPLEMENTED` | Migration `0008` adds `request_hash`; `billing/store.go` validates canonical SHA-256 + `23505` race recovery -> `409 IDEMPOTENCY_CONFLICT`; `billing.html` & `sale_detail.html` emit 32-hex `idempotency_key`; tested end-to-end |
 | 7.2 | Clients selectable beyond position 100 | `BROKEN` | `PENDING` | `agenda.html` & `billing.html` cap `<select>` at `pagination.MaxLimit` (100); needs server-side combobox |
-| 7.3 | Worker processes all eligible clinics + due campaigns | `BROKEN` | `PENDING` | `cmd/web/worker.go` runs `ORDER BY id ASC LIMIT 50` without persistent cursor or campaign runner |
-| 7.4 | Campaigns without silent limits | `PARTIALLY IMPLEMENTED` | `PENDING` | `buildEligibleQuery` capped at `LIMIT 500`; `ListByYear`/`ListTasks` capped at `LIMIT 200` |
-| 7.5 | No ignored errors causing fake zeros | `BROKEN` | `PENDING` | Errors discarded in `campaigns.go`, `alerts.go`, `team.go`, `worker.go`, `campaigns/store.go`, `alerts/store.go`, `messaging/outbox.go`, `dashboard/worker.go` |
+| 7.3 | Worker processes all eligible clinics + due campaigns | `BROKEN` | `IMPLEMENTED` | `cmd/web/worker.go` advances fairly with persistent `worker_cursors` (`0008`), isolates per-clinic failures, and runs `campaigns.ProcessDueCampaigns`; tested with 1, 50, 51, 100, and 500 clinics |
+| 7.4 | Campaigns without silent limits | `PARTIALLY IMPLEMENTED` | `IMPLEMENTED` | Removed `LIMIT 500` & `ListByYear` `LIMIT 200`; added `CountEligible`, bounded `PreviewEligibleLimit`, `isClientEligible`, batched `MaterializeTasks` (`materialized_at` in `0009`), `ListTasksPage`; tested with 501 eligible clients |
+| 7.5 | No ignored errors causing fake zeros | `BROKEN` | `IMPLEMENTED` | Fixed discarded DB/encode errors in `campaigns.go`, `alerts.go`, `team.go` (`OpenAlertCountUnknown`), `campaigns/store.go`, `alerts/store.go`, `dashboard/queries.go`, `dashboard/worker.go` |
 | 7.6 | Consistent local email config (`MAILPIT_ADDR` / `SMTP_ADDR`) | `PARTIALLY IMPLEMENTED` | `IMPLEMENTED` | `cmd/web/worker.go` falls back to `MAILPIT_ADDR` + `no-reply@estudio.local` in `APP_ENV=local` only; `.env.example` & `compose.yaml` updated; loopback SMTP test passing |
 | 7.7 | Opaque cursors without plaintext PII | `BROKEN` | `IMPLEMENTED` | `pagination.Codec` now uses AES-256-GCM AEAD with 12-byte random nonce and scope AAD; plaintext PII removed from URLs; tampering/scope-mismatch/expiry tests passing |
 
@@ -49,7 +49,7 @@ Statuses: `IMPLEMENTED` · `PARTIALLY IMPLEMENTED` · `MISSING` · `BROKEN` · `
 ## Stage Progress
 
 - [x] Stage 1: Baseline + P0 fixes (7.7 opaque cursors, 7.1 financial idempotency, 7.6 local email config)
-- [ ] Stage 2: P0 fixes (7.3 fair multi-clinic worker + campaign runner, 7.4 campaign batching, 7.5 ignored errors)
+- [x] Stage 2: P0 fixes (7.3 fair multi-clinic worker + campaign runner, 7.4 campaign batching, 7.5 ignored errors)
 - [ ] Stage 3: UI engineering docs, tokens, modular SCSS, `ui.js`, view models, App Shell, `/_dev/components`
 - [ ] Stage 4: Team reference screen, client combobox (7.2), Agenda, Clients, Billing, Campaigns, Alerts, Dashboards
 - [ ] Stage 5: `TrackMonth` CTE optimization, `EXPLAIN (ANALYZE, BUFFERS)`, scale benchmark, `docs/PERFORMANCE_REPORT.md`

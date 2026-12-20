@@ -79,7 +79,7 @@ func TestMigrationBaseline(t *testing.T) {
 			if err = Migrate(ctx, db); err != nil {
 				t.Fatal(err)
 			}
-			for _, version := range []string{"0001_auth.sql", "0002_tenancy_and_roles.sql", "0003_catalog_and_clients.sql", "0004_appointments_and_projections.sql", "0005_billing_and_packages.sql", "0006_campaigns_and_messaging.sql", "0007_outbox_and_alerts.sql", "0008_financial_idempotency_and_worker.sql"} {
+			for _, version := range []string{"0001_auth.sql", "0002_tenancy_and_roles.sql", "0003_catalog_and_clients.sql", "0004_appointments_and_projections.sql", "0005_billing_and_packages.sql", "0006_campaigns_and_messaging.sql", "0007_outbox_and_alerts.sql", "0008_financial_idempotency_and_worker.sql", "0009_campaign_materialization.sql"} {
 				var n int
 				if err = db.QueryRow("SELECT count(*) FROM schema_migrations WHERE version=$1", version).Scan(&n); err != nil || n != 1 {
 					t.Fatalf("migration ledger %s is not idempotent: count=%d err=%v", version, n, err)

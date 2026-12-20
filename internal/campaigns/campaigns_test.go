@@ -18,6 +18,7 @@ import (
 	"estetica/internal/messaging"
 	"estetica/internal/platform/database"
 	"estetica/internal/platform/fault"
+	"estetica/internal/platform/pagination"
 	_ "github.com/lib/pq"
 )
 
@@ -252,5 +253,94 @@ func TestCampaignLifecycleConcurrencyOptOutAndAttribution(t *testing.T) {
 	}
 	if err := fx.store.Transition(ctx, fx.clinicA, fx.actorA, campID, StatusActive); err == nil {
 		t.Fatal("ended campaign must not transition back to active")
+	}
+}
+
+func TestCampaignBatchMaterializationBeyond500AndDueProcessing(t *testing.T) {
+	fx := openCampaignFixture(t, "studio_campaigns_501")
+	ctx := context.Background()
+
+	// Insert 501 active consented clients quickly via SQL series.
+	if _, err := fx.db.ExecContext(
+		ctx,
+		`INSERT INTO clients(clinic_id, name, phone_e164, marketing_consent, marketing_opt_out, active)
+		 SELECT $1, 'Cliente ' || g, '+559298000' || lpad(g::text, 4, '0'), true, false, true
+		 FROM generate_series(1, 501) AS g`,
+		fx.clinicA,
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	// Create a scheduled campaign due today.
+	campID, err := fx.store.Create(ctx, fx.clinicA, fx.actorA, CampaignInput{
+		Name: "Lote 501", Objective: ObjectiveFillSlots,
+		StartsOn: "2026-04-15", EndsOn: "2026-04-30", Recurrence: RecurrenceOnce,
+		Channel: "whatsapp", TemplateID: fx.tplA,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := fx.store.Transition(ctx, fx.clinicA, fx.actorA, campID, StatusScheduled); err != nil {
+		t.Fatal(err)
+	}
+
+	// CountEligible sees all 501; PreviewEligible stays bounded at DefaultPreviewLimit (25).
+	total, err := fx.store.CountEligible(ctx, fx.clinicA, "UTC", fx.now, campID)
+	if err != nil || total != 501 {
+		t.Fatalf("expected CountEligible=501, got %d err=%v", total, err)
+	}
+	preview, err := fx.store.PreviewEligible(ctx, fx.clinicA, "UTC", fx.now, campID)
+	if err != nil || len(preview) != DefaultPreviewLimit {
+		t.Fatalf("expected bounded preview=%d, got %d err=%v", DefaultPreviewLimit, len(preview), err)
+	}
+
+	// Automatic due campaign runner activates scheduled -> active and materializes ALL 501 tasks.
+	nDue, err := fx.store.ProcessDueCampaigns(ctx, fx.clinicA, "UTC", fx.now)
+	if err != nil || nDue != 1 {
+		t.Fatalf("expected ProcessDueCampaigns=1, got %d err=%v", nDue, err)
+	}
+	var taskCount int
+	if err := fx.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM campaign_tasks WHERE clinic_id=$1 AND campaign_id=$2`, fx.clinicA, campID).Scan(&taskCount); err != nil || taskCount != 501 {
+		t.Fatalf("expected all 501 tasks materialized, got %d err=%v", taskCount, err)
+	}
+
+	// Re-running ProcessDueCampaigns is idempotent.
+	if nAgain, err := fx.store.ProcessDueCampaigns(ctx, fx.clinicA, "UTC", fx.now); err != nil || nAgain != 0 {
+		t.Fatalf("expected 0 due on rerun, got %d err=%v", nAgain, err)
+	}
+
+	// Reevaluating task #501 succeeds (would fail if still tied to a LIMIT 500 preview).
+	var lastTaskID int64
+	if err := fx.db.QueryRowContext(ctx, `SELECT id FROM campaign_tasks WHERE clinic_id=$1 AND campaign_id=$2 ORDER BY id DESC LIMIT 1`, fx.clinicA, campID).Scan(&lastTaskID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fx.store.ReevaluateTask(ctx, fx.clinicA, "UTC", fx.now, lastTaskID); err != nil {
+		t.Fatalf("expected task #501 to remain eligible on reevaluation, got %v", err)
+	}
+
+	// Keyset pagination visits all 501 tasks without duplicates.
+	pager := pagination.NewCodec([]byte("01234567890123456789012345678901"), func() time.Time { return fx.now })
+	seen := make(map[int64]bool, 501)
+	cursor := ""
+	dir := ""
+	for {
+		page, err := fx.store.ListTasksPage(ctx, pager, fx.clinicA, "operator", campID, 100, dir, cursor)
+		if err != nil {
+			t.Fatalf("ListTasksPage failed: %v", err)
+		}
+		for _, tk := range page.Items {
+			if seen[tk.ID] {
+				t.Fatalf("duplicate task ID %d in pagination", tk.ID)
+			}
+			seen[tk.ID] = true
+		}
+		if !page.HasNext {
+			break
+		}
+		dir = "after"
+		cursor = page.NextCursor
+	}
+	if len(seen) != 501 {
+		t.Fatalf("expected to paginate all 501 tasks, saw %d", len(seen))
 	}
 }

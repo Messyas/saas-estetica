@@ -10,9 +10,15 @@ import (
 	"time"
 
 	"estetica/internal/alerts"
+	"estetica/internal/campaigns"
 	"estetica/internal/dashboard"
 	"estetica/internal/messaging"
 	"estetica/internal/platform/web"
+)
+
+const (
+	clinicCursorWorkerName = "clinic_maintenance"
+	clinicBatchLimit       = 50
 )
 
 type unconfiguredSender struct{}
@@ -47,6 +53,88 @@ func workerTickInterval() time.Duration {
 	return 5 * time.Second
 }
 
+// processClinicBatch advances fairly through all active clinics using a persistent cursor in worker_cursors.
+// A failure in one clinic is logged and recorded without blocking any other clinic in the batch.
+func processClinicBatch(ctx context.Context, db *sql.DB, alStore alerts.Store, cpStore campaigns.Store, batchSize int, now time.Time, logger *slog.Logger) (int, bool, error) {
+	if batchSize <= 0 {
+		batchSize = clinicBatchLimit
+	}
+	var lastID int64
+	err := db.QueryRowContext(ctx, `SELECT last_clinic_id FROM worker_cursors WHERE worker_name=$1`, clinicCursorWorkerName).Scan(&lastID)
+	if err != nil && err != sql.ErrNoRows {
+		return 0, true, err
+	}
+
+	type cl struct {
+		id int64
+		tz string
+	}
+	fetch := func(after int64) ([]cl, error) {
+		rows, err := db.QueryContext(ctx, `SELECT id, timezone FROM clinics WHERE active=true AND id > $1 ORDER BY id ASC LIMIT $2`, after, batchSize)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		var out []cl
+		for rows.Next() {
+			var c cl
+			if err := rows.Scan(&c.id, &c.tz); err != nil {
+				return nil, err
+			}
+			out = append(out, c)
+		}
+		return out, rows.Err()
+	}
+
+	list, err := fetch(lastID)
+	if err != nil {
+		return 0, true, err
+	}
+	if len(list) == 0 && lastID > 0 {
+		lastID = 0
+		list, err = fetch(0)
+		if err != nil {
+			return 0, true, err
+		}
+	}
+
+	processed := 0
+	hadErr := false
+	nextCursor := lastID
+	for _, c := range list {
+		nextCursor = c.id
+		if n, err := cpStore.ProcessDueCampaigns(ctx, c.id, c.tz, now); err != nil {
+			hadErr = true
+			if logger != nil {
+				logger.Warn("campaign_worker_error", "clinic_id", c.id, "error_code", "DATABASE_QUERY_FAILED")
+			}
+		} else {
+			processed += n
+		}
+		if err := alStore.EvaluateClinic(ctx, c.id, c.tz, now); err != nil {
+			hadErr = true
+			if logger != nil {
+				logger.Warn("alerts_worker_error", "clinic_id", c.id, "error_code", "DATABASE_QUERY_FAILED")
+			}
+		}
+		processed++
+	}
+	if len(list) < batchSize {
+		nextCursor = 0
+	}
+	if _, err := db.ExecContext(
+		ctx,
+		`INSERT INTO worker_cursors(worker_name, last_clinic_id, updated_at)
+		 VALUES($1, $2, $3)
+		 ON CONFLICT (worker_name) DO UPDATE SET last_clinic_id = EXCLUDED.last_clinic_id, updated_at = EXCLUDED.updated_at`,
+		clinicCursorWorkerName, nextCursor, now.UTC(),
+	); err != nil {
+		hadErr = true
+		return processed, hadErr, err
+	}
+	return processed, hadErr, nil
+}
+
 func runWorkerTick(ctx context.Context, db *sql.DB, sender messaging.Sender, logger *slog.Logger) {
 	tickCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
@@ -63,6 +151,7 @@ func runWorkerTick(ctx context.Context, db *sql.DB, sender messaging.Sender, log
 	}
 
 	alStore := alerts.NewStore(db, time.Now)
+	cpStore := campaigns.NewStore(db, time.Now)
 	msgStore := messaging.NewStore(db, time.Now)
 	if n, err := msgStore.ProcessBatch(tickCtx, sender, alStore, 20, 2*time.Minute); err != nil {
 		hadErr = true
@@ -71,28 +160,14 @@ func runWorkerTick(ctx context.Context, db *sql.DB, sender messaging.Sender, log
 		processed += n
 	}
 
-	rows, err := db.QueryContext(tickCtx, `SELECT id, timezone FROM clinics WHERE active=true ORDER BY id ASC LIMIT 50`)
-	if err == nil {
-		type cl struct {
-			id int64
-			tz string
-		}
-		var list []cl
-		for rows.Next() {
-			var c cl
-			if rows.Scan(&c.id, &c.tz) == nil {
-				list = append(list, c)
-			}
-		}
-		rows.Close()
-		now := time.Now()
-		for _, c := range list {
-			if err := alStore.EvaluateClinic(tickCtx, c.id, c.tz, now); err != nil {
-				hadErr = true
-			}
-		}
-	} else {
+	if n, batchErr, err := processClinicBatch(tickCtx, db, alStore, cpStore, clinicBatchLimit, time.Now(), logger); err != nil {
 		hadErr = true
+		logger.Warn("clinic_batch_worker_error", "error_code", "DATABASE_QUERY_FAILED")
+	} else {
+		processed += n
+		if batchErr {
+			hadErr = true
+		}
 	}
 
 	web.RecordWorkerCycle(processed, hadErr)

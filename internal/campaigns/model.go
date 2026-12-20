@@ -99,6 +99,15 @@ type Task struct {
 	SentAt          *time.Time
 }
 
+type TaskPage struct {
+	Items      []Task
+	Limit      int
+	HasPrev    bool
+	HasNext    bool
+	PrevCursor string
+	NextCursor string
+}
+
 type Results struct {
 	CampaignID             int64
 	EligibleSnapshot       int

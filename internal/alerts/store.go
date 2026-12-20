@@ -417,12 +417,18 @@ func (s Store) ListPage(ctx context.Context, codec pagination.Codec, clinicID in
 		page.HasNext = hasExtra
 	}
 	if page.HasPrev && len(items) > 0 {
-		tok, _ := codec.Encode(scope, pagination.Cursor{Time: items[0].CreatedAt, ID: items[0].ID})
+		tok, err := codec.Encode(scope, pagination.Cursor{Time: items[0].CreatedAt, ID: items[0].ID})
+		if err != nil {
+			return Page{}, err
+		}
 		page.PrevCursor = tok
 	}
 	if page.HasNext && len(items) > 0 {
 		last := items[len(items)-1]
-		tok, _ := codec.Encode(scope, pagination.Cursor{Time: last.CreatedAt, ID: last.ID})
+		tok, err := codec.Encode(scope, pagination.Cursor{Time: last.CreatedAt, ID: last.ID})
+		if err != nil {
+			return Page{}, err
+		}
 		page.NextCursor = tok
 	}
 	return page, nil

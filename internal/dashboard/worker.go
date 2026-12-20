@@ -112,7 +112,9 @@ func (w Worker) ProcessOnce(ctx context.Context, limit int) (int, error) {
 			_, jobErr = w.acknowledgeIfGen(ctx, j.kind, j.scopeKey, j.bucketKey, j.generation)
 		}
 		if jobErr != nil {
-			w.recordFailure(ctx, j, jobErr)
+			if recErr := w.recordFailure(ctx, j, jobErr); recErr != nil {
+				return processed, recErr
+			}
 			continue
 		}
 		processed++
@@ -120,14 +122,15 @@ func (w Worker) ProcessOnce(ctx context.Context, limit int) (int, error) {
 	return processed, nil
 }
 
-func (w Worker) recordFailure(ctx context.Context, j dirtyJob, _ error) {
+func (w Worker) recordFailure(ctx context.Context, j dirtyJob, _ error) error {
 	backoff := w.now().UTC().Add(30 * time.Second)
-	_, _ = w.db.ExecContext(
+	_, err := w.db.ExecContext(
 		ctx,
 		`UPDATE dashboard_dirty SET lease_until = NULL, next_attempt_at = $4, error_code = 'RECOMPUTE_FAILED'
 		 WHERE projection_kind = $1 AND scope_key = $2 AND bucket_key = $3 AND generation = $5`,
 		j.kind, j.scopeKey, j.bucketKey, backoff, j.generation,
 	)
+	return err
 }
 
 func (w Worker) acknowledgeIfGen(ctx context.Context, kind, scope, bucket string, expectedGen int64) (bool, error) {

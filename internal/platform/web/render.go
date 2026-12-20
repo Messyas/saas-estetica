@@ -86,6 +86,7 @@ type view struct {
 	MessageTemplates                      []messaging.Template
 	WhatsAppPreview                       *WhatsAppPreview
 	OpenAlertCount                        int
+	OpenAlertCountUnknown                 bool
 	AlertPage                             alerts.Page
 	AlertStatus                           string
 	AlertRule                             string

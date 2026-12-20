@@ -5,11 +5,20 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
 	"estetica/internal/platform/fault"
+	"estetica/internal/platform/pagination"
 	"github.com/lib/pq"
+)
+
+const (
+	DefaultPreviewLimit     = 25
+	MaxPreviewLimit         = 100
+	materializationBatchLen = 200
 )
 
 type Store struct {
@@ -185,7 +194,10 @@ func (s Store) Update(ctx context.Context, clinicID, actorID, id int64, in Campa
 		}
 		return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
 	}
-	n, _ := res.RowsAffected()
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+	}
 	if n == 0 {
 		return fault.New(fault.CodeInvalidCampaignState, op, 409, nil)
 	}
@@ -325,8 +337,7 @@ func (s Store) ListByYear(ctx context.Context, clinicID int64, year int) ([]Camp
 		 LEFT JOIN professionals p ON p.clinic_id = c.clinic_id AND p.id = c.owner_professional_id
 		 LEFT JOIN message_templates mt ON mt.clinic_id = c.clinic_id AND mt.id = c.template_id
 		 WHERE c.clinic_id=$1 AND c.starts_on <= $3 AND COALESCE(c.series_ends_on, c.ends_on) >= $2
-		 ORDER BY c.starts_on ASC, c.id ASC
-		 LIMIT 200`,
+		 ORDER BY c.starts_on ASC, c.id ASC`,
 		clinicID, yStart, yEnd,
 	)
 	if err != nil {
@@ -384,11 +395,11 @@ func (s Store) ListOccurrences(ctx context.Context, clinicID, campaignID int64) 
 }
 
 type eligibleQuery struct {
-	query string
+	where string
 	args  []any
 }
 
-func buildEligibleQuery(clinicID int64, c Campaign, tz string, now time.Time) eligibleQuery {
+func buildEligibleFilter(clinicID int64, c Campaign, tz string, now time.Time) eligibleQuery {
 	loc := loadLocation(tz)
 	localNow := now.In(loc)
 	mStart := time.Date(localNow.Year(), localNow.Month(), 1, 0, 0, 0, 0, loc)
@@ -406,9 +417,7 @@ func buildEligibleQuery(clinicID int64, c Campaign, tz string, now time.Time) el
 			neverCond = "true"
 		}
 		return eligibleQuery{
-			query: fmt.Sprintf(`SELECT c.id, c.name, c.phone_e164, c.email
-				FROM clients c
-				WHERE c.clinic_id=$1 AND c.active=true AND c.marketing_consent=true AND c.marketing_opt_out=false
+			where: fmt.Sprintf(`c.clinic_id=$1 AND c.active=true AND c.marketing_consent=true AND c.marketing_opt_out=false
 				  AND %s
 				  AND NOT EXISTS (
 				    SELECT 1 FROM appointments a
@@ -418,16 +427,12 @@ func buildEligibleQuery(clinicID int64, c Campaign, tz string, now time.Time) el
 				  AND (
 				    (SELECT MAX(a.came_at) FROM appointments a WHERE a.clinic_id=c.clinic_id AND a.client_id=c.id AND a.came_at IS NOT NULL) < $3
 				    OR (%s AND NOT EXISTS (SELECT 1 FROM appointments a WHERE a.clinic_id=c.clinic_id AND a.client_id=c.id AND a.came_at IS NOT NULL))
-				  )
-				ORDER BY c.id ASC
-				LIMIT 500`, contactCond, neverCond),
+				  )`, contactCond, neverCond),
 			args: []any{clinicID, now.UTC(), cutoffVisit},
 		}
 	case ObjectiveRepurchase:
 		return eligibleQuery{
-			query: fmt.Sprintf(`SELECT c.id, c.name, c.phone_e164, c.email
-				FROM clients c
-				WHERE c.clinic_id=$1 AND c.active=true AND c.marketing_consent=true AND c.marketing_opt_out=false
+			where: fmt.Sprintf(`c.clinic_id=$1 AND c.active=true AND c.marketing_consent=true AND c.marketing_opt_out=false
 				  AND %s
 				  AND COALESCE((
 				    SELECT SUM(s.net_cents - COALESCE((
@@ -437,25 +442,47 @@ func buildEligibleQuery(clinicID int64, c Campaign, tz string, now time.Time) el
 				    FROM sales s
 				    WHERE s.clinic_id=c.clinic_id AND s.client_id=c.id
 				      AND s.status='confirmed' AND s.confirmed_at >= $2 AND s.confirmed_at < $3 AND s.confirmed_at <= $4
-				  ), 0) <= 0
-				ORDER BY c.id ASC
-				LIMIT 500`, contactCond),
+				  ), 0) <= 0`, contactCond),
 			args: []any{clinicID, mStart.UTC(), mEnd.UTC(), now.UTC()},
 		}
 	default: // fill_slots
 		return eligibleQuery{
-			query: fmt.Sprintf(`SELECT c.id, c.name, c.phone_e164, c.email
-				FROM clients c
-				WHERE c.clinic_id=$1 AND c.active=true AND c.marketing_consent=true AND c.marketing_opt_out=false
-				  AND %s
-				ORDER BY c.id ASC
-				LIMIT 500`, contactCond),
+			where: fmt.Sprintf(`c.clinic_id=$1 AND c.active=true AND c.marketing_consent=true AND c.marketing_opt_out=false
+				  AND %s`, contactCond),
 			args: []any{clinicID},
 		}
 	}
 }
 
+// CountEligible returns the exact number of eligible clients with no silent cap.
+func (s Store) CountEligible(ctx context.Context, clinicID int64, tz string, now time.Time, campaignID int64) (int, error) {
+	c, err := s.Get(ctx, clinicID, campaignID)
+	if err != nil {
+		return 0, err
+	}
+	if now.IsZero() {
+		now = s.now()
+	}
+	eq := buildEligibleFilter(clinicID, c, tz, now)
+	var total int
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM clients c WHERE `+eq.where, eq.args...).Scan(&total); err != nil {
+		return 0, fault.New(fault.CodeDatabaseQueryFailed, "campaigns.count_eligible", 503, err)
+	}
+	return total, nil
+}
+
+// PreviewEligible returns a bounded sample of eligible clients for UI preview.
 func (s Store) PreviewEligible(ctx context.Context, clinicID int64, tz string, now time.Time, campaignID int64) ([]EligibleClient, error) {
+	return s.PreviewEligibleLimit(ctx, clinicID, tz, now, campaignID, DefaultPreviewLimit)
+}
+
+func (s Store) PreviewEligibleLimit(ctx context.Context, clinicID int64, tz string, now time.Time, campaignID int64, limit int) ([]EligibleClient, error) {
+	if limit <= 0 {
+		limit = DefaultPreviewLimit
+	}
+	if limit > MaxPreviewLimit {
+		limit = MaxPreviewLimit
+	}
 	c, err := s.Get(ctx, clinicID, campaignID)
 	if err != nil {
 		return nil, err
@@ -463,8 +490,18 @@ func (s Store) PreviewEligible(ctx context.Context, clinicID int64, tz string, n
 	if now.IsZero() {
 		now = s.now()
 	}
-	eq := buildEligibleQuery(clinicID, c, tz, now)
-	rows, err := s.db.QueryContext(ctx, eq.query, eq.args...)
+	return s.fetchEligibleBatch(ctx, clinicID, c, tz, now, 0, limit)
+}
+
+func (s Store) fetchEligibleBatch(ctx context.Context, clinicID int64, c Campaign, tz string, now time.Time, afterID int64, limit int) ([]EligibleClient, error) {
+	eq := buildEligibleFilter(clinicID, c, tz, now)
+	args := append([]any(nil), eq.args...)
+	args = append(args, afterID, limit)
+	afterIdx := len(args) - 1
+	limitIdx := len(args)
+	query := fmt.Sprintf(`SELECT c.id, c.name, c.phone_e164, c.email FROM clients c WHERE %s AND c.id > $%d ORDER BY c.id ASC LIMIT $%d`,
+		eq.where, afterIdx, limitIdx)
+	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fault.New(fault.CodeDatabaseQueryFailed, "campaigns.preview_eligible", 503, err)
 	}
@@ -477,10 +514,25 @@ func (s Store) PreviewEligible(ctx context.Context, clinicID int64, tz string, n
 		}
 		out = append(out, ec)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, fault.New(fault.CodeDatabaseQueryFailed, "campaigns.preview_eligible", 503, err)
+	}
+	return out, nil
 }
 
-// MaterializeTasks idempotently creates unique campaign tasks per (clinic, occurrence, client, channel).
+func (s Store) isClientEligible(ctx context.Context, clinicID int64, c Campaign, tz string, now time.Time, clientID int64) (bool, error) {
+	eq := buildEligibleFilter(clinicID, c, tz, now)
+	args := append([]any(nil), eq.args...)
+	args = append(args, clientID)
+	query := fmt.Sprintf(`SELECT EXISTS (SELECT 1 FROM clients c WHERE %s AND c.id = $%d)`, eq.where, len(args))
+	var ok bool
+	if err := s.db.QueryRowContext(ctx, query, args...).Scan(&ok); err != nil {
+		return false, fault.New(fault.CodeDatabaseQueryFailed, "campaigns.is_client_eligible", 503, err)
+	}
+	return ok, nil
+}
+
+// MaterializeTasks idempotently creates unique campaign tasks for ALL eligible clients in batches.
 func (s Store) MaterializeTasks(ctx context.Context, clinicID int64, tz string, now time.Time, campaignID, occurrenceID int64) (int, error) {
 	const op = "campaigns.materialize_tasks"
 	if now.IsZero() {
@@ -493,38 +545,111 @@ func (s Store) MaterializeTasks(ctx context.Context, clinicID int64, tz string, 
 	if c.Status != StatusActive {
 		return 0, fault.New(fault.CodeInvalidCampaignState, op, 409, nil)
 	}
-	eligible, err := s.PreviewEligible(ctx, clinicID, tz, now, campaignID)
-	if err != nil {
-		return 0, err
-	}
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return 0, fault.New(fault.CodeTransactionBeginFailed, op, 503, err)
-	}
-	defer func() { _ = tx.Rollback() }()
-
-	if _, err := tx.ExecContext(ctx, `UPDATE campaign_occurrences SET eligible_snapshot=$3 WHERE clinic_id=$1 AND id=$2 AND campaign_id=$4`, clinicID, occurrenceID, len(eligible), campaignID); err != nil {
-		return 0, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
-	}
+	totalEligible := 0
 	inserted := 0
-	for _, ec := range eligible {
-		res, err := tx.ExecContext(
-			ctx,
-			`INSERT INTO campaign_tasks(clinic_id, campaign_id, occurrence_id, client_id, channel, status)
-			 VALUES($1,$2,$3,$4,$5,'pending')
-			 ON CONFLICT (clinic_id, occurrence_id, client_id, channel) DO NOTHING`,
-			clinicID, campaignID, occurrenceID, ec.ID, c.Channel,
-		)
+	var lastID int64
+	for {
+		batch, err := s.fetchEligibleBatch(ctx, clinicID, c, tz, now, lastID, materializationBatchLen)
 		if err != nil {
-			return 0, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+			return inserted, err
 		}
-		n, _ := res.RowsAffected()
-		inserted += int(n)
+		if len(batch) == 0 {
+			break
+		}
+		tx, err := s.db.BeginTx(ctx, nil)
+		if err != nil {
+			return inserted, fault.New(fault.CodeTransactionBeginFailed, op, 503, err)
+		}
+		for _, ec := range batch {
+			res, err := tx.ExecContext(
+				ctx,
+				`INSERT INTO campaign_tasks(clinic_id, campaign_id, occurrence_id, client_id, channel, status)
+				 VALUES($1,$2,$3,$4,$5,'pending')
+				 ON CONFLICT (clinic_id, occurrence_id, client_id, channel) DO NOTHING`,
+				clinicID, campaignID, occurrenceID, ec.ID, c.Channel,
+			)
+			if err != nil {
+				_ = tx.Rollback()
+				return inserted, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+			}
+			n, err := res.RowsAffected()
+			if err != nil {
+				_ = tx.Rollback()
+				return inserted, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+			}
+			inserted += int(n)
+		}
+		if err := tx.Commit(); err != nil {
+			return inserted, fault.New(fault.CodeTransactionCommitFailed, op, 503, err)
+		}
+		totalEligible += len(batch)
+		lastID = batch[len(batch)-1].ID
+		if len(batch) < materializationBatchLen {
+			break
+		}
 	}
-	if err := tx.Commit(); err != nil {
-		return 0, fault.New(fault.CodeTransactionCommitFailed, op, 503, err)
+	if _, err := s.db.ExecContext(ctx, `UPDATE campaign_occurrences SET eligible_snapshot=$3, materialized_at=$5 WHERE clinic_id=$1 AND id=$2 AND campaign_id=$4`, clinicID, occurrenceID, totalEligible, campaignID, now.UTC()); err != nil {
+		return inserted, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
 	}
 	return inserted, nil
+}
+
+// ProcessDueCampaigns activates scheduled campaigns whose occurrence date has arrived and materializes tasks idempotently.
+func (s Store) ProcessDueCampaigns(ctx context.Context, clinicID int64, tz string, now time.Time) (int, error) {
+	const op = "campaigns.process_due"
+	if now.IsZero() {
+		now = s.now()
+	}
+	todayLocal := now.In(loadLocation(tz)).Format("2006-01-02")
+	rows, err := s.db.QueryContext(
+		ctx,
+		`SELECT o.id, o.campaign_id, c.status
+		 FROM campaign_occurrences o
+		 JOIN campaigns c ON c.clinic_id = o.clinic_id AND c.id = o.campaign_id
+		 WHERE o.clinic_id = $1
+		   AND c.status IN ('scheduled', 'active')
+		   AND o.status IN ('scheduled', 'active')
+		   AND o.occurrence_date <= $2::date
+		   AND o.materialized_at IS NULL
+		 ORDER BY o.occurrence_date ASC, o.id ASC
+		 LIMIT 25`,
+		clinicID, todayLocal,
+	)
+	if err != nil {
+		return 0, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+	}
+	type dueOcc struct {
+		occID      int64
+		campaignID int64
+		status     string
+	}
+	var due []dueOcc
+	for rows.Next() {
+		var d dueOcc
+		if err := rows.Scan(&d.occID, &d.campaignID, &d.status); err != nil {
+			rows.Close()
+			return 0, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+		}
+		due = append(due, d)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+	}
+
+	processed := 0
+	for _, d := range due {
+		if d.status == StatusScheduled {
+			if err := s.Transition(ctx, clinicID, 0, d.campaignID, StatusActive); err != nil {
+				return processed, err
+			}
+		}
+		if _, err := s.MaterializeTasks(ctx, clinicID, tz, now, d.campaignID, d.occID); err != nil {
+			return processed, err
+		}
+		processed++
+	}
+	return processed, nil
 }
 
 // ReevaluateTask rechecks eligibility immediately before manual contact or automated send.
@@ -574,23 +699,22 @@ func (s Store) ReevaluateTask(ctx context.Context, clinicID int64, tz string, no
 	case !consent:
 		skip = "no_consent"
 	default:
-		eligible, err := s.PreviewEligible(ctx, clinicID, tz, now, t.CampaignID)
+		camp, err := s.Get(ctx, clinicID, t.CampaignID)
 		if err != nil {
 			return Task{}, err
 		}
-		found := false
-		for _, ec := range eligible {
-			if ec.ID == t.ClientID {
-				found = true
-				break
-			}
+		ok, err := s.isClientEligible(ctx, clinicID, camp, tz, now, t.ClientID)
+		if err != nil {
+			return Task{}, err
 		}
-		if !found {
+		if !ok {
 			skip = "exit_condition_met"
 		}
 	}
 	if skip != "" {
-		_, _ = s.db.ExecContext(ctx, `UPDATE campaign_tasks SET status='skipped', skip_reason=$3, updated_at=$4 WHERE clinic_id=$1 AND id=$2 AND status IN ('pending','opened')`, clinicID, taskID, skip, now.UTC())
+		if _, err := s.db.ExecContext(ctx, `UPDATE campaign_tasks SET status='skipped', skip_reason=$3, updated_at=$4 WHERE clinic_id=$1 AND id=$2 AND status IN ('pending','opened')`, clinicID, taskID, skip, now.UTC()); err != nil {
+			return Task{}, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+		}
 		return Task{}, fault.New(fault.CodeClientNotEligible, op, 409, nil)
 	}
 	return t, nil
@@ -605,7 +729,7 @@ func (s Store) ListTasks(ctx context.Context, clinicID, campaignID int64) ([]Tas
 		 JOIN clients cl ON cl.clinic_id = ct.clinic_id AND cl.id = ct.client_id
 		 WHERE ct.clinic_id=$1 AND ct.campaign_id=$2
 		 ORDER BY ct.id ASC
-		 LIMIT 200`,
+		 LIMIT 100`,
 		clinicID, campaignID,
 	)
 	if err != nil {
@@ -635,11 +759,127 @@ func (s Store) ListTasks(ctx context.Context, clinicID, campaignID int64) ([]Tas
 	return out, rows.Err()
 }
 
+// ListTasksPage returns keyset-paginated campaign tasks with no silent dataset cap.
+func (s Store) ListTasksPage(ctx context.Context, codec pagination.Codec, clinicID int64, roleScope string, campaignID int64, limit int, dir, cursor string) (TaskPage, error) {
+	const op = "campaigns.list_tasks_page"
+	if limit <= 0 {
+		limit = pagination.DefaultLimit
+	}
+	if limit > pagination.MaxLimit {
+		limit = pagination.MaxLimit
+	}
+	scope := pagination.Scope{
+		List:       "campaign_tasks",
+		ClinicID:   clinicID,
+		RoleScope:  roleScope,
+		Sort:       "id",
+		FilterHash: pagination.FilterHash(map[string]string{"campaign_id": strconv.FormatInt(campaignID, 10)}),
+	}
+	var cur pagination.Cursor
+	if cursor != "" {
+		var err error
+		cur, err = codec.Decode(scope, cursor)
+		if err != nil {
+			return TaskPage{}, err
+		}
+	}
+	args := []any{clinicID, campaignID}
+	where := []string{"ct.clinic_id = $1", "ct.campaign_id = $2"}
+	backward := dir == "before"
+	orderBy := "ct.id ASC"
+	if cursor != "" {
+		args = append(args, cur.ID)
+		if backward {
+			where = append(where, fmt.Sprintf("ct.id < $%d", len(args)))
+			orderBy = "ct.id DESC"
+		} else {
+			where = append(where, fmt.Sprintf("ct.id > $%d", len(args)))
+		}
+	} else if backward {
+		orderBy = "ct.id DESC"
+	}
+	args = append(args, limit+1)
+	query := fmt.Sprintf(
+		`SELECT ct.id, ct.campaign_id, ct.occurrence_id, ct.client_id, cl.name, cl.phone_e164, cl.email,
+		        ct.channel, ct.status, ct.skip_reason, ct.template_version, ct.opened_at, ct.sent_at
+		 FROM campaign_tasks ct
+		 JOIN clients cl ON cl.clinic_id = ct.clinic_id AND cl.id = ct.client_id
+		 WHERE %s
+		 ORDER BY %s
+		 LIMIT $%d`,
+		strings.Join(where, " AND "), orderBy, len(args),
+	)
+	rows, err := s.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return TaskPage{}, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+	}
+	defer rows.Close()
+	var items []Task
+	for rows.Next() {
+		var t Task
+		var opened, sent sql.NullTime
+		if err := rows.Scan(
+			&t.ID, &t.CampaignID, &t.OccurrenceID, &t.ClientID, &t.ClientName, &t.ClientPhone, &t.ClientEmail,
+			&t.Channel, &t.Status, &t.SkipReason, &t.TemplateVersion, &opened, &sent,
+		); err != nil {
+			return TaskPage{}, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+		}
+		if opened.Valid {
+			v := opened.Time
+			t.OpenedAt = &v
+		}
+		if sent.Valid {
+			v := sent.Time
+			t.SentAt = &v
+		}
+		items = append(items, t)
+	}
+	if err := rows.Err(); err != nil {
+		return TaskPage{}, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+	}
+	hasExtra := len(items) > limit
+	if hasExtra {
+		items = items[:limit]
+	}
+	if backward {
+		slices.Reverse(items)
+	}
+	page := TaskPage{Items: items, Limit: limit}
+	switch dir {
+	case "after":
+		page.HasPrev = len(items) > 0
+		page.HasNext = hasExtra
+	case "before":
+		page.HasPrev = hasExtra
+		page.HasNext = len(items) > 0
+	default:
+		page.HasNext = hasExtra
+	}
+	if page.HasPrev && len(items) > 0 {
+		tok, err := codec.Encode(scope, pagination.Cursor{ID: items[0].ID})
+		if err != nil {
+			return TaskPage{}, err
+		}
+		page.PrevCursor = tok
+	}
+	if page.HasNext && len(items) > 0 {
+		last := items[len(items)-1]
+		tok, err := codec.Encode(scope, pagination.Cursor{ID: last.ID})
+		if err != nil {
+			return TaskPage{}, err
+		}
+		page.NextCursor = tok
+	}
+	return page, nil
+}
+
 // Results computes CA-03 attribution metrics for a single campaign.
 // Monetary revenue is strictly zeroed when includeFinance is false.
 func (s Store) Results(ctx context.Context, clinicID, campaignID int64, includeFinance bool) (Results, error) {
 	res := Results{CampaignID: campaignID}
-	_ = s.db.QueryRowContext(ctx, `SELECT COALESCE(SUM(eligible_snapshot), 0) FROM campaign_occurrences WHERE clinic_id=$1 AND campaign_id=$2`, clinicID, campaignID).Scan(&res.EligibleSnapshot)
+	if err := s.db.QueryRowContext(ctx, `SELECT COALESCE(SUM(eligible_snapshot), 0) FROM campaign_occurrences WHERE clinic_id=$1 AND campaign_id=$2`, clinicID, campaignID).Scan(&res.EligibleSnapshot); err != nil {
+		return Results{}, fault.New(fault.CodeDatabaseQueryFailed, "campaigns.results", 503, err)
+	}
 	if err := s.db.QueryRowContext(
 		ctx,
 		`SELECT COUNT(*) FILTER (WHERE status IN ('pending','opened')) FROM campaign_tasks WHERE clinic_id=$1 AND campaign_id=$2`,

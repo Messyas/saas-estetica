@@ -122,9 +122,21 @@ func (a *app) notificationsPage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	rules, _ := a.messaging.ListNotificationRules(r.Context(), account.ClinicID)
-	jobs, _ := a.messaging.ListOutbox(r.Context(), account.ClinicID, 50)
-	tpls, _ := a.messaging.ListTemplates(r.Context(), account.ClinicID, messaging.ChannelEmail)
+	rules, err := a.messaging.ListNotificationRules(r.Context(), account.ClinicID)
+	if err != nil {
+		unavailable(w, fault.CodeDatabaseQueryFailed, "notifications.rules", err)
+		return
+	}
+	jobs, err := a.messaging.ListOutbox(r.Context(), account.ClinicID, 50)
+	if err != nil {
+		unavailable(w, fault.CodeDatabaseQueryFailed, "notifications.outbox", err)
+		return
+	}
+	tpls, err := a.messaging.ListTemplates(r.Context(), account.ClinicID, messaging.ChannelEmail)
+	if err != nil {
+		unavailable(w, fault.CodeDatabaseQueryFailed, "notifications.templates", err)
+		return
+	}
 	v := a.baseClinicView(account)
 	v.Notifications = true
 	v.NotificationRules = rules
@@ -143,9 +155,24 @@ func (a *app) notificationRuleUpsert(w http.ResponseWriter, r *http.Request) {
 		reject(w, fault.CodeInvalidForm, "notifications.rule", http.StatusBadRequest)
 		return
 	}
-	lead, _ := strconv.Atoi(r.PostForm.Get("lead_minutes"))
-	quota, _ := strconv.Atoi(r.PostForm.Get("daily_quota"))
-	tplID, _ := strconv.ParseInt(r.PostForm.Get("template_id"), 10, 64)
+	lead, err := strconv.Atoi(strings.TrimSpace(r.PostForm.Get("lead_minutes")))
+	if err != nil || lead < 0 {
+		reject(w, fault.CodeInvalidForm, "notifications.rule", http.StatusBadRequest)
+		return
+	}
+	quota, err := strconv.Atoi(strings.TrimSpace(r.PostForm.Get("daily_quota")))
+	if err != nil || quota < 0 {
+		reject(w, fault.CodeInvalidForm, "notifications.rule", http.StatusBadRequest)
+		return
+	}
+	var tplID int64
+	if raw := strings.TrimSpace(r.PostForm.Get("template_id")); raw != "" {
+		tplID, err = strconv.ParseInt(raw, 10, 64)
+		if err != nil || tplID < 0 {
+			reject(w, fault.CodeInvalidForm, "notifications.rule", http.StatusBadRequest)
+			return
+		}
+	}
 	if err := a.messaging.UpsertNotificationRule(r.Context(), account.ClinicID, messaging.NotificationRule{
 		TriggerKind: strings.TrimSpace(r.PostForm.Get("trigger_kind")),
 		LeadMinutes: lead,
