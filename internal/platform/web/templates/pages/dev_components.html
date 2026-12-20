@@ -85,4 +85,18 @@
   <div class="alert-banner alert-banner--error">Não foi possível concluir a operação. Tente novamente.</div>
   <div class="alert-banner alert-banner--success">Alterações salvas com sucesso.</div>
 </section>
+
+<section class="panel stack">
+  <h2>Comboboxes independentes</h2>
+  <div class="form-grid">
+    <div class="field">
+      <label for="dev-cb-a-input">Cliente A</label>
+      {{template "client-combobox" (dict "ID" "dev-cb-a")}}
+    </div>
+    <div class="field">
+      <label for="dev-cb-b-input">Cliente B</label>
+      {{template "client-combobox" (dict "ID" "dev-cb-b")}}
+    </div>
+  </div>
+</section>
 {{end}}

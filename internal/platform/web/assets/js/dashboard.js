@@ -8,10 +8,10 @@ export function bindDashboardVisibility() {
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
-    const summary = document.getElementById('dashboard-summary');
-    if (summary && summary.dataset.poll === 'true' && summary.dataset.refreshUrl && window.htmx) {
+    const summary = document.querySelector('[data-summary-poll][data-poll="true"]');
+    if (summary && summary.id && summary.dataset.refreshUrl && window.htmx) {
       window.htmx.ajax('GET', summary.dataset.refreshUrl, {
-        target: '#dashboard-summary',
+        target: '#' + summary.id,
         swap: 'outerHTML'
       });
     }

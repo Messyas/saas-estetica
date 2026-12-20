@@ -1,0 +1,109 @@
+{{define "dashboard-summary"}}
+<section id="dashboard-summary" class="stack" aria-live="polite"
+  {{if .DashboardPoll}}data-summary-poll="true" data-poll="true" data-refresh-url="{{.DashboardRefreshURL}}" hx-get="{{.DashboardRefreshURL}}" hx-trigger="load delay:5s" hx-target="this" hx-swap="outerHTML" hx-sync="this:drop"{{end}}>
+  <div class="cluster">
+    <span class="badge" data-state="{{.DashboardSnap.Freshness}}">{{.DashboardFreshText}}</span>
+    <button type="button" class="button button--sm button--quiet" data-summary-retry
+            hx-get="{{.DashboardRetryURL}}" hx-target="#dashboard-summary" hx-swap="outerHTML"
+            {{if not .DashboardTimedOut}}hidden{{end}}>Atualizar agora</button>
+  </div>
+  {{if eq .DashboardSnap.Freshness "unavailable"}}
+    <div class="panel empty stack">
+      <h2>Estamos atualizando seus indicadores.</h2>
+      <p>{{if .DashboardTimedOut}}A atualização demorou mais do que o esperado. Use “Atualizar agora” para consultar novamente.{{else}}Assim que os dados deste período forem consolidados, os resumos serão exibidos automaticamente.{{end}}</p>
+    </div>
+  {{else}}
+    {{if or .Roles.Owner .Roles.Finance}}
+      <div class="metrics metrics--hero">
+        <article class="metric metric--hero">
+          <div class="metric__header"><span class="metric__label">Faturamento do mês</span></div>
+          <span class="metric__value">{{moneyBRL .DashboardSnap.MonthBilledCents}}</span>
+          <span class="metric__meta">Competência · {{.DashboardSnap.MonthDistinctBuyers}} compradores únicos</span>
+        </article>
+        <article class="metric metric--hero">
+          <div class="metric__header"><span class="metric__label">Recebido no mês</span></div>
+          <span class="metric__value">{{moneyBRL .DashboardSnap.MonthReceivedCents}}</span>
+          <span class="metric__meta">A receber: {{moneyBRL .DashboardSnap.MonthReceivableCents}} (vencido {{moneyBRL .DashboardSnap.MonthOverdueCents}})</span>
+        </article>
+      </div>
+    {{end}}
+    <div class="metrics">
+      <article class="metric">
+        <div class="metric__header"><span class="metric__label">Atendimentos hoje</span></div>
+        <span class="metric__value">{{.DashboardSnap.TodayScheduled}} / {{.DashboardSnap.TodayAttended}}</span>
+        <span class="metric__meta">Agendados / presenças</span>
+      </article>
+      <article class="metric">
+        <div class="metric__header"><span class="metric__label">No mês</span></div>
+        <span class="metric__value">{{.DashboardSnap.MonthAttended}} / {{.DashboardSnap.MonthNoShow}}</span>
+        <span class="metric__meta">Presenças / faltas</span>
+      </article>
+      <article class="metric">
+        <div class="metric__header"><span class="metric__label">Alertas abertos</span></div>
+        <span class="metric__value"><a href="/alerts">{{.DashboardSnap.OpenAlerts}}</a></span>
+        <span class="metric__meta">Ações pendentes</span>
+      </article>
+      <article class="metric">
+        <div class="metric__header"><span class="metric__label">Campanhas ativas</span></div>
+        <span class="metric__value"><a href="/campaigns">{{.DashboardSnap.ActiveCampaigns}}</a></span>
+        <span class="metric__meta">Em andamento</span>
+      </article>
+    </div>
+  {{end}}
+</section>
+{{end}}
+
+{{define "admin-summary"}}
+<section id="admin-summary" class="panel stack" aria-labelledby="admin-status-heading" aria-live="polite"
+  {{if .DashboardPoll}}data-summary-poll="true" data-poll="true" data-refresh-url="{{.DashboardRefreshURL}}" hx-get="{{.DashboardRefreshURL}}" hx-trigger="load delay:5s" hx-target="this" hx-swap="outerHTML" hx-sync="this:drop"{{end}}>
+  <div class="table-toolbar">
+    <h2 id="admin-status-heading">Indicadores globais</h2>
+    <div class="cluster">
+      <span class="badge" data-state="{{.AdminSnap.Freshness}}">{{.DashboardFreshText}}</span>
+      <button type="button" class="button button--sm button--quiet" data-summary-retry
+              hx-get="{{.DashboardRetryURL}}" hx-target="#admin-summary" hx-swap="outerHTML"
+              {{if not .DashboardTimedOut}}hidden{{end}}>Atualizar agora</button>
+    </div>
+  </div>
+  {{if eq .AdminSnap.Freshness "unavailable"}}
+    <div class="empty stack">
+      <h3>Estamos atualizando os indicadores globais.</h3>
+      <p>{{if .DashboardTimedOut}}A atualização demorou mais do que o esperado. Use “Atualizar agora” para consultar novamente.{{else}}Os dados consolidados aparecerão assim que a atualização concluir.{{end}}</p>
+    </div>
+  {{else}}
+    <div class="metrics">
+      <article class="metric">
+        <div class="metric__header"><span class="metric__label">Clínicas ativas / inativas</span></div>
+        <span class="metric__value">{{.AdminSnap.ActiveClinics}} / {{.AdminSnap.InactiveClinics}}</span>
+      </article>
+      <article class="metric">
+        <div class="metric__header"><span class="metric__label">Membros ativos / em sessão</span></div>
+        <span class="metric__value">{{.AdminSnap.ActiveMembers}} / {{.AdminSnap.ActiveUsers}}</span>
+      </article>
+      <article class="metric">
+        <div class="metric__header"><span class="metric__label">Reservas / presenças no período</span></div>
+        <span class="metric__value">{{.AdminSnap.AppointmentsTotal}} / {{.AdminSnap.AttendedTotal}}</span>
+      </article>
+      <article class="metric">
+        <div class="metric__header"><span class="metric__label">Fila de e-mail</span></div>
+        <span class="metric__value">{{.AdminSnap.OutboxQueued}} / {{.AdminSnap.OutboxFailed}} / {{.AdminSnap.OutboxUnknown}}</span>
+        <span class="metric__meta">Fila / falha / ambíguo</span>
+      </article>
+    </div>
+  {{end}}
+  {{if .AdminFinance}}
+    <div class="metrics metrics--hero">
+      <article class="metric metric--hero">
+        <div class="metric__header"><span class="metric__label">Faturamento agregado das clínicas (BRL)</span></div>
+        <span class="metric__value">{{moneyBRL .AdminSnap.BilledCents}}</span>
+      </article>
+      <article class="metric metric--hero">
+        <div class="metric__header"><span class="metric__label">Recebido agregado das clínicas (BRL)</span></div>
+        <span class="metric__value">{{moneyBRL .AdminSnap.ReceivedCents}}</span>
+        <span class="metric__meta">Saldo a receber: {{moneyBRL .AdminSnap.ReceivableCents}}</span>
+      </article>
+    </div>
+    <small>Valores comerciais das clínicas. Assinaturas do SaaS não fazem parte do MVP.</small>
+  {{end}}
+</section>
+{{end}}

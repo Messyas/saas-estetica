@@ -125,6 +125,11 @@ type view struct {
 	DashboardSnap                             dashboard.ClinicDashboard
 	DashboardFreshText                        string
 	DashboardUpcoming                         []UpcomingRowView
+	DashboardPoll                             bool
+	DashboardRefreshURL                       string
+	DashboardRetryURL                         string
+	DashboardPollAttempt                      int
+	DashboardTimedOut                         bool
 	AdminSnap                                 dashboard.AdminDashboard
 	AdminClinicPage                           dashboard.AdminClinicPage
 	AdminClinicMonth                          string

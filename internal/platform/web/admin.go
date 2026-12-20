@@ -7,25 +7,15 @@ import (
 	"time"
 
 	"estetica/internal/dashboard"
+	"estetica/internal/identity"
 	"estetica/internal/platform/fault"
 	"estetica/internal/platform/pagination"
 )
 
-func (a *app) adminDashboard(w http.ResponseWriter, r *http.Request) {
-	account, ok := a.requirePlatformAdmin(w, r, false)
-	if !ok {
-		return
-	}
-	month := strings.TrimSpace(r.URL.Query().Get("month"))
+func (a *app) buildAdminDashboardView(r *http.Request, account identity.AccountSummary, month string, attempt int) (view, error) {
 	snap, err := dashboard.GetAdminDashboard(r.Context(), a.db, month, time.Now(), account.Platform.FinanceRead)
 	if err != nil {
-		var fe *fault.Error
-		if errors.As(err, &fe) {
-			respond(w, fe)
-			return
-		}
-		unavailable(w, fault.CodeDatabaseQueryFailed, "admin.dashboard", err)
-		return
+		return view{}, err
 	}
 	v := view{
 		Admin:              true,
@@ -36,7 +26,46 @@ func (a *app) adminDashboard(w http.ResponseWriter, r *http.Request) {
 		AdminSnap:          snap,
 		DashboardFreshText: freshnessLabel(snap.Freshness, snap.RefreshedAt, time.UTC),
 	}
+	configureDashboardPoll(&v, "/admin/dashboard/summary", snap.Month, snap.Freshness, attempt)
+	return v, nil
+}
+
+func (a *app) adminDashboard(w http.ResponseWriter, r *http.Request) {
+	account, ok := a.requirePlatformAdmin(w, r, false)
+	if !ok {
+		return
+	}
+	q := r.URL.Query()
+	v, err := a.buildAdminDashboardView(r, account, strings.TrimSpace(q.Get("month")), parsePollAttempt(q.Get("attempt")))
+	if err != nil {
+		var fe *fault.Error
+		if errors.As(err, &fe) {
+			respond(w, fe)
+			return
+		}
+		unavailable(w, fault.CodeDatabaseQueryFailed, "admin.dashboard", err)
+		return
+	}
 	render(w, http.StatusOK, v)
+}
+
+func (a *app) adminDashboardSummary(w http.ResponseWriter, r *http.Request) {
+	account, ok := a.requirePlatformAdmin(w, r, false)
+	if !ok {
+		return
+	}
+	q := r.URL.Query()
+	v, err := a.buildAdminDashboardView(r, account, strings.TrimSpace(q.Get("month")), parsePollAttempt(q.Get("attempt")))
+	if err != nil {
+		var fe *fault.Error
+		if errors.As(err, &fe) {
+			respond(w, fe)
+			return
+		}
+		unavailable(w, fault.CodeDatabaseQueryFailed, "admin.dashboard_summary", err)
+		return
+	}
+	renderFragment(w, http.StatusOK, "admin-summary", v)
 }
 
 func (a *app) adminClinicsPage(w http.ResponseWriter, r *http.Request) {

@@ -40,16 +40,47 @@ Fixture: `100` clinics · `10,000` clients · `100,000` appointments · `50,000`
 | `GetClinicDashboard` | `3` | `6.36 ms` | `8.54 ms` | `44.27 ms` | `<= 5 SELECTs`, `p95 <= 50 ms` |
 | `GetAdminDashboard` | `<= 5` | `4.80 ms` | `7.94 ms` | `22.70 ms` | `<= 5 SELECTs`, `p95 <= 50 ms` |
 
-## 3. Frontend Asset Budgets (Compressed Gzip)
+## 3. Frontend Asset Budgets (Compressed Gzip — Round 2 Modular ES)
 
-| Asset | Raw | Gzip | Budget |
-| --- | ---: | ---: | --- |
-| `ui.css` (all modular SCSS) | `25,179 B` | **`5.33 KiB`** (`5,460 B`) | `<= 20 KiB` |
-| `theme.js` | `2,646 B` | `0.96 KiB` (`978 B`) | — |
-| `ui.js` (overlays, combobox, dropdown, drawer, toasts) | `15,870 B` | `3.98 KiB` (`4,076 B`) | — |
-| `htmx.min.js` (`2.0.8` local) | `51,250 B` | `16.21 KiB` (`16,603 B`) | — |
-| **Total Initial JS** | `69,766 B` | **`21.15 KiB`** (`21,657 B`) | `<= 30 KiB` |
+| Asset | Gzip | Budget |
+| --- | ---: | ---: |
+| `ui.css` (all modular SCSS) | **`5.35 KiB`** (`5,482 B`) | `<= 20 KiB` |
+| `htmx.min.js` (`2.0.8` local) | `16.21 KiB` (`16,603 B`) | — |
+| `theme.js` | `0.96 KiB` (`978 B`) | — |
+| `ui.js` (ES entry) + `js/dialog.js` + `js/combobox.js` + `js/dashboard.js` | `7.39 KiB` | — |
+| **Total Initial JS (all eager scripts & imports)** | **`24.56 KiB`** (`25,152 B`) | `<= 30 KiB` |
 
-## 4. Remaining Measurement Notes
+## 4. Separated HTTP, SQL, Projection & Cold-Cache Route Budgets (Round 2)
+
+Command:
+```sh
+RUN_SCALE_BENCH=1 go test -v -count=1 -timeout=15m ./internal/platform/web -run '^TestScaleHTTPAndProjectionBenchmarks$'
+```
+
+Fixture: `100` clinics · `10,000` clients · `100,000` appointments · `50,000` confirmed sales over `24` months · seeded in `13.162s` · `10` concurrent workers · `200` reads per measurement after warmup (PostgreSQL 17 disposable local container).
+
+| Layer | Operation | p50 | p95 | Target |
+| --- | --- | ---: | ---: | --- |
+| Isolated SQL | `GetClinicDashboard` (200 ops, 10 conc) | `6.95 ms` | `28.40 ms` | `p95 <= 50 ms` |
+| Isolated SQL | `GetAdminDashboard` (200 ops, 10 conc) | `4.79 ms` | `16.75 ms` | `p95 <= 50 ms` |
+| Authenticated HTTP TTFB | `GET /dashboard` (200 ops, 10 conc) | `9.32 ms` | `37.27 ms` | `p95 <= 200 ms` |
+| Authenticated HTTP TTFB | `GET /dashboard/summary` (200 ops, 10 conc) | `9.27 ms` | `47.51 ms` | `p95 <= 200 ms` |
+| Authenticated HTTP TTFB | `GET /admin/dashboard` (200 ops, 10 conc) | `8.17 ms` | `26.81 ms` | `p95 <= 200 ms` |
+| Authenticated HTTP TTFB | `GET /clients` (200 ops, 10 conc) | `20.49 ms` | `54.64 ms` | `p95 <= 200 ms` |
+| Authenticated HTTP TTFB | `GET /billing` (200 ops, 10 conc) | `26.86 ms` | `62.02 ms` | `p95 <= 200 ms` |
+| Write → Worker → Visible | Sale insert → `ProcessOnce` → `GET /dashboard/summary` (10 runs) | `31.78 ms` | `32.60 ms` | `<= 30 s` (excl. scheduler idle interval) |
+
+### Cold-Cache Gzip Bytes per Route (`HTML + ui.css + all eager JS`)
+
+| Route | HTML (gzip) | Total Cold (gzip) |
+| --- | ---: | ---: |
+| `/dashboard` | `2,679 B` | **`32.53 KiB`** (`33,313 B`) |
+| `/team` | `2,957 B` | **`32.80 KiB`** (`33,591 B`) |
+| `/clients` | `4,725 B` | **`34.53 KiB`** (`35,359 B`) |
+| `/appointments` | `2,731 B` | **`32.58 KiB`** (`33,365 B`) |
+| `/billing` | `3,683 B` | **`33.51 KiB`** (`34,317 B`) |
+| `/admin/dashboard` | `2,191 B` | **`32.06 KiB`** (`32,825 B`) |
+
+## 5. Remaining Measurement Notes
 - Localhost SQL latency is well below budget; production VPS ARM64 + TLS + reverse-proxy TTFB should be re-measured during deployment verification.
 - `TrackMonth` aggregates within a single clinic; for extreme clinics (>50,000 clients), a future monthly materialized read model can further reduce `TrackMonth` below 10 ms.
