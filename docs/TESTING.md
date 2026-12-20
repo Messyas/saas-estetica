@@ -153,3 +153,7 @@ Manter em relatório de fase/PR ou docs de acompanhamento, sem fabricar saída e
 | Decisão | DONE apenas com critérios atendidos; caso contrário PARTIAL/BLOCKED |
 
 Não incluir deploy, publicação ou testes com clientes reais no gate local. O que depender de Google, provedor de e-mail e infraestrutura externa deve ficar claramente pendente até autorização.
+
+## Extensão CARE · critérios adicionais
+
+Executar a [matriz CARE-01 a CARE-10](CARE_ENGINEERING.md#matriz-de-testes) por fase. Ela complementa a suíte comercial. Registrar separadamente testes de invasão de escopo entre casos da mesma cliente, concorrência real, sessão de assinatura, retenção e proibição de inferência em marketing. Proibir material clínico real em commits, logs e artefatos de teste. Os cenários estão pendentes até a implementação.

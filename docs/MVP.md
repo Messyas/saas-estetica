@@ -9,13 +9,13 @@
 - Uma clínica pode ter várias profissionais. Contas provisionadas pela administração, sem cadastro público por enquanto. Cada usuário deve operar explicitamente em uma clínica da qual é membro. Não criar conta do cliente para enviar comunicações.
 - WhatsApp manual por link direto; e-mail automatizado com configuração e rastreio; Telegram e API paga do WhatsApp fora do MVP.
 - Financeiro significa **faturamento da clínica**, não cobrança da assinatura do SaaS, contabilidade fiscal, emissão de nota ou processamento de cartão.
-- Usar apenas dados de teste até a revisão de segurança e autorização de piloto. Não armazenar dados de saúde, fotos clínicas, documentos de identidade ou cartões; uma ficha clínica/anamnese exigiria requisitos e controles próprios.
+- Usar apenas dados sintéticos até autorização de piloto. Dados de saúde, fotos clínicas e assinaturas pertencem exclusivamente à [extensão CARE](ATENDIMENTO.md), inicialmente desabilitada. Proibido usar notas de agenda, CRM, mensagens ou campanhas como prontuário. Não armazenar documentos de identidade ou cartões.
 
 ## 2. Identidade, clínica e catálogos — IAM, CAT
 
 **IAM-01 – identidade.** Login com senha, logout, confirmação de e-mail, recuperação, troca de senha, opção de entrada Google após vínculo explícito e 2FA TOTP com códigos reserva. Preservar o contrato descrito em [AUTENTICACAO.md](AUTENTICACAO.md) e mensagens de erro seguras. MFA nunca pode ser contornado por recuperação, login social ou acesso direto a uma rota. Proteger tanto documentos quanto fragmentos e operações internas.
 
-**IAM-02 – isolamento.** Migrar o nome textual atual para entidades de clínica e associação de membros com ID estável. Proposta inicial de papéis: owner (administração, permissões e todos os módulos), operator (agenda, clientes, campanhas, alertas), finance (leituras necessárias e transações financeiras). Owner também opera; outras funções não podem se conceder permissões. Atribuições podem acumular, mas acesso financeiro deve ser explícito. Owner pode criar/desativar membros mediante administração local; não remover último owner. A sessão informa a clínica selecionada, validada pelo servidor a cada operação. Não deduzir identidade de nomes iguais. Se houver dados legados, fazer associação explícita antes de migrar.
+**IAM-02 – isolamento.** Migrar o nome textual atual para entidades de clínica e associação de membros com ID estável. Proposta inicial de papéis: owner (administração, permissões e módulos comerciais, sem acesso clínico automático), operator (agenda, clientes, campanhas, alertas), finance (leituras necessárias e transações financeiras). Owner também opera; outras funções não podem se conceder permissões. Atribuições podem acumular, mas acesso financeiro deve ser explícito. Owner pode criar/desativar membros mediante administração local; não remover último owner. A sessão informa a clínica selecionada, validada pelo servidor a cada operação. Não deduzir identidade de nomes iguais. Se houver dados legados, fazer associação explícita antes de migrar.
 
 **CAT-01 – catálogo.** Cadastrar, editar e arquivar profissionais, serviços, produtos e pacotes (nome, preço de referência em centavos; duração e quantidade de sessões quando aplicáveis). Seleção de profissional e serviço habilita agenda e venda. Arquivar não altera vendas passadas; ausência de catálogo gera estado vazio com ação. Não oferecer estoque ou folha de pagamento neste MVP.
 
@@ -115,3 +115,20 @@ Toda lista de negócio e administração usa o contrato [TABLES.md](TABLES.md): 
 ## 11. Definição de produto concluído
 
 Todos os IDs IAM, CAT, AG, CL, CA, MSG, AL, FIN, DASH, ADM, PERF, TABLE, PAGE e LAZY atendem os cenários do plano de testes, sem rotas decorativas ou métricas estáticas. Profissional consegue percorrer o fluxo completo: cadastrar cliente → reservar → chegada → conclusão → venda → baixa → acompanhar mês → campanha → WhatsApp manual/e-mail local → alerta resolvido. Interface responsiva em dois temas, sem JS para operações essenciais, com mensagens claras de erro. Integrações reais, dados reais, serviços pagos, publicação e deploy ficam condicionados à autorização e checklist de piloto.
+
+## Extensão de atendimento · CARE
+
+A [especificação de produto](ATENDIMENTO.md) integra o contrato funcional. Entrega independente do MVP comercial, sob os critérios de [governança](CARE_GOVERNANCE.md) e [testes](CARE_ENGINEERING.md#matriz-de-testes). Nenhum acesso por herança de papel comercial.
+
+| Requisito | Resultado esperado |
+|---|---|
+| CARE-01 | Abrir visita pela agenda ou cliente e enxergar somente casos permitidos. |
+| CARE-02 | Anamnese com várias queixas, tratamentos prévios e histórico com datas aproximadas. |
+| CARE-03 | Evolução padronizada, autoria, finalização e adendo rastreável. |
+| CARE-04 | Dor e satisfação momentânea opcionais em escalas independentes. |
+| CARE-05 | Equipe por caso, leitura restrita e colaboração concorrente. |
+| CARE-06 | Coleções privadas antes, durante e depois, com comparação acessível. |
+| CARE-07 | Assinatura presencial isolada por instrumento. Convite remoto posterior. |
+| CARE-08 | Retorno assistencial privado e reativação por interesses comerciais independentes. |
+| CARE-09 | Direitos da titular, auditoria, guarda, incidentes e descarte. |
+| CARE-10 | Contrato versionado e integração mínima com faturamento. Emissão fiscal futura. |

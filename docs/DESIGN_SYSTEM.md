@@ -64,3 +64,7 @@ Para cada tela: inicial sem registros, preenchido (curto e longo), resultado zer
 ## 5. Como revisar visual com a outra IA
 
 Antes de implementar, descrever wireframe, anatomia, componentes reutilizados, estado real, ação principal, versão mobile e teclado. Depois, comparar com amostra e referência pelos princípios visuais (não pixel a pixel com marca alheia), gerar CSS/demo e testar navegador local. Capturar evidências de tela sem PII, não usar dados de demo como prova de funcionalidade. Rodar matriz [TESTING.md](TESTING.md). Se uma mudança exige token, variante ou dependência nova, justificar no catálogo. Toda rota deve representar um fluxo real e não um menu de botão sem função.
+
+## Atendimento e modo cliente
+
+Usar os [fluxos e estados CARE](ATENDIMENTO.md) como contrato para o formulário repetível, histórico, galeria comparativa, equipe e leitura. Reservar um layout sem navegação interna para a [assinatura no tablet](CARE_GOVERNANCE.md#assinatura-presencial-no-tablet). Diferenciar por texto rascunho, pendência, recusa e finalização. Nunca reduzir somente leitura a um campo desabilitado no navegador. Variantes propostas, ainda sem implementação.

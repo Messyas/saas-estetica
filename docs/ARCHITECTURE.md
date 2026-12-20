@@ -63,3 +63,7 @@ O objetivo não é usar C/C++ nem imitar o nível de abstração de outra lingua
 - RED observado para a fronteira: teste falhou com SQL em app/auth/google/mail/security antes da extração. GREEN após mover queries. Não relaxar guardrail para adicionar funcionalidade.
 - Para cobertura entre pacotes, usar também `go test -race -count=1 -shuffle=on -coverpkg=./... -coverprofile=/tmp/studio.cover ./...` com TEST_DATABASE_URL descartável, seguido de `go tool cover -func=/tmp/studio.cover`. Cobertura padrão por pacote não conta código executado por integração em outro pacote.
 - Cada fase começa com testes de regra, falha esperada, GREEN, refatoração, segurança/evidência de [TESTING.md](TESTING.md). Manter erro formal, logs em inglês, documentação de pastas atualizada, sem CI/CD ou deploy.
+
+## Extensão clínica proposta
+
+O [diagrama de componentes](ATENDIMENTO.md#diagrama-de-componentes) delimita o módulo CARE dentro do monólito. Seguir o [modelo relacional e limites de pacote](CARE_ENGINEERING.md). Atribuição ativa por caso é adicional ao vínculo de clínica. A sessão do cliente no tablet é isolada. Campanhas, métricas globais e financeiro não importam prontuário. Incluir o módulo no teste arquitetural quando criado.

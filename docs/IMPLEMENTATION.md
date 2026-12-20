@@ -116,3 +116,19 @@ Para cada fase, completar regra + dados + HTTP/UI + testes + docs. Cada commit d
 ## 8. Relatório por fase
 
 Registrar commit, IDs entregues, arquivos e novas migrations, RED observado (teste e razão), GREEN (comando e resultado), refatoração e regressão, evidência de browser/sem JS quando houver interface, segurança e limitações. Não modificar testes para aprovar regressão, não inventar logs, não marcar pulados como aprovados. Se não houver ambiente, registrar BLOCKED e motivo. O [modelo de evidência](TESTING.md#registro-de-evidências) permite retomada por outro agente.
+
+## Extensão CARE · ordem de trabalho após a base comercial
+
+Planejada, sem implementação ou migração nesta revisão. Antes de C0, ler [fluxo e componentes](ATENDIMENTO.md), [engenharia](CARE_ENGINEERING.md) e [governança](CARE_GOVERNANCE.md). Revalidar as dependências existentes na branch e rodar o baseline. A sequência não autoriza tratamento de dados reais.
+
+| Etapa | Entrega vertical e condição de saída |
+|---|---|
+| C0 | Classificar perfis, modelar ameaças e decisões de tratamento. Testar limites de pacote, autorização negativa, auditoria e isolamento com dados sintéticos. |
+| C1 | CARE-01 e CARE-05. Criar visita e caso, atribuir responsável e colaboradora, demonstrar leitura restrita, revogação e impossibilidade de acesso por outra clínica. |
+| C2 | CARE-02 a CARE-04. Entrevista multicaso, cronologia, plano e evoluções. Demonstrar conflito e adendo. Manter pendente toda finalização que exija assinatura não disponível. |
+| C3 | CARE-07 e parte documental de CARE-10. Modelos, pacote congelado, recusa parcial, assinatura presencial, cópia, retorno seguro e subscrição profissional conforme perfil. |
+| C4 | CARE-06 e CARE-09. Galeria, comparação, retenção, cópia, restauração e incidente simulado. Controles de acesso e confidencialidade valem desde C0. |
+| C5 | CARE-08 e CARE-10. Preferências independentes, bloqueio de inferências e conciliação comercial. Executar testes de vazamento e fluxo completo com cliente fictícia. |
+| C6 | Revisão de piloto por perfil, responsáveis e controles. Convite por e-mail e adaptador fiscal são projetos posteriores e independentes. |
+
+Não marcar uma fase como concluída sem evidências por requisito. Desativar uma funcionalidade interrompe novas coletas e mantém a via autorizada de custódia e acesso aos documentos existentes.
