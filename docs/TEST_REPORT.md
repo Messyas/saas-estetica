@@ -153,3 +153,22 @@ go test -tags nodynamic -count=1 -v -run 'TestOverviewLocalMonthAndReturn|TestCl
 RUN_BROWSER=1 go test -tags nodynamic -count=1 -timeout=6m -v ./internal/platform/web -run '^(TestBrowserAcceptance|TestCareBrowser)$'
 CGO_ENABLED=0 go build -tags nodynamic -trimpath -o /tmp/studio ./cmd/web
 ```
+
+## R02.1
+
+20/12/2026 · [Código e testes](https://github.com/Messyas/saas-estetica/commit/c3d92f66da6911544b91ba824b9d65b0d183edd6) · Go 1.27.5, PostgreSQL 17 descartável, dados sintéticos.
+
+- Antes da implementação, a rota de questionários retornou 422. Depois, TestQuestionnaireVersions confirmou duas versões no mesmo caso, alteração de nome no catálogo, escape do relato, restrição por cliente, reserva sem vínculo, detalhe obrigatório, campo inativo e opção extra. A tentativa de apagar respostas ou alterar uma versão gravada falhou no banco.
+- Dois envios concorrentes com chaves distintas resultaram em um 303 e um 409. Repetir a chave com o mesmo conteúdo manteve o resultado original. A leitura de seis respostas retornou cinco na primeira página e uma na segunda. O cursor foi rejeitado no prontuário. A revogação de acesso bloqueou o histórico. TestCareJourney cobriu outra clínica, caso sem atribuição e escrita por pessoa com leitura.
+- A navegação pelo navegador reproduziu perda dos parâmetros da reserva ao entrar na seção por link. Os parâmetros de leitura e reserva agora são renderizados separadamente. TestQuestionnaireVersions verifica o endereço e a reapresentação do formulário 422. TestCareBrowser cobre o caminho real pela interface.
+- O baseline e a suíte com detector de corrida passaram nos 16 pacotes. A análise estática e a compilação sem CGO passaram. A implantação e o tratamento de dados reais continuam fora desta etapa. A seleção por procedimento usa versões provisionadas no banco. A versão inicial é comum aos serviços sem variante.
+
+```sh
+go test -tags nodynamic -count=1 ./...
+go vet ./...
+go test -tags nodynamic -race -count=1 -shuffle=on ./...
+CGO_ENABLED=0 go build -tags nodynamic -trimpath -o /tmp/studio ./cmd/web
+RUN_BROWSER=1 go test -tags nodynamic -count=1 -timeout=6m -v ./internal/platform/web -run '^(TestBrowserAcceptance|TestCareBrowser)$'
+```
+
+TestBrowserAcceptance e TestCareBrowser passaram em Chromium, com 19 verificações do axe. A 390 px a jornada de questionários funcionou com JavaScript e em HTML puro. O contador caiu de seis para cinco ao apagar um detalhe obrigatório. O teste com JavaScript também cobriu a reativação do detalhe anterior. Verificações automáticas cobrem apenas os estados percorridos.

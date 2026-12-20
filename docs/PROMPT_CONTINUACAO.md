@@ -6,13 +6,15 @@ Copie a partir da linha seguinte ou peça ao agente que execute este arquivo.
 
 Leia [Correções críticas](CORRECOES_CRITICAS.md) antes de implementar. O registro explica as decisões posteriores a 4f7cb86 e os testes que precisam continuar passando. Trate os itens anteriores já corrigidos como regressões a verificar.
 
-Leia [AGENTS.md](../AGENTS.md), o [checklist](ROADMAP.md) e os contratos vinculados. Confirme a HEAD, o estado da árvore, o baseline e o isolamento entre clínicas. Trabalhe no ID indicado pelo responsável. Na ausência de indicação, escolha o primeiro item P0 aplicável ainda aberto. Confira [os resultados do último ciclo](TEST_REPORT.md#visitas-e-saldos). R01.5 aguarda as decisões de R04.9. Entregue uma fatia funcional por vez.
+Leia [AGENTS.md](../AGENTS.md), o [checklist](ROADMAP.md) e os contratos vinculados. Confirme a HEAD, o estado da árvore, o baseline e o isolamento entre clínicas. Trabalhe no ID indicado pelo responsável. Na ausência de indicação, escolha o primeiro item P0 aplicável ainda aberto. Confira [os resultados do último ciclo](TEST_REPORT.md#r021). R01.5 aguarda as decisões de R04.9. Entregue uma fatia funcional por vez.
 
-## Próxima entrega sugerida · R02.1
+## Próxima entrega sugerida · R02.2
 
-Implemente questionários versionados por procedimento no módulo local de atendimento. Comece com um teste em que duas versões da mesma pergunta coexistem. Uma resposta antiga deve reabrir com enunciado, opções e condições originais mesmo após mudança do catálogo. Vincule a resposta ao caso autorizado e à versão imutável. Valide perguntas condicionais no servidor e teste campos enviados manualmente quando a condição estiver inativa. Diferencie recusa, desconhecido, ausência e zero.
+Implemente rascunhos privados de anamnese no servidor para retomar múltiplas queixas e tratamentos anteriores. Comece com testes de interrupção e retomada em outra sessão da mesma profissional. Uma colega autorizada no caso não deve herdar o rascunho privado. Cubra troca de clínica, revogação, cliente arquivada, conflito entre abas e reenvio após falha de rede.
 
-Mantenha o caminho de anamnese livre sem procedimento, a relação entre vários casos e uma visita da migração 0015 e as permissões por caso. Reaproveite a transação por cliente, a chave de repetição e a auditoria sem conteúdo clínico. Cubra duas abas, troca de clínica e revogação. Preserve o uso sem JS e teste o teclado no celular. Prepare R02.2 com rascunhos privados no servidor, sem armazenar respostas no navegador. Não envie dados clínicos para campanhas.
+Preserve a ordem e a associação de tratamentos a cada queixa. Distinga data aproximada, desconhecida e exata. Preserve o relato original, dor zero, dor ausente e satisfação em escalas diferentes. Salvar um rascunho incompleto não pode criar caso, evolução, termo, resposta definitiva ou campanha. Finalize em uma transação, sem duplicar encontros, e mantenha a navegação sem JavaScript. Não grave conteúdo clínico em logs, URL ou armazenamento local do navegador.
+
+Reaproveite as regras de vínculo da migração 0015. Preserve as respostas definitivas e os modelos de 0016. Rode TestQuestionnaireVersions e TestCareBrowser com a largura de 390 px. Consulte [o roteiro clínico](CARE_LOCAL.md) antes de mudar a interface.
 
 ## Método e evidências
 

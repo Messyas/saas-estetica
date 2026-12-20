@@ -1,6 +1,6 @@
 # Checklist de entrega do Estúdio
 
-Revisão de 20/12/2026 sobre [3db0bc3](https://github.com/Messyas/saas-estetica/commit/3db0bc30c617e5c0366fc1caf2acc33f689b10a0). O MVP local já cobre a gestão comercial básica. O atendimento permanece em demonstração com dados fictícios. **Próxima entrega sugerida · R02.1, questionários versionados por procedimento. R01.5 depende das decisões de R04.9.**
+Revisão de 20/12/2026 sobre [3db0bc3](https://github.com/Messyas/saas-estetica/commit/3db0bc30c617e5c0366fc1caf2acc33f689b10a0). O MVP local já cobre a gestão comercial básica. O atendimento permanece em demonstração com dados fictícios. **Próxima entrega sugerida · R02.2, rascunhos privados de anamnese. R01.5 depende das decisões de R04.9.**
 
 Este é o índice de trabalho. O [MVP](MVP.md) define o contrato funcional e a [implementação](IMPLEMENTATION.md) registra as dependências. R01–R13 identificam as prioridades desta revisão. As fases originais e C0–C6 continuam identificando os pré-requisitos. P0 é o núcleo da jornada, P1 reúne extensões e preparação operacional, P2 cobre evolução comercial. As extensões são propostas, sem ampliar automaticamente os requisitos do piloto.
 
@@ -64,7 +64,7 @@ flowchart TD
 
 [CARE-01 a CARE-06](ATENDIMENTO.md) · [Modelo, concorrência e testes](CARE_ENGINEERING.md) · C0–C2 e C4
 
-- [ ] R02.1 Versionar questionários por procedimento, perguntas condicionais e respostas. Prever alergias, medicamentos, intervenções, contraindicações relatadas, início aproximado e evolução dos sintomas. Preservar a versão respondida.
+- [x] R02.1 [Evidência local](TEST_REPORT.md#r021). Versionar questionários por procedimento, perguntas condicionais e respostas. Prever alergias, medicamentos, intervenções, contraindicações relatadas, início aproximado e evolução dos sintomas. Preservar a versão respondida.
 - [ ] R02.2 Permitir retomar rascunho com múltiplas queixas e tratamentos prévios. Distinguir data desconhecida de aproximada, campo vazio de zero e dor de satisfação.
 - [x] R02.3 [Evidência local](TEST_REPORT.md#visitas-e-saldos). Associar o mesmo caso a várias visitas. Registrar objetivos, metas, frequência, técnicas, equipamento, produtos, lote, validade, intercorrências e orientações com autoria e data.
 - [x] R02.4 [Evidência local](TEST_REPORT.md#visitas-e-saldos). Finalizar evolução, impedir sobrescrita e acrescentar adendo com motivo. Duas edições conflitantes devem preservar o conteúdo e oferecer revisão.

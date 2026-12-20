@@ -68,3 +68,19 @@ Para testar, vincule uma reserva concluída e outra em espera ao mesmo caso. Def
 Cada evolução salva é definitiva. A correção exige motivo e complemento em um adendo vinculado. Abra o plano em duas abas e salve versões diferentes. A segunda resposta deve devolver HTTP 409, exibir a versão atual e manter a proposta editável para revisão explícita. A nova gravação exige a versão atual. O termo de demonstração incorpora as previsões vigentes. Os termos já decididos continuam imutáveis.
 
 Não usar dados reais. A decisão de ativação clínica, os questionários versionados, os rascunhos e a transferência formal de responsabilidade seguem no [checklist](ROADMAP.md).
+
+## Questionários por procedimento · R02.1
+
+1. Use dados fictícios. Registre a chegada na agenda, abra Atendimento e selecione um caso. A responsável vincula a reserva ou abre uma anamnese nova.
+2. Abra **Questionários**. Confira a reserva e o procedimento. A responsável ou uma colaboradora com edição pode responder. Quem tem leitura acessa apenas o histórico autorizado. Sem reserva, a anamnese livre permanece disponível e a seção de questionários mostra o histórico.
+3. Responda às seis perguntas. Sim exige detalhes para alergias, medicamentos, intervenções e contraindicações relatadas. Início aproximado e evolução descrita também pedem complemento. Use “Não sabe”, “Preferiu não responder” ou “Não informado” conforme o relato. Nenhuma opção é pré-selecionada. Não há inferência de diagnóstico.
+4. Com JavaScript, o contador verifica cada pergunta e seu complemento. Mudar uma opção oculta e desabilita o detalhe inativo. Retornar à opção anterior recupera o texto enquanto a página está aberta. Sem JavaScript, todos os detalhes ficam visíveis com a condição escrita. Preencha somente os aplicáveis. A validação do servidor continua obrigatória.
+5. Confira antes de salvar. Cada par caso e visita admite uma resposta definitiva. A mesma visita pode ter questionários de casos distintos. Uma nova visita do mesmo caso permite nova avaliação. Consulte cinco respostas por página, com procedimento, data local, autoria, versão e textos da época.
+
+### Como publicar uma nova versão no ambiente de desenvolvimento
+
+A migração [0016](../internal/platform/database/migrations/0016_questionnaires.sql) instala o modelo geral. Para criar uma variante, adicione uma nova migração com INSERT em `care_questionnaires` e o par de IDs da clínica e do serviço de teste obtido no ambiente. Não fixar IDs de clientes reais no código. O modelo específico de maior revisão prevalece sobre o geral. A publicação ainda é técnica, sem editor visual. O [teste de versões](../internal/platform/web/questionnaire_test.go) demonstra uma troca de definição e a leitura posterior.
+
+Cada definição inclui de uma a doze perguntas. Use uma chave estável por pergunta, rótulo, opções com valores únicos e `when` apontando para a opção que exige detalhes. Cada detalhe admite até 500 caracteres. Não renomeie uma revisão gravada. As respostas referenciam o modelo imutável e preservam o nome do serviço. A lista de opções e a condição continuam na definição. Cada registro exibe somente a opção escolhida e o detalhe aplicável.
+
+A autorização e os vínculos são verificados novamente no envio. Um formulário desatualizado ou já respondido em outra aba recebe 409. Reabra a visita para conferir antes de prosseguir. Em erro de preenchimento com a mesma versão, o servidor reapresenta as opções e os detalhes ativos. Essa recuperação dura somente a requisição. Rascunhos persistentes são escopo de R02.2. Não salvar respostas no armazenamento do navegador, nas URLs, na ficha comercial ou em campanhas.
