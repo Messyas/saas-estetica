@@ -1,0 +1,123 @@
+{{define "team-table"}}
+<div id="team-table" class="stack">
+  {{if .Members}}
+    <div class="data-table-wrap">
+      <table class="data-table">
+        <caption>Membros da clínica</caption>
+        <thead>
+          <tr>
+            <th scope="col">Membro</th>
+            <th scope="col">Papéis</th>
+            <th scope="col">Situação</th>
+            <th scope="col" class="data-table__actions">Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .Members}}
+            <tr data-member-row="{{.AccountID}}">
+              <td data-label="Membro">
+                <span class="data-table__primary"><bdi>{{.Email}}</bdi></span>
+              </td>
+              <td data-label="Papéis">
+                <div class="cluster">
+                  {{if .Roles.Owner}}<span class="badge" data-state="info">Proprietária</span>{{end}}
+                  {{if .Roles.Operator}}<span class="badge">Operação</span>{{end}}
+                  {{if .Roles.Finance}}<span class="badge">Financeiro</span>{{end}}
+                </div>
+              </td>
+              <td data-label="Situação">
+                <span class="badge" data-state="{{if .Active}}confirmed{{else}}cancelled{{end}}">
+                  {{if .Active}}Ativo{{else}}Inativo{{end}}
+                </span>
+              </td>
+              <td data-label="Ações" class="data-table__actions">
+                <div class="dropdown" data-dropdown>
+                  <button type="button" class="button button--sm button--quiet" data-dropdown-toggle aria-expanded="false" aria-haspopup="menu">Opções ▾</button>
+                  <div class="dropdown__menu" role="menu" hidden>
+                    <a class="dropdown__item" role="menuitem"
+                       href="/team/{{.AccountID}}/roles"
+                       hx-get="/team/{{.AccountID}}/roles"
+                       hx-target="#modal-dialog [data-dialog-body]"
+                       hx-swap="innerHTML">Editar permissões</a>
+                    <form method="post" action="/team/{{.AccountID}}/{{if .Active}}disable{{else}}enable{{end}}"
+                          hx-post="/team/{{.AccountID}}/{{if .Active}}disable{{else}}enable{{end}}"
+                          hx-target="#team-table"
+                          hx-swap="outerHTML"
+                          data-confirm-title="{{if .Active}}Desativar membro{{else}}Reativar membro{{end}}"
+                          data-confirm="{{if .Active}}Deseja desativar o acesso de {{.Email}} nesta clínica?{{else}}Deseja reativar o acesso de {{.Email}} nesta clínica?{{end}}"
+                          data-confirm-label="{{if .Active}}Desativar{{else}}Reativar{{end}}">
+                      <button type="submit" role="menuitem" class="dropdown__item{{if .Active}} dropdown__item--danger{{end}}">
+                        {{if .Active}}Desativar membro{{else}}Reativar membro{{end}}
+                      </button>
+                    </form>
+                  </div>
+                </div>
+              </td>
+            </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  {{else}}
+    <div class="empty stack">
+      <h3>Nenhum membro encontrado</h3>
+      <p>{{if or .TeamQuery .TeamRole .TeamStatus}}Nenhum membro corresponde aos filtros aplicados.{{else}}Adicione profissionais e configure os papéis permitidos para esta clínica.{{end}}</p>
+    </div>
+  {{end}}
+</div>
+{{end}}
+
+{{define "team-create-form"}}
+<div data-dialog-title="Adicionar membro" class="stack">
+  {{if .Error}}<p role="alert" class="notice notice--danger">{{.Error}}</p>{{end}}
+  <form class="form form--wide" method="post" action="/team"
+        hx-post="/team"
+        hx-target="#team-table"
+        hx-swap="outerHTML">
+    <label class="field">E-mail
+      <input type="email" name="email" value="{{.TeamFormEmail}}" autocomplete="off" required autofocus>
+    </label>
+    <label class="field">Senha inicial · pelo menos 15 caracteres
+      <input type="password" name="password" autocomplete="new-password" minlength="15" required>
+      <span class="field__help">Por segurança, a senha nunca é reexibida em caso de erro.</span>
+    </label>
+    <fieldset class="checkbox-group">
+      <legend>Permissões na clínica</legend>
+      <label class="checkbox-row"><input type="checkbox" name="role_owner"> Proprietária (gestão total, equipe e financeiro)</label>
+      <label class="checkbox-row"><input type="checkbox" name="role_operator" checked> Operação (agenda, clientes, catálogo e campanhas)</label>
+      <label class="checkbox-row"><input type="checkbox" name="role_finance"> Financeiro (vendas, pagamentos e relatórios financeiros)</label>
+    </fieldset>
+    <div class="dialog__footer">
+      <button type="button" class="button button--quiet" data-dialog-close>Cancelar</button>
+      <button type="submit" class="button button--primary">Criar membro</button>
+    </div>
+  </form>
+</div>
+{{end}}
+
+{{define "team-roles-form"}}
+<div data-dialog-title="Editar permissões" class="stack">
+  {{if .Error}}<p role="alert" class="notice notice--danger">{{.Error}}</p>{{end}}
+  <p>Membro: <strong><bdi>{{.TeamTarget.Email}}</bdi></strong></p>
+  <form class="form form--wide" method="post" action="/team/{{.TeamTarget.AccountID}}/roles"
+        hx-post="/team/{{.TeamTarget.AccountID}}/roles"
+        hx-target="#team-table"
+        hx-swap="outerHTML">
+    <fieldset class="checkbox-group">
+      <legend>Permissões na clínica</legend>
+      <label class="checkbox-row"><input type="checkbox" name="role_owner" {{if .TeamTarget.Roles.Owner}}checked{{end}}> Proprietária</label>
+      <label class="checkbox-row"><input type="checkbox" name="role_operator" {{if .TeamTarget.Roles.Operator}}checked{{end}}> Operação</label>
+      <label class="checkbox-row"><input type="checkbox" name="role_finance" {{if .TeamTarget.Roles.Finance}}checked{{end}}> Financeiro</label>
+    </fieldset>
+    <div class="dialog__footer">
+      <button type="button" class="button button--quiet" data-dialog-close>Cancelar</button>
+      <button type="submit" class="button button--primary">Salvar papéis</button>
+    </div>
+  </form>
+</div>
+{{end}}
+
+{{define "team-table-oob"}}
+{{template "team-table" .}}
+<span id="team-count" hx-swap-oob="true" class="badge badge--count">{{.TeamCount}}</span>
+{{end}}

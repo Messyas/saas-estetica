@@ -1,22 +1,48 @@
 {{define "agenda"}}
-<div>
-  <small>{{if .Demo}}Demonstração · Dados fictícios{{else}}Visão geral{{end}}</small>
-  <h1>Agenda de hoje</h1>
+<div class="page-header">
+  <div class="page-header__titles">
+    <small>{{if .Demo}}Demonstração · Dados fictícios{{else}}Visão geral{{end}}</small>
+    <h1>{{if .AgendaHeading}}{{.AgendaHeading}}{{else}}Agenda de hoje{{end}}</h1>
+  </div>
+  {{if and (not .Demo) .AgendaDate}}
+    <div class="page-header__actions">
+      <div class="button-group" role="group" aria-label="Navegação de data">
+        <a class="button button--sm" href="/appointments?view={{.AgendaView}}&amp;date={{.AgendaPrevDate}}&amp;professional_id={{.AgendaProfID}}">← Anterior</a>
+        <a class="button button--sm" href="/appointments?view={{.AgendaView}}&amp;date={{.AgendaToday}}&amp;professional_id={{.AgendaProfID}}">Hoje</a>
+        <a class="button button--sm" href="/appointments?view={{.AgendaView}}&amp;date={{.AgendaNextDate}}&amp;professional_id={{.AgendaProfID}}">Próximo →</a>
+      </div>
+      <div class="button-group" role="group" aria-label="Modo de visualização">
+        <a class="button button--sm" {{if eq .AgendaView "day"}}aria-current="page"{{end}} href="/appointments?view=day&amp;date={{.AgendaDate}}&amp;professional_id={{.AgendaProfID}}">Dia</a>
+        <a class="button button--sm" {{if eq .AgendaView "week"}}aria-current="page"{{end}} href="/appointments?view=week&amp;date={{.AgendaDate}}&amp;professional_id={{.AgendaProfID}}">Semana</a>
+      </div>
+      {{if and (or .Roles.Owner .Roles.Operator) .Professionals .CatalogItems .AgendaClients}}
+        <a class="button button--primary button--sm" href="#new-appointment">Novo agendamento</a>
+      {{end}}
+    </div>
+  {{end}}
 </div>
 <div class="metrics">
-  <article class="panel metric">
-    Atendimentos previstos
-    <b>{{if .Demo}}{{len .Rows}}{{else if .AgendaTotal}}{{.AgendaTotal}}{{else}}—{{end}}</b>
-    <small>{{if .Demo}}1 concluído{{else if .AgendaTotal}}{{.AgendaCompleted}} concluídos · {{.AgendaAttended}} presentes{{else}}Sem dados de agenda{{end}}</small>
+  <article class="metric">
+    <div class="metric__header"><span class="metric__label">Atendimentos previstos</span></div>
+    <span class="metric__value">{{if .Demo}}{{len .Rows}}{{else if .AgendaTotal}}{{.AgendaTotal}}{{else}}—{{end}}</span>
+    <span class="metric__meta">{{if .Demo}}1 concluído{{else if .AgendaTotal}}{{.AgendaCompleted}} concluídos · {{.AgendaAttended}} presentes{{else}}Sem agendamentos no período{{end}}</span>
   </article>
-  <article class="panel metric">
-    Recebido hoje
-    <b>{{if .Demo}}R$ 180,00{{else}}—{{end}}</b>
-    <small>{{if .Demo}}1 pagamento{{else}}Sem dados de caixa{{end}}</small>
-  </article>
+  {{if .Demo}}
+    <article class="metric">
+      <div class="metric__header"><span class="metric__label">Recebido hoje</span></div>
+      <span class="metric__value">R$ 180,00</span>
+      <span class="metric__meta">1 pagamento (dados fictícios)</span>
+    </article>
+  {{else}}
+    <article class="metric">
+      <div class="metric__header"><span class="metric__label">Presenças / Concluídos</span></div>
+      <span class="metric__value">{{if .AgendaTotal}}{{.AgendaAttended}} / {{.AgendaCompleted}}{{else}}0 / 0{{end}}</span>
+      <span class="metric__meta">{{if eq .AgendaView "week"}}Resumo da semana exibida{{else}}Resumo da data exibida{{end}}</span>
+    </article>
+  {{end}}
 </div>
 <section id="schedule" class="panel stack">
-  <div class="cluster">
+  <div class="table-toolbar">
     <h2>Horários</h2>
     {{if .Demo}}
       <label class="field field--inline" id="filter-label" hidden>Mostrar
@@ -32,63 +58,62 @@
           <option value="rescheduled">{{stateLabel "rescheduled"}}</option>
         </select>
       </label>
+    {{else if .AgendaDate}}
+      <form class="filter-bar" method="get" action="/appointments">
+        <input type="hidden" name="view" value="{{.AgendaView}}">
+        <label class="field field--inline">Data
+          <input type="date" name="date" value="{{.AgendaDate}}">
+        </label>
+        {{if .Professionals}}
+          <label class="field field--inline">Profissional
+            <select name="professional_id">
+              <option value="0">Todas</option>
+              {{range .Professionals}}
+                <option value="{{.ID}}" {{if eq .ID $.AgendaProfID}}selected{{end}}>{{.Name}}</option>
+              {{end}}
+            </select>
+          </label>
+        {{end}}
+        <button class="button button--sm" type="submit">Aplicar</button>
+      </form>
     {{end}}
   </div>
   {{if .Demo}}
     {{template "schedule" .}}
   {{else}}
-    {{if .AgendaDate}}
-      <form class="form" method="get" action="/appointments">
-        <div class="cluster">
-          <label class="field field--inline">Visualização
-            <select name="view">
-              <option value="day" {{if eq .AgendaView "day"}}selected{{end}}>Dia</option>
-              <option value="week" {{if eq .AgendaView "week"}}selected{{end}}>Semana</option>
-            </select>
-          </label>
-          <label class="field field--inline">Data
-            <input type="date" name="date" value="{{.AgendaDate}}">
-          </label>
-          {{if .Professionals}}
-            <label class="field field--inline">Profissional
-              <select name="professional_id">
-                <option value="0">Todas</option>
-                {{range .Professionals}}
-                  <option value="{{.ID}}" {{if eq .ID $.AgendaProfID}}selected{{end}}>{{.Name}}</option>
-                {{end}}
-              </select>
-            </label>
-          {{end}}
-          <button class="button" type="submit">Aplicar</button>
-        </div>
-      </form>
-    {{end}}
     {{if .AgendaItems}}
-      <table class="schedule">
-        <caption>Horários do período selecionado</caption>
-        <thead>
-          <tr>
-            <th scope="col">Horário</th>
-            <th scope="col">Cliente</th>
-            <th scope="col">Serviço</th>
-            <th scope="col">Profissional</th>
-            <th scope="col">Situação</th>
-            <th scope="col">Ação</th>
-          </tr>
-        </thead>
-        <tbody>
-          {{range .AgendaItems}}
+      <div class="data-table-wrap">
+        <table class="data-table">
+          <caption>Horários do período selecionado</caption>
+          <thead>
             <tr>
-              <td>{{if eq $.AgendaView "week"}}{{.DateLabel}} {{end}}{{.TimeLabel}}</td>
-              <td class="schedule__name"><bdi>{{.ClientName}}</bdi></td>
-              <td class="schedule__service"><bdi>{{.ServiceName}}</bdi></td>
-              <td><bdi>{{.ProfessionalName}}</bdi></td>
-              <td class="schedule__status"><span class="badge" data-state="{{.Status}}">{{stateLabel .Status}}</span></td>
-              <td><a href="/appointments/{{.ID}}" hx-get="/appointments/{{.ID}}/detail" hx-target="#appointment-detail" hx-swap="innerHTML">Detalhes</a></td>
+              <th scope="col">Horário</th>
+              <th scope="col">Cliente</th>
+              <th scope="col">Serviço</th>
+              <th scope="col">Profissional</th>
+              <th scope="col">Situação</th>
+              <th scope="col" class="data-table__actions">Ação</th>
             </tr>
-          {{end}}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {{range .AgendaItems}}
+              <tr>
+                <td data-label="Horário">{{if eq $.AgendaView "week"}}{{.DateLabel}} {{end}}{{.TimeLabel}}</td>
+                <td data-label="Cliente"><span class="data-table__primary"><bdi>{{.ClientName}}</bdi></span></td>
+                <td data-label="Serviço"><bdi>{{.ServiceName}}</bdi></td>
+                <td data-label="Profissional"><bdi>{{.ProfessionalName}}</bdi></td>
+                <td data-label="Situação"><span class="badge" data-state="{{.Status}}">{{stateLabel .Status}}</span></td>
+                <td data-label="Ação" class="data-table__actions">
+                  <a class="button button--sm button--quiet" href="/appointments/{{.ID}}"
+                     hx-get="/appointments/{{.ID}}/detail"
+                     hx-target="#sheet-dialog [data-dialog-body]"
+                     hx-swap="innerHTML">Detalhes</a>
+                </td>
+              </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
     {{else}}
       <div class="empty stack">
         <h3>Nenhum horário para exibir</h3>
@@ -96,49 +121,48 @@
         <a href="/catalog">Conferir catálogo →</a>
       </div>
     {{end}}
-    <div id="appointment-detail" aria-live="polite"></div>
     {{if and (or .Roles.Owner .Roles.Operator) .Professionals .CatalogItems .AgendaClients}}
-      <details class="disclosure">
-        <summary>Novo agendamento</summary>
-        <form class="form" method="post" action="/appointments">
-          <label class="field">Cliente
-            <select name="client_id" required>
-              {{range .AgendaClients}}
-                <option value="{{.ID}}">{{.Name}}</option>
-              {{end}}
-            </select>
-          </label>
-          <label class="field">Profissional
-            <select name="professional_id" required>
-              {{range .Professionals}}
-                <option value="{{.ID}}">{{.Name}}</option>
-              {{end}}
-            </select>
-          </label>
-          <label class="field">Serviço
-            <select name="service_id" required>
-              {{range .CatalogItems}}
-                <option value="{{.ID}}">{{.Name}} ({{.DurationMinutes}} min)</option>
-              {{end}}
-            </select>
-          </label>
-          <label class="field">Data
-            <input type="date" name="date" value="{{.AgendaDate}}" required>
-          </label>
-          <div class="cluster">
-            <label class="field">Início
-              <input type="time" name="start_time" required>
+      <section id="new-appointment" class="panel stack" aria-labelledby="new-appt-heading">
+        <details class="disclosure" open>
+          <summary id="new-appt-heading">Novo agendamento</summary>
+          <form class="form" method="post" action="/appointments">
+            <label class="field">Cliente
+              {{template "client-combobox" .}}
             </label>
-            <label class="field">Término
-              <input type="time" name="end_time" required>
+            <div class="form-grid">
+              <label class="field">Profissional
+                <select name="professional_id" required>
+                  {{range .Professionals}}
+                    <option value="{{.ID}}">{{.Name}}</option>
+                  {{end}}
+                </select>
+              </label>
+              <label class="field">Serviço
+                <select name="service_id" required>
+                  {{range .CatalogItems}}
+                    <option value="{{.ID}}">{{.Name}} ({{.DurationMinutes}} min)</option>
+                  {{end}}
+                </select>
+              </label>
+            </div>
+            <div class="form-grid">
+              <label class="field">Data
+                <input type="date" name="date" value="{{.AgendaDate}}" required>
+              </label>
+              <label class="field">Início
+                <input type="time" name="start_time" required>
+              </label>
+              <label class="field">Término
+                <input type="time" name="end_time" required>
+              </label>
+            </div>
+            <label class="field">Observação (opcional)
+              <input name="notes" maxlength="1000">
             </label>
-          </div>
-          <label class="field">Observação (opcional)
-            <input name="notes" maxlength="1000">
-          </label>
-          <button class="button button--primary" type="submit">Agendar</button>
-        </form>
-      </details>
+            <button class="button button--primary" type="submit">Agendar</button>
+          </form>
+        </details>
+      </section>
     {{end}}
   {{end}}
 </section>

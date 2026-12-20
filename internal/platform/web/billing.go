@@ -93,7 +93,7 @@ func (a *app) billingPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	clientPage, err := a.clients.ListPage(r.Context(), a.pager, account.ClinicID, roleScope(account.Roles), clients.Filter{
-		Status: "active", Sort: "name", Limit: pagination.MaxLimit,
+		Status: "active", Sort: "name", Limit: pagination.DefaultLimit,
 	})
 	if err != nil {
 		unavailable(w, fault.CodeDatabaseQueryFailed, "billing.list_clients", err)

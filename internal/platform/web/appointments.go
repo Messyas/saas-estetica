@@ -140,7 +140,7 @@ func (a *app) agendaPage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	clientPage, err := a.clients.ListPage(r.Context(), a.pager, account.ClinicID, roleScope(account.Roles), clients.Filter{
-		Status: "active", Sort: "name", Limit: pagination.MaxLimit,
+		Status: "active", Sort: "name", Limit: pagination.DefaultLimit,
 	})
 	if err != nil {
 		unavailable(w, fault.CodeDatabaseQueryFailed, "appointments.list_clients", err)
@@ -169,8 +169,27 @@ func (a *app) agendaPage(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
+	nowLocal := time.Now().In(loc)
+	todayStr := time.Date(nowLocal.Year(), nowLocal.Month(), nowLocal.Day(), 0, 0, 0, 0, loc).Format("2006-01-02")
+	stepDays := 1
+	if mode == "week" {
+		stepDays = 7
+	}
+	prevDate := day.AddDate(0, 0, -stepDays).Format("2006-01-02")
+	nextDate := day.AddDate(0, 0, stepDays).Format("2006-01-02")
+	heading := "Agenda de hoje"
+	if mode == "week" {
+		heading = "Agenda da semana · " + day.Format("02/01/2006")
+	} else if dateStr != todayStr {
+		heading = "Agenda de " + day.Format("02/01/2006")
+	}
+
 	v := a.baseClinicView(account)
 	v.AgendaDate = dateStr
+	v.AgendaToday = todayStr
+	v.AgendaPrevDate = prevDate
+	v.AgendaNextDate = nextDate
+	v.AgendaHeading = heading
 	v.AgendaView = mode
 	v.AgendaProfID = profID
 	v.AgendaItems = rows

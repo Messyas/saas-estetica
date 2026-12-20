@@ -127,24 +127,29 @@
 
       <div class="workspace__body stack">
 
-<div>
-  <small>Demonstração · Dados fictícios</small>
-  <h1>Agenda de hoje</h1>
+<div class="page-header">
+  <div class="page-header__titles">
+    <small>Demonstração · Dados fictícios</small>
+    <h1>Agenda de hoje</h1>
+  </div>
+
 </div>
 <div class="metrics">
-  <article class="panel metric">
-    Atendimentos previstos
-    <b>5</b>
-    <small>1 concluído</small>
+  <article class="metric">
+    <div class="metric__header"><span class="metric__label">Atendimentos previstos</span></div>
+    <span class="metric__value">5</span>
+    <span class="metric__meta">1 concluído</span>
   </article>
-  <article class="panel metric">
-    Recebido hoje
-    <b>R$ 180,00</b>
-    <small>1 pagamento</small>
-  </article>
+
+    <article class="metric">
+      <div class="metric__header"><span class="metric__label">Recebido hoje</span></div>
+      <span class="metric__value">R$ 180,00</span>
+      <span class="metric__meta">1 pagamento (dados fictícios)</span>
+    </article>
+
 </div>
 <section id="schedule" class="panel stack">
-  <div class="cluster">
+  <div class="table-toolbar">
     <h2>Horários</h2>
 
       <label class="field field--inline" id="filter-label" hidden>Mostrar

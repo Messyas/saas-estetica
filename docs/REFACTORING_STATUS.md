@@ -24,7 +24,7 @@ Statuses: `IMPLEMENTED` · `PARTIALLY IMPLEMENTED` · `MISSING` · `BROKEN` · `
 | ID | Requirement | Initial Status (`c28dbb2`) | Current Status | Notes |
 | --- | --- | --- | --- | --- |
 | 7.1 | End-to-end financial idempotency (`sales`, `payments`, `adjustments`, `package_uses`) | `BROKEN` | `IMPLEMENTED` | Migration `0008` adds `request_hash`; `billing/store.go` validates canonical SHA-256 + `23505` race recovery -> `409 IDEMPOTENCY_CONFLICT`; `billing.html` & `sale_detail.html` emit 32-hex `idempotency_key`; tested end-to-end |
-| 7.2 | Clients selectable beyond position 100 | `BROKEN` | `PENDING` | `agenda.html` & `billing.html` cap `<select>` at `pagination.MaxLimit` (100); needs server-side combobox |
+| 7.2 | Clients selectable beyond position 100 | `BROKEN` | `IMPLEMENTED` | Added `GET/POST /clients/lookup` (25/page, opaque cursor) + reusable `client-combobox` with bounded 25-row `<noscript>` fallback on Agenda & Billing; tested positions **1, 25, 100, 101, 500, 2000** + cross-clinic guard |
 | 7.3 | Worker processes all eligible clinics + due campaigns | `BROKEN` | `IMPLEMENTED` | `cmd/web/worker.go` advances fairly with persistent `worker_cursors` (`0008`), isolates per-clinic failures, and runs `campaigns.ProcessDueCampaigns`; tested with 1, 50, 51, 100, and 500 clinics |
 | 7.4 | Campaigns without silent limits | `PARTIALLY IMPLEMENTED` | `IMPLEMENTED` | Removed `LIMIT 500` & `ListByYear` `LIMIT 200`; added `CountEligible`, bounded `PreviewEligibleLimit`, `isClientEligible`, batched `MaterializeTasks` (`materialized_at` in `0009`), `ListTasksPage`; tested with 501 eligible clients |
 | 7.5 | No ignored errors causing fake zeros | `BROKEN` | `IMPLEMENTED` | Fixed discarded DB/encode errors in `campaigns.go`, `alerts.go`, `team.go` (`OpenAlertCountUnknown`), `campaigns/store.go`, `alerts/store.go`, `dashboard/queries.go`, `dashboard/worker.go` |
@@ -51,6 +51,6 @@ Statuses: `IMPLEMENTED` · `PARTIALLY IMPLEMENTED` · `MISSING` · `BROKEN` · `
 - [x] Stage 1: Baseline + P0 fixes (7.7 opaque cursors, 7.1 financial idempotency, 7.6 local email config)
 - [x] Stage 2: P0 fixes (7.3 fair multi-clinic worker + campaign runner, 7.4 campaign batching, 7.5 ignored errors)
 - [x] Stage 3: UI engineering docs, tokens, modular SCSS, `ui.js`, view models, App Shell, `/_dev/components`
-- [ ] Stage 4: Team reference screen, client combobox (7.2), Agenda, Clients, Billing, Campaigns, Alerts, Dashboards
+- [x] Stage 4: Team reference screen, client combobox (7.2), Agenda, Clients, Billing, Campaigns, Alerts, Dashboards
 - [ ] Stage 5: `TrackMonth` CTE optimization, `EXPLAIN (ANALYZE, BUFFERS)`, scale benchmark, `docs/PERFORMANCE_REPORT.md`
 - [ ] Stage 6: Playwright real-browser E2E, a11y, screenshots, architecture guardrails, docs, final gate

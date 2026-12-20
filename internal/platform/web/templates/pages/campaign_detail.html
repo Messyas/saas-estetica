@@ -25,22 +25,22 @@
   </div>
   <p>Período: {{.Campaign.StartsOn}} – {{.Campaign.EndsOn}} · Objetivo: {{.Campaign.Objective}} · Canal: {{.Campaign.Channel}} · Modelo: {{if .Campaign.TemplateTitle}}<bdi>{{.Campaign.TemplateTitle}}</bdi>{{else}}—{{end}}</p>
   <div class="metrics">
-    <div class="metric"><small>Elegíveis (prévia atual)</small><strong>{{len .CampaignEligible}}</strong></div>
-    <div class="metric"><small>Tarefas pendentes</small><strong>{{.CampaignResults.PendingTasks}}</strong></div>
-    <div class="metric"><small>Aberturas WhatsApp</small><strong>{{.CampaignResults.WhatsAppOpens}}</strong></div>
-    <div class="metric"><small>Envios declarados</small><strong>{{.CampaignResults.DeclaredSends}}</strong></div>
-    <div class="metric"><small>E-mails aceitos</small><strong>{{.CampaignResults.AcceptedEmails}}</strong></div>
-    <div class="metric"><small>Reservas / Presenças</small><strong>{{.CampaignResults.AttributedAppointments}} / {{.CampaignResults.AttributedPresences}}</strong></div>
-    <div class="metric"><small>Compradores únicos</small><strong>{{.CampaignResults.DistinctBuyers}}</strong></div>
+    <div class="metric"><span class="metric__label">Elegíveis (total atual)</span><strong class="metric__value">{{if gt .CampaignEligibleTotal 0}}{{.CampaignEligibleTotal}}{{else}}{{len .CampaignEligible}}{{end}}</strong></div>
+    <div class="metric"><span class="metric__label">Tarefas pendentes</span><strong class="metric__value">{{.CampaignResults.PendingTasks}}</strong></div>
+    <div class="metric"><span class="metric__label">Aberturas WhatsApp</span><strong class="metric__value">{{.CampaignResults.WhatsAppOpens}}</strong></div>
+    <div class="metric"><span class="metric__label">Envios declarados</span><strong class="metric__value">{{.CampaignResults.DeclaredSends}}</strong></div>
+    <div class="metric"><span class="metric__label">E-mails aceitos</span><strong class="metric__value">{{.CampaignResults.AcceptedEmails}}</strong></div>
+    <div class="metric"><span class="metric__label">Reservas / Presenças</span><strong class="metric__value">{{.CampaignResults.AttributedAppointments}} / {{.CampaignResults.AttributedPresences}}</strong></div>
+    <div class="metric"><span class="metric__label">Compradores únicos</span><strong class="metric__value">{{.CampaignResults.DistinctBuyers}}</strong></div>
     {{if or .Roles.Owner .Roles.Finance}}
-      <div class="metric"><small>Faturamento atribuído</small><strong>{{moneyBRL .CampaignResults.AttributedRevenueCents}}</strong></div>
+      <div class="metric"><span class="metric__label">Faturamento atribuído</span><strong class="metric__value">{{moneyBRL .CampaignResults.AttributedRevenueCents}}</strong></div>
     {{end}}
   </div>
   <div class="cluster">
     {{range .CampaignTransitions}}
-      <form method="post" action="/campaigns/{{$.Campaign.ID}}/transition">
+      <form method="post" action="/campaigns/{{$.Campaign.ID}}/transition"{{if eq . "ended"}} data-confirm-title="Encerrar campanha" data-confirm="Ao encerrar, todas as tarefas pendentes serão canceladas. Deseja continuar?" data-confirm-label="Encerrar"{{end}}>
         <input type="hidden" name="to" value="{{.}}">
-        <button class="button" type="submit">Mudar para {{.}}</button>
+        <button class="button{{if eq . "ended"}} button--danger{{end}}" type="submit">Mudar para {{.}}</button>
       </form>
     {{end}}
     <form method="post" action="/campaigns/{{.Campaign.ID}}/duplicate">
@@ -57,37 +57,53 @@
 <section class="panel stack" aria-labelledby="campaign-tasks-heading">
   <h2 id="campaign-tasks-heading">Fila de contatos</h2>
   {{if .CampaignTasks}}
-    <table class="schedule">
-      <thead>
-        <tr>
-          <th scope="col">Cliente</th>
-          <th scope="col">Canal</th>
-          <th scope="col">Status</th>
-          <th scope="col">Ações</th>
-        </tr>
-      </thead>
-      <tbody>
-        {{range .CampaignTasks}}
+    <div class="data-table-wrap">
+      <table class="data-table">
+        <caption>Fila de contatos da campanha</caption>
+        <thead>
           <tr>
-            <td class="schedule__name"><bdi>{{.ClientName}}</bdi></td>
-            <td>{{.Channel}}</td>
-            <td><span class="badge" data-state="{{.Status}}">{{.Status}}</span>{{if .SkipReason}} ({{.SkipReason}}){{end}}</td>
-            <td>
-              {{if and (eq .Channel "whatsapp") (or (eq .Status "pending") (eq .Status "opened"))}}
-                <div class="cluster">
-                  <form method="post" action="/contacts/{{.ID}}/open-whatsapp">
-                    <button class="button button--primary" type="submit">Preparar WhatsApp</button>
-                  </form>
-                  <form method="post" action="/contacts/{{.ID}}/mark-sent">
-                    <button class="button" type="submit">Enviei</button>
-                  </form>
-                </div>
-              {{else}}—{{end}}
-            </td>
+            <th scope="col">Cliente</th>
+            <th scope="col">Canal</th>
+            <th scope="col">Status</th>
+            <th scope="col" class="data-table__actions">Ações</th>
           </tr>
-        {{end}}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {{range .CampaignTasks}}
+            <tr>
+              <td data-label="Cliente"><span class="data-table__primary"><bdi>{{.ClientName}}</bdi></span></td>
+              <td data-label="Canal">{{.Channel}}</td>
+              <td data-label="Status"><span class="badge" data-state="{{.Status}}">{{.Status}}</span>{{if .SkipReason}} ({{.SkipReason}}){{end}}</td>
+              <td data-label="Ações" class="data-table__actions">
+                {{if and (eq .Channel "whatsapp") (or (eq .Status "pending") (eq .Status "opened"))}}
+                  <div class="cluster">
+                    <form method="post" action="/contacts/{{.ID}}/open-whatsapp">
+                      <button class="button button--primary button--sm" type="submit">Preparar WhatsApp</button>
+                    </form>
+                    <form method="post" action="/contacts/{{.ID}}/mark-sent">
+                      <button class="button button--sm" type="submit">Enviei</button>
+                    </form>
+                  </div>
+                {{else}}—{{end}}
+              </td>
+            </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    {{if or .CampaignTaskPage.HasPrev .CampaignTaskPage.HasNext}}
+      <nav class="table-pagination" aria-label="Paginação da fila">
+        <span role="status">{{len .CampaignTasks}} tarefas nesta página</span>
+        <div class="cluster">
+          {{if .CampaignTaskPage.HasPrev}}
+            <a class="button button--sm" href="/campaigns/{{.Campaign.ID}}?before={{.CampaignTaskPage.PrevCursor}}">Anterior</a>
+          {{end}}
+          {{if .CampaignTaskPage.HasNext}}
+            <a class="button button--sm" href="/campaigns/{{.Campaign.ID}}?after={{.CampaignTaskPage.NextCursor}}">Próximo</a>
+          {{end}}
+        </div>
+      </nav>
+    {{end}}
   {{else}}
     <div class="empty"><p>Nenhuma tarefa gerada ainda.</p></div>
   {{end}}

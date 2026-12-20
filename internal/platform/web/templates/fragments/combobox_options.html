@@ -4,7 +4,7 @@
     <button type="button" class="combobox__option" role="option" aria-selected="false"
             data-combobox-option data-value="{{.ID}}" data-label="{{.Name}}">
       <span><bdi>{{.Name}}</bdi></span>
-      {{if or .Phone .Email}}<small>{{if .Phone}}{{.Phone}}{{end}}{{if and .Phone .Email}} · {{end}}{{if .Email}}<bdi>{{.Email}}</bdi>{{end}}</small>{{end}}
+      {{if or .PhoneE164 .Email}}<small>{{if .PhoneE164}}{{.PhoneE164}}{{end}}{{if and .PhoneE164 .Email}} · {{end}}{{if .Email}}<bdi>{{.Email}}</bdi>{{end}}</small>{{end}}
     </button>
   {{end}}
   {{if .HasNext}}

@@ -1,0 +1,23 @@
+{{define "team-new-page"}}
+<div class="page-header">
+  <div class="page-header__titles">
+    <small><a href="/team">← Voltar para equipe</a></small>
+    <h1>Adicionar membro</h1>
+  </div>
+</div>
+<section class="panel stack">
+  {{template "team-create-form" .}}
+</section>
+{{end}}
+
+{{define "team-roles-page"}}
+<div class="page-header">
+  <div class="page-header__titles">
+    <small><a href="/team">← Voltar para equipe</a></small>
+    <h1>Editar permissões</h1>
+  </div>
+</div>
+<section class="panel stack">
+  {{template "team-roles-form" .}}
+</section>
+{{end}}

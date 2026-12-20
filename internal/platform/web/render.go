@@ -34,7 +34,12 @@ type view struct {
 	Codes                                 []string
 	ClinicID                              int64
 	Clinic, Email, Error, Notice          string
-	Account, Team, Admin, AdminFinance    bool
+	Account, Team, TeamNew, TeamRolesPage bool
+	Admin, AdminFinance                   bool
+	TeamCount                             int
+	TeamQuery, TeamRole, TeamStatus       string
+	TeamFormEmail                         string
+	TeamTarget                            identity.Member
 	AdminClinics, ClinicDashboard         bool
 	Catalog, Clients, ClientDetail        bool
 	AppointmentDetail                     bool
@@ -58,6 +63,10 @@ type view struct {
 	ClientSales                           []billing.SaleSummary
 	Duplicates                            []clients.Summary
 	AgendaDate                            string
+	AgendaToday                           string
+	AgendaPrevDate                        string
+	AgendaNextDate                        string
+	AgendaHeading                         string
 	AgendaView                            string
 	AgendaProfID                          int64
 	AgendaItems                           []AgendaRow
@@ -80,7 +89,9 @@ type view struct {
 	Campaign                              campaigns.Campaign
 	CampaignOccurrences                   []campaigns.Occurrence
 	CampaignEligible                      []campaigns.EligibleClient
+	CampaignEligibleTotal                 int
 	CampaignTasks                         []campaigns.Task
+	CampaignTaskPage                      campaigns.TaskPage
 	CampaignResults                       campaigns.Results
 	CampaignTransitions                   []string
 	MessageTemplates                      []messaging.Template
@@ -114,6 +125,10 @@ func (v view) PageTitle() string {
 		return "Administração da plataforma"
 	case v.ClinicDashboard:
 		return "Dashboard"
+	case v.TeamNew:
+		return "Adicionar membro"
+	case v.TeamRolesPage:
+		return "Editar permissões"
 	case v.Team:
 		return "Equipe"
 	case v.Catalog:
@@ -156,7 +171,7 @@ func (v view) ActiveSection() string {
 		return "admin"
 	case v.ClinicDashboard:
 		return "dashboard"
-	case v.Team:
+	case v.Team || v.TeamNew || v.TeamRolesPage:
 		return "team"
 	case v.Catalog:
 		return "catalog"

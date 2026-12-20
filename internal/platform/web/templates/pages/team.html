@@ -1,57 +1,47 @@
 {{define "team"}}
-<div>
-  <small>Configuração</small>
-  <h1>Equipe</h1>
+<div class="page-header">
+  <div class="page-header__titles">
+    <small>Gestão · Acesso à clínica</small>
+    <div class="cluster">
+      <h1>Equipe</h1>
+      <span id="team-count" class="badge badge--count">{{.TeamCount}}</span>
+    </div>
+  </div>
+  <div class="page-header__actions">
+    <a class="button button--primary" href="/team/new"
+       hx-get="/team/new"
+       hx-target="#modal-dialog [data-dialog-body]"
+       hx-swap="innerHTML">Adicionar membro</a>
+  </div>
 </div>
 {{template "feedback" .}}
+{{if .Notice}}<p role="status" class="notice notice--positive">{{.Notice}}</p>{{end}}
 <section class="panel stack" aria-labelledby="members-heading">
-  <h2 id="members-heading">Membros da clínica</h2>
-  {{if .Members}}
-    <div class="stack">
-      {{range .Members}}
-        <article class="panel stack">
-          <div class="cluster">
-            <bdi>{{.Email}}</bdi>
-            <span class="badge" data-state="{{if .Active}}confirmed{{else}}cancelled{{end}}">
-              {{if .Active}}Ativo{{else}}Inativo{{end}}
-            </span>
-          </div>
-          <form class="form" method="post" action="/team/{{.AccountID}}/roles">
-            <div class="cluster">
-              <label><input type="checkbox" name="role_owner" {{if .Roles.Owner}}checked{{end}}> Proprietária</label>
-              <label><input type="checkbox" name="role_operator" {{if .Roles.Operator}}checked{{end}}> Operação</label>
-              <label><input type="checkbox" name="role_finance" {{if .Roles.Finance}}checked{{end}}> Financeiro</label>
-            </div>
-            <button class="button" type="submit">Salvar papéis</button>
-          </form>
-          <form method="post" action="/team/{{.AccountID}}/{{if .Active}}disable{{else}}enable{{end}}">
-            <button class="button button--quiet" type="submit">{{if .Active}}Desativar membro{{else}}Reativar membro{{end}}</button>
-          </form>
-        </article>
-      {{end}}
-    </div>
-  {{else}}
-    <div class="empty stack">
-      <h3>Nenhum membro cadastrado</h3>
-      <p>Adicione profissionais e configure os papéis permitidos para esta clínica.</p>
-    </div>
-  {{end}}
-</section>
-<section class="panel stack" aria-labelledby="new-member-heading">
-  <details class="disclosure">
-    <summary id="new-member-heading">Adicionar membro</summary>
-    <form class="form" method="post" action="/team">
-      {{template "email"}}
-      <label class="field">Senha inicial · pelo menos 15 caracteres
-        <input type="password" name="password" autocomplete="new-password" minlength="15" required>
+  <div class="table-toolbar">
+    <h2 id="members-heading">Membros da clínica</h2>
+    <form class="filter-bar" method="get" action="/team"
+          hx-get="/team" hx-target="#team-table" hx-select="#team-table" hx-swap="outerHTML" hx-push-url="true">
+      <label class="field field--inline">Buscar
+        <input name="q" value="{{.TeamQuery}}" placeholder="E-mail" autocomplete="off">
       </label>
-      <div class="cluster">
-        <label><input type="checkbox" name="role_owner"> Proprietária</label>
-        <label><input type="checkbox" name="role_operator" checked> Operação</label>
-        <label><input type="checkbox" name="role_finance"> Financeiro</label>
-      </div>
-      <button class="button button--primary" type="submit">Criar membro</button>
+      <label class="field field--inline">Papel
+        <select name="role">
+          <option value="">Todos</option>
+          <option value="owner" {{if eq .TeamRole "owner"}}selected{{end}}>Proprietária</option>
+          <option value="operator" {{if eq .TeamRole "operator"}}selected{{end}}>Operação</option>
+          <option value="finance" {{if eq .TeamRole "finance"}}selected{{end}}>Financeiro</option>
+        </select>
+      </label>
+      <label class="field field--inline">Situação
+        <select name="status">
+          <option value="">Todos</option>
+          <option value="active" {{if eq .TeamStatus "active"}}selected{{end}}>Ativos</option>
+          <option value="inactive" {{if eq .TeamStatus "inactive"}}selected{{end}}>Inativos</option>
+        </select>
+      </label>
+      <button class="button button--sm" type="submit">Filtrar</button>
     </form>
-  </details>
+  </div>
+  {{template "team-table" .}}
 </section>
 {{end}}

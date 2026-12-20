@@ -1,63 +1,93 @@
 {{define "dashboard"}}
-<div>
-  <small>Visão operacional · {{.DashboardSnap.Month}}</small>
-  <h1>Dashboard da clínica</h1>
-</div>
-<section class="panel stack" aria-labelledby="dash-status-heading">
-  <div class="cluster">
-    <h2 id="dash-status-heading">Resumo do período</h2>
-    <span class="badge" data-state="{{.DashboardSnap.Freshness}}">{{.DashboardFreshText}}</span>
+<div class="page-header">
+  <div class="page-header__titles">
+    <small>Visão operacional · {{.DashboardSnap.Month}}</small>
+    <h1>Dashboard da clínica</h1>
   </div>
-  <form class="cluster" method="get" action="/dashboard">
-    <label class="field field--inline">Mês
-      <input type="month" name="month" value="{{.DashboardSnap.Month}}">
-    </label>
-    <button class="button" type="submit">Consultar</button>
-  </form>
-  {{if eq .DashboardSnap.Freshness "unavailable"}}
-    <div class="empty stack">
-      <h3>Consolidação pendente</h3>
-      <p>Ainda não há snapshot publicado para este período. Os dados serão exibidos assim que o worker concluir o cálculo.</p>
+  <div class="page-header__actions">
+    <span class="badge" data-state="{{.DashboardSnap.Freshness}}">{{.DashboardFreshText}}</span>
+    <form class="filter-bar" method="get" action="/dashboard">
+      <label class="field field--inline">Mês
+        <input type="month" name="month" value="{{.DashboardSnap.Month}}">
+      </label>
+      <button class="button button--sm" type="submit">Consultar</button>
+    </form>
+  </div>
+</div>
+{{if eq .DashboardSnap.Freshness "unavailable"}}
+  <section class="panel empty stack">
+    <h2>Estamos atualizando seus indicadores.</h2>
+    <p>Assim que os dados deste período forem consolidados, os resumos serão exibidos automaticamente.</p>
+  </section>
+{{else}}
+  {{if or .Roles.Owner .Roles.Finance}}
+    <div class="metrics metrics--hero">
+      <article class="metric metric--hero">
+        <div class="metric__header"><span class="metric__label">Faturamento do mês</span></div>
+        <span class="metric__value">{{moneyBRL .DashboardSnap.MonthBilledCents}}</span>
+        <span class="metric__meta">Competência · {{.DashboardSnap.MonthDistinctBuyers}} compradores únicos</span>
+      </article>
+      <article class="metric metric--hero">
+        <div class="metric__header"><span class="metric__label">Recebido no mês</span></div>
+        <span class="metric__value">{{moneyBRL .DashboardSnap.MonthReceivedCents}}</span>
+        <span class="metric__meta">A receber: {{moneyBRL .DashboardSnap.MonthReceivableCents}} (vencido {{moneyBRL .DashboardSnap.MonthOverdueCents}})</span>
+      </article>
     </div>
-  {{else}}
-    <div class="metrics">
-      <div class="metric"><small>Atendimentos hoje (agendados / presença)</small><strong>{{.DashboardSnap.TodayScheduled}} / {{.DashboardSnap.TodayAttended}}</strong></div>
-      <div class="metric"><small>No mês (presenças / faltas)</small><strong>{{.DashboardSnap.MonthAttended}} / {{.DashboardSnap.MonthNoShow}}</strong></div>
-      <div class="metric"><small>Alertas abertos</small><strong><a href="/alerts">{{.DashboardSnap.OpenAlerts}}</a></strong></div>
-      <div class="metric"><small>Campanhas ativas</small><strong><a href="/campaigns">{{.DashboardSnap.ActiveCampaigns}}</a></strong></div>
-    </div>
-    {{if or .Roles.Owner .Roles.Finance}}
-      <div class="metrics">
-        <div class="metric"><small>Faturamento do mês (competência)</small><strong>{{moneyBRL .DashboardSnap.MonthBilledCents}}</strong></div>
-        <div class="metric"><small>Recebido no mês (caixa)</small><strong>{{moneyBRL .DashboardSnap.MonthReceivedCents}}</strong></div>
-        <div class="metric"><small>A receber (vencido)</small><strong>{{moneyBRL .DashboardSnap.MonthReceivableCents}} ({{moneyBRL .DashboardSnap.MonthOverdueCents}})</strong></div>
-        <div class="metric"><small>Compradores únicos no mês</small><strong>{{.DashboardSnap.MonthDistinctBuyers}}</strong></div>
-      </div>
-    {{end}}
   {{end}}
-</section>
+  <div class="metrics">
+    <article class="metric">
+      <div class="metric__header"><span class="metric__label">Atendimentos hoje</span></div>
+      <span class="metric__value">{{.DashboardSnap.TodayScheduled}} / {{.DashboardSnap.TodayAttended}}</span>
+      <span class="metric__meta">Agendados / presenças</span>
+    </article>
+    <article class="metric">
+      <div class="metric__header"><span class="metric__label">No mês</span></div>
+      <span class="metric__value">{{.DashboardSnap.MonthAttended}} / {{.DashboardSnap.MonthNoShow}}</span>
+      <span class="metric__meta">Presenças / faltas</span>
+    </article>
+    <article class="metric">
+      <div class="metric__header"><span class="metric__label">Alertas abertos</span></div>
+      <span class="metric__value"><a href="/alerts">{{.DashboardSnap.OpenAlerts}}</a></span>
+      <span class="metric__meta">Ações pendentes</span>
+    </article>
+    <article class="metric">
+      <div class="metric__header"><span class="metric__label">Campanhas ativas</span></div>
+      <span class="metric__value"><a href="/campaigns">{{.DashboardSnap.ActiveCampaigns}}</a></span>
+      <span class="metric__meta">Em andamento</span>
+    </article>
+  </div>
+{{end}}
 <section class="panel stack" aria-labelledby="dash-upcoming-heading">
-  <div class="cluster">
+  <div class="table-toolbar">
     <h2 id="dash-upcoming-heading">Próximos atendimentos</h2>
-    <a class="button button--quiet" href="/">Abrir agenda</a>
+    <a class="button button--quiet button--sm" href="/">Abrir agenda</a>
   </div>
   {{if .DashboardUpcoming}}
-    <table class="schedule">
-      <thead>
-        <tr><th scope="col">Horário</th><th scope="col">Cliente</th><th scope="col">Serviço</th><th scope="col">Profissional</th><th scope="col">Status</th></tr>
-      </thead>
-      <tbody>
-        {{range .DashboardUpcoming}}
+    <div class="data-table-wrap">
+      <table class="data-table">
+        <caption>Próximos horários confirmados ou agendados</caption>
+        <thead>
           <tr>
-            <td>{{.TimeLabel}}</td>
-            <td class="schedule__name"><bdi>{{.ClientName}}</bdi></td>
-            <td><bdi>{{.ServiceName}}</bdi></td>
-            <td><bdi>{{.ProfessionalName}}</bdi></td>
-            <td><a href="/appointments/{{.ID}}">{{stateLabel .Status}}</a></td>
+            <th scope="col">Horário</th>
+            <th scope="col">Cliente</th>
+            <th scope="col">Serviço</th>
+            <th scope="col">Profissional</th>
+            <th scope="col">Status</th>
           </tr>
-        {{end}}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {{range .DashboardUpcoming}}
+            <tr>
+              <td data-label="Horário">{{.TimeLabel}}</td>
+              <td data-label="Cliente"><span class="data-table__primary"><bdi>{{.ClientName}}</bdi></span></td>
+              <td data-label="Serviço"><bdi>{{.ServiceName}}</bdi></td>
+              <td data-label="Profissional"><bdi>{{.ProfessionalName}}</bdi></td>
+              <td data-label="Status"><a class="badge" data-state="{{.Status}}" href="/appointments/{{.ID}}">{{stateLabel .Status}}</a></td>
+            </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
   {{else}}
     <div class="empty"><p>Nenhum horário futuro agendado.</p></div>
   {{end}}

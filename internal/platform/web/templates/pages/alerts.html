@@ -1,56 +1,63 @@
 {{define "alerts"}}
-<div>
-  <small>Monitoramento</small>
-  <h1>Central de alertas</h1>
+<div class="page-header">
+  <div class="page-header__titles">
+    <small>Comunicação · Monitoramento</small>
+    <h1>Central de alertas</h1>
+  </div>
+  <div class="page-header__actions">
+    <a class="button button--quiet button--sm" href="/notifications">Configurar e-mails</a>
+  </div>
 </div>
 {{template "feedback" .}}
 <section class="panel stack" aria-labelledby="alerts-heading">
-  <div class="cluster">
+  <div class="table-toolbar">
     <h2 id="alerts-heading">Pendências</h2>
-    <div class="cluster">
-      <a class="button{{if eq .AlertStatus "open"}} button--primary{{end}}" href="/alerts?status=open">Abertos</a>
-      <a class="button{{if eq .AlertStatus "snoozed"}} button--primary{{end}}" href="/alerts?status=snoozed">Adiados</a>
-      <a class="button{{if eq .AlertStatus "resolved"}} button--primary{{end}}" href="/alerts?status=resolved">Resolvidos</a>
-      <a class="button button--quiet" href="/notifications">Configurar e-mails</a>
+    <div class="button-group" role="group" aria-label="Filtro de status">
+      <a class="button button--sm" {{if eq .AlertStatus "open"}}aria-current="page"{{end}} href="/alerts?status=open">Abertos</a>
+      <a class="button button--sm" {{if eq .AlertStatus "snoozed"}}aria-current="page"{{end}} href="/alerts?status=snoozed">Adiados</a>
+      <a class="button button--sm" {{if eq .AlertStatus "resolved"}}aria-current="page"{{end}} href="/alerts?status=resolved">Resolvidos</a>
     </div>
   </div>
   {{if .AlertPage.Items}}
-    <table class="schedule">
-      <thead>
-        <tr>
-          <th scope="col">Tipo</th>
-          <th scope="col">Motivo</th>
-          <th scope="col">Status</th>
-          <th scope="col">Ações</th>
-        </tr>
-      </thead>
-      <tbody>
-        {{range .AlertPage.Items}}
+    <div class="data-table-wrap">
+      <table class="data-table">
+        <caption>Alertas da clínica</caption>
+        <thead>
           <tr>
-            <td>{{.RuleKey}}</td>
-            <td><bdi>{{.Reason}}</bdi></td>
-            <td><span class="badge" data-state="{{.Status}}">{{.Status}}</span></td>
-            <td>
-              <div class="cluster">
-                {{if eq .EntityType "client"}}<a href="/clients/{{.EntityID}}">Abrir ficha</a>
-                {{else if eq .EntityType "appointment"}}<a href="/appointments/{{.EntityID}}">Abrir horário</a>
-                {{else if eq .EntityType "month"}}<a href="/clients?activity=no_buy">Ver clientes</a>
-                {{else if eq .EntityType "email_outbox"}}<a href="/notifications">Ver fila</a>{{end}}
-                {{if and (ne .Status "resolved") (or $.Roles.Owner $.Roles.Operator)}}
-                  <form method="post" action="/alerts/{{.ID}}/snooze">
-                    <input type="hidden" name="hours" value="24">
-                    <button class="button button--quiet" type="submit">Adiar 24h</button>
-                  </form>
-                  <form method="post" action="/alerts/{{.ID}}/resolve">
-                    <button class="button" type="submit">Concluir</button>
-                  </form>
-                {{end}}
-              </div>
-            </td>
+            <th scope="col">Tipo</th>
+            <th scope="col">Motivo</th>
+            <th scope="col">Status</th>
+            <th scope="col" class="data-table__actions">Ações</th>
           </tr>
-        {{end}}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {{range .AlertPage.Items}}
+            <tr>
+              <td data-label="Tipo">{{.RuleKey}}</td>
+              <td data-label="Motivo"><bdi>{{.Reason}}</bdi></td>
+              <td data-label="Status"><span class="badge" data-state="{{.Status}}">{{.Status}}</span></td>
+              <td data-label="Ações" class="data-table__actions">
+                <div class="cluster">
+                  {{if eq .EntityType "client"}}<a class="button button--sm button--quiet" href="/clients/{{.EntityID}}">Abrir ficha</a>
+                  {{else if eq .EntityType "appointment"}}<a class="button button--sm button--quiet" href="/appointments/{{.EntityID}}">Abrir horário</a>
+                  {{else if eq .EntityType "month"}}<a class="button button--sm button--quiet" href="/clients?activity=no_buy">Ver clientes</a>
+                  {{else if eq .EntityType "email_outbox"}}<a class="button button--sm button--quiet" href="/notifications">Ver fila</a>{{end}}
+                  {{if and (ne .Status "resolved") (or $.Roles.Owner $.Roles.Operator)}}
+                    <form method="post" action="/alerts/{{.ID}}/snooze">
+                      <input type="hidden" name="hours" value="24">
+                      <button class="button button--sm button--quiet" type="submit">Adiar 24h</button>
+                    </form>
+                    <form method="post" action="/alerts/{{.ID}}/resolve">
+                      <button class="button button--sm" type="submit">Concluir</button>
+                    </form>
+                  {{end}}
+                </div>
+              </td>
+            </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
   {{else}}
     <div class="empty"><p>Nenhum alerta nesta situação.</p></div>
   {{end}}

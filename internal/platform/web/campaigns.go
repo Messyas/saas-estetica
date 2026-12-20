@@ -161,7 +161,19 @@ func (a *app) renderCampaignDetail(w http.ResponseWriter, r *http.Request, accou
 		unavailable(w, fault.CodeDatabaseQueryFailed, "campaigns.preview_eligible", err)
 		return
 	}
-	tasks, err := a.campaigns.ListTasks(r.Context(), account.ClinicID, id)
+	eligibleTotal, err := a.campaigns.CountEligible(r.Context(), account.ClinicID, account.Timezone, time.Now(), id)
+	if err != nil {
+		unavailable(w, fault.CodeDatabaseQueryFailed, "campaigns.count_eligible", err)
+		return
+	}
+	q := r.URL.Query()
+	dir, cursor := "", ""
+	if after := strings.TrimSpace(q.Get("after")); after != "" {
+		dir, cursor = "after", after
+	} else if before := strings.TrimSpace(q.Get("before")); before != "" {
+		dir, cursor = "before", before
+	}
+	taskPage, err := a.campaigns.ListTasksPage(r.Context(), a.pager, account.ClinicID, roleScope(account.Roles), id, 25, dir, cursor)
 	if err != nil {
 		unavailable(w, fault.CodeDatabaseQueryFailed, "campaigns.list_tasks", err)
 		return
@@ -186,7 +198,9 @@ func (a *app) renderCampaignDetail(w http.ResponseWriter, r *http.Request, accou
 	v.Campaign = c
 	v.CampaignOccurrences = occs
 	v.CampaignEligible = eligible
-	v.CampaignTasks = tasks
+	v.CampaignEligibleTotal = eligibleTotal
+	v.CampaignTasks = taskPage.Items
+	v.CampaignTaskPage = taskPage
 	v.CampaignResults = res
 	v.CampaignTransitions = campaigns.AllowedTransitions(c.Status)
 	v.Professionals = profs

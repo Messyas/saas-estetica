@@ -410,3 +410,54 @@ func (a *app) clientArchive(w http.ResponseWriter, r *http.Request) {
 func (a *app) clientRestore(w http.ResponseWriter, r *http.Request) {
 	a.clientToggleActive(w, r, true)
 }
+
+// clientsLookup serves bounded server-side combobox options (25/page, cursor-paginated)
+// so clients beyond position 100 are always discoverable without dumping thousands into HTML.
+func (a *app) clientsLookup(w http.ResponseWriter, r *http.Request) {
+	account, ok := a.requireClinic(w, r)
+	if !ok {
+		return
+	}
+	var rawQ, after string
+	if r.Method == http.MethodPost {
+		r.Body = http.MaxBytesReader(w, r.Body, 4096)
+		if err := r.ParseForm(); err != nil {
+			reject(w, fault.CodeInvalidForm, "clients.lookup", http.StatusBadRequest)
+			return
+		}
+		rawQ = strings.TrimSpace(r.PostForm.Get("q"))
+		after = strings.TrimSpace(r.PostForm.Get("after"))
+	} else {
+		rawQ = strings.TrimSpace(r.URL.Query().Get("q"))
+		after = strings.TrimSpace(r.URL.Query().Get("after"))
+	}
+	dir := ""
+	if after != "" {
+		dir = "after"
+	}
+	page, err := a.clients.ListPage(r.Context(), a.pager, account.ClinicID, roleScope(account.Roles), clients.Filter{
+		Query:  rawQ,
+		Status: "active",
+		Sort:   "name",
+		Limit:  pagination.DefaultLimit,
+		Dir:    dir,
+		Cursor: after,
+	})
+	if err != nil {
+		var fe *fault.Error
+		if errors.As(err, &fe) {
+			respond(w, fe)
+			return
+		}
+		unavailable(w, fault.CodeDatabaseQueryFailed, "clients.lookup", err)
+		return
+	}
+	var buf strings.Builder
+	if err := tmpl.ExecuteTemplate(&buf, "combobox-options", page); err != nil {
+		unavailable(w, fault.CodeTemplateRenderFailed, "clients.lookup", err)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write([]byte(buf.String()))
+}

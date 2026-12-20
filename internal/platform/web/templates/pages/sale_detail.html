@@ -96,7 +96,10 @@
   {{end}}
   <details class="disclosure">
     <summary>Registrar devolução / cancelamento</summary>
-    <form class="form" method="post" action="/sales/{{.Sale.ID}}/adjustments">
+    <form class="form" method="post" action="/sales/{{.Sale.ID}}/adjustments"
+          data-confirm-title="Confirmar devolução"
+          data-confirm="Esta operação ajusta o saldo e o histórico financeiro desta venda. Deseja continuar?"
+          data-confirm-label="Confirmar ajuste">
       <input type="hidden" name="idempotency_key" value="{{.AdjustIdempotencyKey}}">
       <label class="field">Valor da devolução (R$)
         <input name="amount" required>

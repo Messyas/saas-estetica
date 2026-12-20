@@ -1,39 +1,60 @@
 {{define "admin"}}
-<div>
-  <small>Escopo global · {{.AdminSnap.Month}}</small>
-  <h1>Administração da plataforma</h1>
+<div class="page-header">
+  <div class="page-header__titles">
+    <small>Escopo global · {{.AdminSnap.Month}}</small>
+    <h1>Administração da plataforma</h1>
+  </div>
+  <div class="page-header__actions">
+    <span class="badge" data-state="{{.AdminSnap.Freshness}}">{{.DashboardFreshText}}</span>
+    <a class="button button--quiet button--sm" href="/admin/clinics">Listar clínicas</a>
+  </div>
 </div>
 <section class="panel stack" aria-labelledby="admin-scope-heading">
   <div class="cluster">
     <h2 id="admin-scope-heading">Acesso e segurança</h2>
-    <span class="badge" data-state="{{.AdminSnap.Freshness}}">{{.DashboardFreshText}}</span>
+    <span class="badge" data-state="{{if .AdminFinance}}confirmed{{else}}waiting{{end}}">Financeiro global: {{if .AdminFinance}}Autorizada{{else}}Restrita{{end}}</span>
   </div>
   <p>Sessão autenticada com segundo fator obrigatório para <bdi>{{.Email}}</bdi>.</p>
-  <p>Leitura financeira agregada: <span class="badge" data-state="{{if .AdminFinance}}confirmed{{else}}waiting{{end}}">{{if .AdminFinance}}Autorizada{{else}}Restrita{{end}}</span></p>
 </section>
 <section class="panel stack" aria-labelledby="admin-status-heading">
-  <div class="cluster">
-    <h2 id="admin-status-heading">Indicadores globais</h2>
-    <a class="button button--quiet" href="/admin/clinics">Listar clínicas</a>
-  </div>
+  <h2 id="admin-status-heading">Indicadores globais</h2>
   {{if eq .AdminSnap.Freshness "unavailable"}}
     <div class="empty stack">
-      <h3>Consolidação global pendente</h3>
-      <p>Aguardando publicação do snapshot agregado pelo worker.</p>
+      <h3>Estamos atualizando os indicadores globais.</h3>
+      <p>Os dados consolidados aparecerão assim que a atualização concluir.</p>
     </div>
   {{else}}
     <div class="metrics">
-      <div class="metric"><small>Clínicas ativas / inativas</small><strong>{{.AdminSnap.ActiveClinics}} / {{.AdminSnap.InactiveClinics}}</strong></div>
-      <div class="metric"><small>Membros ativos / contas em sessão</small><strong>{{.AdminSnap.ActiveMembers}} / {{.AdminSnap.ActiveUsers}}</strong></div>
-      <div class="metric"><small>Reservas / presenças no período</small><strong>{{.AdminSnap.AppointmentsTotal}} / {{.AdminSnap.AttendedTotal}}</strong></div>
-      <div class="metric"><small>Fila de e-mail (fila / falha / ambíguo)</small><strong>{{.AdminSnap.OutboxQueued}} / {{.AdminSnap.OutboxFailed}} / {{.AdminSnap.OutboxUnknown}}</strong></div>
+      <article class="metric">
+        <div class="metric__header"><span class="metric__label">Clínicas ativas / inativas</span></div>
+        <span class="metric__value">{{.AdminSnap.ActiveClinics}} / {{.AdminSnap.InactiveClinics}}</span>
+      </article>
+      <article class="metric">
+        <div class="metric__header"><span class="metric__label">Membros ativos / em sessão</span></div>
+        <span class="metric__value">{{.AdminSnap.ActiveMembers}} / {{.AdminSnap.ActiveUsers}}</span>
+      </article>
+      <article class="metric">
+        <div class="metric__header"><span class="metric__label">Reservas / presenças no período</span></div>
+        <span class="metric__value">{{.AdminSnap.AppointmentsTotal}} / {{.AdminSnap.AttendedTotal}}</span>
+      </article>
+      <article class="metric">
+        <div class="metric__header"><span class="metric__label">Fila de e-mail</span></div>
+        <span class="metric__value">{{.AdminSnap.OutboxQueued}} / {{.AdminSnap.OutboxFailed}} / {{.AdminSnap.OutboxUnknown}}</span>
+        <span class="metric__meta">Fila / falha / ambíguo</span>
+      </article>
     </div>
   {{end}}
   {{if .AdminFinance}}
-    <div class="metrics">
-      <div class="metric"><small>Faturamento agregado das clínicas (BRL)</small><strong>{{moneyBRL .AdminSnap.BilledCents}}</strong></div>
-      <div class="metric"><small>Recebido agregado das clínicas (BRL)</small><strong>{{moneyBRL .AdminSnap.ReceivedCents}}</strong></div>
-      <div class="metric"><small>Saldo a receber agregado (BRL)</small><strong>{{moneyBRL .AdminSnap.ReceivableCents}}</strong></div>
+    <div class="metrics metrics--hero">
+      <article class="metric metric--hero">
+        <div class="metric__header"><span class="metric__label">Faturamento agregado das clínicas (BRL)</span></div>
+        <span class="metric__value">{{moneyBRL .AdminSnap.BilledCents}}</span>
+      </article>
+      <article class="metric metric--hero">
+        <div class="metric__header"><span class="metric__label">Recebido agregado das clínicas (BRL)</span></div>
+        <span class="metric__value">{{moneyBRL .AdminSnap.ReceivedCents}}</span>
+        <span class="metric__meta">Saldo a receber: {{moneyBRL .AdminSnap.ReceivableCents}}</span>
+      </article>
     </div>
     <small>Valores comerciais das clínicas. Assinaturas do SaaS não fazem parte do MVP.</small>
   {{end}}

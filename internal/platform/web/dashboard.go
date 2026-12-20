@@ -31,7 +31,7 @@ func freshnessLabel(state string, refreshedAt *time.Time, loc *time.Location) st
 	case dashboard.FreshnessStale:
 		return "Dados desatualizados"
 	default:
-		return "Aguardando primeira consolidação"
+		return "Atualizando indicadores"
 	}
 }
 

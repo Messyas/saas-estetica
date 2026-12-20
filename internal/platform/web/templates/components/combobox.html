@@ -1,0 +1,21 @@
+{{define "client-combobox"}}
+<div class="combobox" data-combobox data-lookup-url="/clients/lookup">
+  <input type="hidden" name="client_id" value="" data-combobox-value>
+  <input type="text"
+         autocomplete="off"
+         role="combobox"
+         aria-expanded="false"
+         aria-autocomplete="list"
+         placeholder="Digite nome, telefone ou e-mail do cliente…"
+         data-combobox-input
+         required>
+  <div class="combobox__results" role="listbox" data-combobox-results hidden></div>
+</div>
+<noscript>
+  <select name="client_id" required>
+    {{range .AgendaClients}}
+      <option value="{{.ID}}">{{.Name}}</option>
+    {{end}}
+  </select>
+</noscript>
+{{end}}
