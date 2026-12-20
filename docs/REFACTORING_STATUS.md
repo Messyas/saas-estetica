@@ -1,58 +1,44 @@
-# Refactoring Status — Production-Grade SaaS Audit
+# Refactoring Status — Round 2 Continuation Audit (`4abffb7` → HEAD)
 
-**Historical report** · Review of `61cab86` reopened financial replay, client selection, accessibility, filter preservation and dashboard refresh. See [acceptance criteria](INTERACOES.md). Earlier IMPLEMENTED labels and GET smoke tests do not certify these journeys.
+Baseline Round 1: `c28dbb2` → `61cab86`
+Round 2 Continuation Spec: `4abffb7` (`AGENTS.md`, `docs/PROMPT_CONTINUACAO.md`, `docs/INTERACOES.md`)
+Stack preserved: Go `1.27.5` · PostgreSQL 17 · `net/http` · `html/template` · HTMX `2.0.8` local · Dart Sass `2.2.0` · Modular ES JavaScript (no Node runtime in production)
 
-Baseline HEAD: `c28dbb2` (`Wire automatic appointment notification hooks and add campaign edit form`)  
-Branch: `main` (tracking `origin/main`)  
-Stack preserved: Go `1.27.5` · PostgreSQL 17 · `net/http` · `html/template` · HTMX `2.0.8` · Dart Sass `2.2.0` · Vanilla JS
+## Status Legend
+- **VERIFICADO** — implementado e comprovado por teste automatizado ou navegador real nesta rodada.
+- **IMPLEMENTADO** — entregue no código; validação adicional externa ou futura indicada nas notas.
+- **BLOQUEADO** — impedido por dependência/ambiente externo.
+- **PENDENTE** — fora do escopo desta rodada local (explicitamente registrado).
 
-## Baseline Metrics (HEAD `c28dbb2`)
+## Round 2 Commits
+- Stage B: `37b9876` — Strict 32-hex idempotency keys, post-`FOR UPDATE` replay, exact constraint checks, `0011_campaign_resume_cursor.sql`, resumable batch materialization (up to 10k eligible).
+- Stage C: `5e0ff74` — Modular ES controllers (`assets/js/{dialog,combobox,dashboard}.js` + `ui.js`), team & combobox hardening, `docs/UI_ENGINEERING.md`.
+- Stage D: `9e97234` — Clients, Agenda, Billing, Alerts, Catalog, Templates, Campaigns refactored with modals, sheets, live HTMX filters & OOB updates, `TestFinancialFormsRequireIdempotencyKey` walking all templates.
+- Stage E: `8daa5bf` — Self-polling dashboard summaries (`/dashboard/summary`, `/admin/dashboard/summary`), stop-on-ready & timeout/retry, separated SQL/HTTP/projection/cold-cache gzip benchmark (`benchmark_http_test.go`).
+- Stage F: Final commit (this update) — Full Playwright acceptance suite (`tests/browser/e2e.py`), sheet dirty-reset fix (`clearDirtyDialog`), `/clients` secondary `Filtrar` CTA polish, `docs/screenshots/{before,after}/`, final reports & coverage.
 
-| Metric | Baseline | Budget / Target |
+## Acceptance Matrix
+
+| Área / Requisito | Status | Evidência principal |
 | --- | --- | --- |
-| `go build ./cmd/web` | `992 ms` (`17.05 MB` binary) | Lightweight single binary |
-| `go generate ./internal/platform/web` | `494 ms` | Fast local SCSS build |
-| `ui.css` (gzip) | `2.1 KiB` (`6,953 B` raw) | `<= 20 KiB` |
-| `htmx.min.js` (gzip) | `16.2 KiB` (`51,250 B` raw) | `<= 30 KiB` total JS incl. HTMX |
-| Cross-package coverage | `64.0%` (`f0a83b2`) | Preserve / improve |
-| Clinic dashboard benchmark | `p50=8.41ms`, `p95=17.61ms`, `3 SELECTs` | `<= 5 SELECTs`, SQL `p95 <= 50ms`, HTTP `p95 <= 200ms` |
-
-## Audit Classification
-
-Statuses: `IMPLEMENTED` · `PARTIALLY IMPLEMENTED` · `MISSING` · `BROKEN` · `REQUIRES VALIDATION`
-
-### P0 Critical Audit Items (Mission Section 7)
-
-| ID | Requirement | Initial Status (`c28dbb2`) | Current Status | Notes |
-| --- | --- | --- | --- | --- |
-| 7.1 | End-to-end financial idempotency (`sales`, `payments`, `adjustments`, `package_uses`) | `BROKEN` | `IMPLEMENTED` | Migration `0008` adds `request_hash`; `billing/store.go` validates canonical SHA-256 + `23505` race recovery -> `409 IDEMPOTENCY_CONFLICT`; `billing.html` & `sale_detail.html` emit 32-hex `idempotency_key`; tested end-to-end |
-| 7.2 | Clients selectable beyond position 100 | `BROKEN` | `IMPLEMENTED` | Added `GET/POST /clients/lookup` (25/page, opaque cursor) + reusable `client-combobox` with bounded 25-row `<noscript>` fallback on Agenda & Billing; tested positions **1, 25, 100, 101, 500, 2000** + cross-clinic guard |
-| 7.3 | Worker processes all eligible clinics + due campaigns | `BROKEN` | `IMPLEMENTED` | `cmd/web/worker.go` advances fairly with persistent `worker_cursors` (`0008`), isolates per-clinic failures, and runs `campaigns.ProcessDueCampaigns`; tested with 1, 50, 51, 100, and 500 clinics |
-| 7.4 | Campaigns without silent limits | `PARTIALLY IMPLEMENTED` | `IMPLEMENTED` | Removed `LIMIT 500` & `ListByYear` `LIMIT 200`; added `CountEligible`, bounded `PreviewEligibleLimit`, `isClientEligible`, batched `MaterializeTasks` (`materialized_at` in `0009`), `ListTasksPage`; tested with 501 eligible clients |
-| 7.5 | No ignored errors causing fake zeros | `BROKEN` | `IMPLEMENTED` | Fixed discarded DB/encode errors in `campaigns.go`, `alerts.go`, `team.go` (`OpenAlertCountUnknown`), `campaigns/store.go`, `alerts/store.go`, `dashboard/queries.go`, `dashboard/worker.go` |
-| 7.6 | Consistent local email config (`MAILPIT_ADDR` / `SMTP_ADDR`) | `PARTIALLY IMPLEMENTED` | `IMPLEMENTED` | `cmd/web/worker.go` falls back to `MAILPIT_ADDR` + `no-reply@estudio.local` in `APP_ENV=local` only; `.env.example` & `compose.yaml` updated; loopback SMTP test passing |
-| 7.7 | Opaque cursors without plaintext PII | `BROKEN` | `IMPLEMENTED` | `pagination.Codec` now uses AES-256-GCM AEAD with 12-byte random nonce and scope AAD; plaintext PII removed from URLs; tampering/scope-mismatch/expiry tests passing |
-
-### MVP & Platform Requirements
-
-| Module | ID | Initial Status | Notes |
-| --- | --- | --- | --- |
-| Auth & Tenancy | `AUTH-01..06`, `MT-01` | `IMPLEMENTED` | Argon2id, sessions, CSRF, TOTP MFA, recovery codes, email verify, Google OIDC+PKCE, multi-clinic isolation |
-| Catalog | `CAT-01` | `IMPLEMENTED` | Professionals, services, products, packages, integer BRL cents |
-| Clients | `CL-01`, `CL-02` | `PARTIALLY IMPLEMENTED` | CRUD, signed cursors, lazy detail, monthly tracking; needs UI refactor, combobox, and `TrackMonth` CTE optimization |
-| Appointments | `AG-01`, `AG-02` | `PARTIALLY IMPLEMENTED` | PG exclusion lock, state machine, automatic outbox hooks; UI needs date nav, modal create, real cash KPI |
-| Billing | `FIN-01..03` | `BROKEN` (7.1) | Accounting & installments implemented; missing form `idempotency_key`, `request_hash`, filter preservation in pagination |
-| Campaigns & Messaging | `CA-01..03`, `MSG-01..02` | `PARTIALLY IMPLEMENTED` | Recurrence, templates, `wa.me` links, attribution; needs batch materialization & automatic worker execution |
-| Alerts & Outbox | `AL-01` | `PARTIALLY IMPLEMENTED` | Persistent `email_outbox`, alert rules; needs local email fallback, error propagation, fair multi-clinic worker |
-| Dashboards | `DASH-01`, `ADM-01`, `PERF-01` | `PARTIALLY IMPLEMENTED` | Projections & read models (`3 SELECTs`); needs metric hierarchy, friendly copy, scale benchmark |
-| UI / Design System | Sections 8–16, 22 | `IMPLEMENTED` | Light/dark crimson tokens (no petals/gradients), modular SCSS (`ui.css` gzip `5.33 KiB <= 20 KiB`), `ui.js` (`3.98 KiB` gzip; total JS `21.15 KiB <= 30 KiB`), grouped inset sidebar + collapse + mobile bottom nav + drawer, `<dialog>` modal/sheet/AlertDialog, dropdown, combobox, toast, skeleton, `PageTitle`/`ActiveSection`, `/_dev/components` |
-| Browser E2E & A11y | Sections 27–28 | `IMPLEMENTED` | `tests/browser/e2e.py` passed with real headless Chromium across 7 viewports (`320–1920px`), light/dark persistence, modal/Escape/toast, combobox `#140`, `idempotency_key`, no-JS flows, DOM a11y checks, and screenshots in `docs/screenshots/` |
-
-## Stage Progress
-
-- [x] Stage 1: Baseline + P0 fixes (7.7 opaque cursors, 7.1 financial idempotency, 7.6 local email config)
-- [x] Stage 2: P0 fixes (7.3 fair multi-clinic worker + campaign runner, 7.4 campaign batching, 7.5 ignored errors)
-- [x] Stage 3: UI engineering docs, tokens, modular SCSS, `ui.js`, view models, App Shell, `/_dev/components`
-- [x] Stage 4: Team reference screen, client combobox (7.2), Agenda, Clients, Billing, Campaigns, Alerts, Dashboards
-- [x] Stage 5: `TrackMonth` CTE optimization, `EXPLAIN (ANALYZE, BUFFERS)`, scale benchmark, `docs/PERFORMANCE_REPORT.md`
-- [x] Stage 6: Playwright real-browser E2E, a11y, screenshots, architecture guardrails, docs, final gate
+| Idempotência financeira ponta a ponta (`sales`, `payments`, `adjustments`, `package_uses`) | **VERIFICADO** | Rejeita chave ausente/inválida (`400`) antes da escrita; releitura pós-`FOR UPDATE`; `isIdempotencyConstraint` por nome exato; `TestConcurrentFullPaymentReplaySameKey` (`10/10 -race`), `TestBillingFormsEmitAndEnforceIdempotencyKeys`, `TestFinancialFormsRequireIdempotencyKey`, Playwright retry `500` com mesma chave |
+| Campanhas sem limites silenciosos & retomada após interrupção | **VERIFICADO** | Migração `0011_campaign_resume_cursor.sql` (`last_client_id`); `MaterializeTasksWithLimit` com `INSERT ... SELECT unnest(...) ON CONFLICT DO NOTHING`; `TestCampaignResumableMaterializationAfterInterruptionAnd10k` (pausa/retomada e `10.000` elegíveis) |
+| Worker multi-clínica justo e processamento automático de campanhas | **VERIFICADO** | `worker_cursors` (`0008`), `TestWorkerFairMultiClinicBatching500Clinics`, `TestWorkerFairMultiClinicSizesAndWrap`, `ProcessDueCampaigns` |
+| Cursores opacos sem PII legível | **VERIFICADO** | AES-256-GCM AEAD + escopo AAD em `internal/platform/pagination/pagination.go`; `TestCodecRoundTripAndValidation` |
+| E-mail local consistente (`MAILPIT_ADDR` / `SMTP_ADDR`) | **VERIFICADO** | `TestConfiguredSenderLocalFallbackAndLoopback` (fallback apenas em `APP_ENV=local`, zero envio externo) |
+| JS modular ES + listeners únicos + cleanup | **VERIFICADO** | `assets/js/{dialog,combobox,dashboard}.js` + `ui.js`; `WeakMap`/`WeakSet`; `htmx:beforeCleanupElement`; Playwright `10×` ciclos abrir/fechar = `1` POST |
+| Tela de referência Equipe (`modal`, validação, filtro+edição, foco, dirty close) | **VERIFICADO** | `TestTeamReferenceScreenFlows` (`HX-Trigger-After-Swap`, `X-Error-Fragment: 1`, `aria-invalid`, `#team-filtered-count`, edição preservando filtro); Playwright completo em `tests/browser/e2e.py` |
+| Combobox server-side (`> 100`, corrida fora de ordem, teclado, 2 instâncias) | **VERIFICADO** | `TestClientComboboxLookup2000ClientsAndCrossClinicGuard`; Playwright corrida `A` atrasada vs `B`, validade customizada ao editar, `ArrowDown+Enter` (`Cliente 0140`), `Escape` fecha lista antes do modal, `/_dev/components` com `dev-cb-a` e `dev-cb-b` |
+| Clientes (modal, fora do filtro, sheet edição, OOB) | **VERIFICADO** | `GET /clients/new`, `#clients-filters`, `clientsCreate` toast fora do filtro, sheet `Ver ficha` atualiza `#clients-results` OOB; `TestStageDModalSheetAndOOBInteractions` + Playwright |
+| Agenda (modal, `data-duration`, `409` preserva campos, sheet transição) | **VERIFICADO** | `GET /appointments/new`, `#agenda-filters`, `409 SCHEDULE_CONFLICT` com `X-Error-Fragment: 1` preservando todos os campos; `TestStageDModalSheetAndOOBInteractions` + Playwright |
+| Financeiro (modal venda, sheet pagamento/devolução/pacote, OOB saldo, novas chaves) | **VERIFICADO** | `GET /sales/new`, `#billing-workspace`, pagamento parcial atualiza `#billing-summary`/`#sales-results` OOB e emite nova chave 32-hex; `TestStageDModalSheetAndOOBInteractions` + Playwright retry `500` |
+| Alertas HTMX + badge sidebar OOB + polish Catálogo/Modelos/Campanhas | **VERIFICADO** | `POST /alerts/{id}/resolve|snooze` atualiza `#alerts-panel` + `#nav-alert-badge` OOB; `.data-table` e `.page-header` em Catálogo, Modelos e Campanhas; `_ = r.ParseForm()` removido de `alerts.go` |
+| Dashboards self-polling (`pendente → pronto` para, timeout `12`, erro manual, escopo/MFA) | **VERIFICADO** | `GET /dashboard/summary`, `GET /admin/dashboard/summary`; `TestDashboardSelfPollingStopsOnReadyAndTimeoutAndEnforcesScope`; Playwright confirmou `0` requests após `ready` |
+| Sem JS (conclusão real de agendamento e venda) | **VERIFICADO** | Playwright `java_script_enabled=False`: `GET/POST /appointments/new` (`303` + persistido) e `GET/POST /sales/new` (`303` para `/sales/{id}` + persistido) |
+| Responsividade, claro/escuro e zoom 200% | **VERIFICADO** | Playwright zero overflow horizontal em `320×800`, `390×844`, `768×1024`, `1440×900`, modo escuro persistente e zoom 200% (`720px` reflow); capturas `docs/screenshots/{before,after}/` revisadas |
+| Bug UX corrigido na inspeção Playwright: dirty state pós-save em sheet | **VERIFICADO** | `clearDirtyDialog(dialog)` em `assets/js/dialog.js` + `assets/ui.js` após `2xx` sem `X-Error-Fragment`; `Escape` fecha imediatamente após salvar em Clientes e Financeiro |
+| Orçamento de assets comprimidos | **VERIFICADO** | `ui.css` = **`5.37 KiB`** gzip (`<= 20 KiB`); JS inicial total = **`24.72 KiB`** gzip (`<= 30 KiB`); rotas frias `32.06–34.53 KiB` gzip |
+| Benchmarks separados (SQL, HTTP TTFB, escrita→worker→visível, bytes por rota) | **VERIFICADO** | `TestScaleHTTPAndProjectionBenchmarks` em Postgres 17 (`100` clínicas / `10k` clientes / `100k` agendamentos / `50k` vendas); detalhes em [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md) |
+| Fluxos externos de produção (TLS real, ARM64 VPS, OIDC real, SMTP/WhatsApp real) | **PENDENTE** | Fora do escopo local desta rodada (sem deploy, sem envio externo real) |
+| Cobertura de erros de rede SMTP real em `internal/messaging` (`37.9%`) | **PENDENTE** | Apenas captura loopback testada localmente |
+| Auditoria manual completa com leitor de tela (NVDA/VoiceOver) | **PENDENTE** | Contratos ARIA, foco, teclado e zoom 200% verificados via DOM/Playwright |

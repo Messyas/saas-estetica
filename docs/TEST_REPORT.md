@@ -1,4 +1,4 @@
-# Test Report — Production-Grade SaaS Refactoring
+# Test Report — Round 2 Continuation Verification
 
 Executed against real disposable **PostgreSQL 17** (`postgres:17-alpine`) and real headless **Chromium** via Playwright `1.58.0` (dev/test only; zero Node runtime in production).
 
@@ -10,8 +10,8 @@ Executed against real disposable **PostgreSQL 17** (`postgres:17-alpine`) and re
 | `estetica/internal` | PASS | architectural guardrails |
 | `estetica/internal/alerts` | PASS | `70.5%` |
 | `estetica/internal/appointments` | PASS | `62.2%` |
-| `estetica/internal/billing` | PASS | `69.8%` |
-| `estetica/internal/campaigns` | PASS | `65.2%` |
+| `estetica/internal/billing` | PASS | `70.0%` |
+| `estetica/internal/campaigns` | PASS | `65.6%` |
 | `estetica/internal/catalog` | PASS | `82.8%` |
 | `estetica/internal/clients` | PASS | `78.0%` |
 | `estetica/internal/dashboard` | PASS | `67.5%` |
@@ -20,38 +20,48 @@ Executed against real disposable **PostgreSQL 17** (`postgres:17-alpine`) and re
 | `estetica/internal/platform/database` | PASS | `72.4%` |
 | `estetica/internal/platform/fault` | PASS | `100.0%` |
 | `estetica/internal/platform/pagination` | PASS | `89.5%` |
-| `estetica/internal/platform/web` | PASS | `62.7%` |
+| `estetica/internal/platform/web` | PASS | `62.9%` |
+| **Total (`go tool cover -func=coverage.out`)** | **PASS** | **`63.9%`** |
 
 ## 2. Concurrency Stress (`-race -count=10`)
-- `internal/appointments` (`TestConcurrent*`): **PASS** (10/10 runs, PostgreSQL exclusion lock prevents double-booking)
-- `internal/billing` (`TestConcurrent*`, `TestIdempotencyConflict*`): **PASS** (10/10 runs, package credit race + `request_hash` conflict + `23505` recovery)
+- `internal/billing` (`TestConcurrent*`): **PASS** (`10/10` runs in `22.125s`).
+  - **RED → GREEN evidence:** `TestConcurrentFullPaymentReplaySameKey` failed **9/10 runs** with `PAYMENT_EXCEEDS_BALANCE` before moving idempotency re-read post-`FOR UPDATE` lock; passed **10/10 runs** after the fix (Stage B `37b9876`).
 
-## 3. Notable New & Expanded Tests
-- `TestCodecRoundTripAndValidation`: verifies AES-256-GCM AEAD cursors contain zero plaintext PII, reject single-bit tampering, reject scope mismatches, and expire cleanly.
-- `TestIdempotencyConflictAndConcurrentReplay` & `TestBillingFormsEmitAndEnforceIdempotencyKeys`: verifies rendered HTML forms emit 32-hex `idempotency_key`, double-submit replays create 1 record, and mutated payload with same key returns `409 IDEMPOTENCY_CONFLICT`.
-- `TestConfiguredSenderLocalFallbackAndLoopback`: verifies `APP_ENV=local` falls back to `MAILPIT_ADDR` + `no-reply@estudio.local`, explicit `SMTP_ADDR` overrides, non-local refuses implicit fallback, and loopback SMTP listener captures exact payload.
-- `TestWorkerFairMultiClinicBatching500Clinics` & `TestWorkerFairMultiClinicSizesAndWrap`: verifies persistent `worker_cursors` advances fairly across `1, 50, 51, 100, and 500` clinics and activates due campaigns (including 0-eligible occurrences tracked via `materialized_at`).
-- `TestCampaignBatchMaterializationBeyond500AndDueProcessing`: verifies `CountEligible=501`, bounded `PreviewEligible=25`, batched materialization of all `501` tasks, reevaluation of task `#501`, and keyset pagination across all `501`.
-- `TestTeamReferenceScreenFlows`: verifies `GET /team`, filters, modal `GET /team/new` & `GET /team/{id}/roles` (fragment + no-JS fallback), HTMX validation error (preserves email, never echoes password), OOB `#team-count`, `HX-Trigger: closeOverlay, showToast`, and last-owner protection (`409`).
-- `TestClientComboboxLookup2000ClientsAndCrossClinicGuard`: seeds `2,000` active clients + foreign clinic client; verifies positions `1, 25, 100, 101, 500, 2000` selectable via `/clients/lookup`, bounded `<= 25` `<noscript>` preload, opaque cursor pagination, booking client `#2000` succeeds (`303`), and foreign client rejected (`409`).
-- `TestDevComponentsRouteGuardedByLocalEnv`: confirms `/_dev/components` returns `404` outside `APP_ENV=local` and `200` locally.
-- `TestFinancialFormsRequireIdempotencyKey`: architectural guardrail ensuring every financial POST form includes `name="idempotency_key"`.
+## 3. Round 2 Key Tests & Guardrails
+- `TestCampaignResumableMaterializationAfterInterruptionAnd10k` (`internal/campaigns`): verifies mid-run pause/resume via `last_client_id` (`0011`), `materialized_at` set only on completion (including `0` eligible), and `10,000` eligible clients.
+- `TestTeamReferenceScreenFlows` (`internal/platform/web`): verifies `HX-Trigger-After-Swap`, `X-Error-Fragment: 1`, `aria-invalid="true"`, email preservation without echoing password, active filter preservation after role edit (`#team-filtered-count`), and last-owner protection (`409`).
+- `TestClientComboboxLookup2000ClientsAndCrossClinicGuard` (`internal/platform/web`): verifies unique per-instance IDs (`appt-client-input`, `sale-client-input`), `data-fallback` vs `data-enhanced`, `data-lookup-meta`, lookup positions `1, 25, 100, 101, 500, 2000`, and cross-clinic guard (`409`).
+- `TestStageDModalSheetAndOOBInteractions` (`internal/platform/web`): verifies role guards (`403`) on `/clients/new`, `/appointments/new`, `/sales/new`; out-of-filter client creation toast; client sheet edit + OOB `#clients-results`; agenda `data-duration` + `409` conflict preserving all fields + sheet transition OOB; billing sale modal + sheet partial payment issuing fresh 32-hex keys + OOB `#billing-summary`/`#sales-results`; alerts resolve updating `#nav-alert-badge` OOB.
+- `TestDashboardSelfPollingStopsOnReadyAndTimeoutAndEnforcesScope` (`internal/platform/web`): verifies pending emits `hx-get` with `attempt+1` & `load delay:5s`; ready omits `hx-get`/`hx-trigger`/`data-poll`; `attempt=12` stops polling & reveals `Atualizar agora`; unauthenticated (`401`), non-admin (`403`), and admin without MFA (`403`) denied on summary endpoints.
+- `TestFinancialFormsRequireIdempotencyKey` (`internal/architecture_test.go`): walks every HTML file under `platform/web/templates/` and ensures every financial POST form (`/sales`, `/payments`, `/adjustments`, `/consume`) includes `name="idempotency_key"`.
 
-## 4. Real Browser E2E — Playwright (`tests/browser/e2e.py`)
-Result: **PASS** (`studio-e2e.exe` + disposable `studio_e2e` PG DB + `150` fictitious clients)
-- **Viewports checked (zero horizontal overflow):** `320×800`, `360×800`, `390×844`, `768×1024`, `1366×768`, `1440×900`, `1920×1080`.
-- **DOM A11y checks:** single `<main>`, single `<h1>`, zero duplicate IDs across `/login`, `/dashboard`, `/team`, `/appointments`, `/clients`, `/billing`, `/campaigns`, `/alerts`.
-- **Themes:** light & dark mode toggle verified and persisted across navigation.
-- **Interactive flows:** Team modal open -> `Escape` close -> reopen -> create member -> live table update + toast; Agenda server-side combobox lookup finds & selects `Cliente 0140` (`> #100`); Billing emits 32-hex `idempotency_key`; owner denied `/admin/dashboard` (`403`).
-- **No-JS context (`java_script_enabled=False`):** login + GET `/team`, `/team/new`, `/clients`, `/appointments`, `/billing` all returned `200`.
-- **Screenshots (fictitious data only):** `docs/screenshots/{dashboard_desktop_light,dashboard_desktop_dark,dashboard_mobile_390,team_desktop_light,team_after_create,team_mobile_390,agenda_desktop_light,billing_desktop_light}.png`.
+## 4. Real Browser Acceptance Suite — Playwright (`tests/browser/e2e.py`)
+Command:
+```sh
+uv run --with "playwright==1.58.0" python tests/browser/e2e.py --url http://127.0.0.1:8092 --email owner@e2e.local --password <pass> --screenshots docs/screenshots/after --db-container saas-estetica-test-db --db-name studio_e2e_accept
+```
+Result: **PASS** (exit `0`, disposable DB `studio_e2e_accept`, `152` fictitious clients incl. `Cliente 0140` and long name)
+- **Bug caught & fixed by Playwright:** After saving a form inside `#sheet-dialog` (client edit or billing payment), `dirtyDialogs` was not cleared so pressing `Escape` showed a spurious discard-changes prompt. Fixed via `clearDirtyDialog(dialog)` in `assets/js/dialog.js` and `assets/ui.js` (cleared only on `2xx` responses without `X-Error-Fragment: 1`). Re-run passed cleanly without workarounds.
+- **Journeys verified with `expect(...)` (no fixed flow sleeps):**
+  - **Team:** 10× modal open/close cycles → `1` POST `/team` request; dirty `Escape` → `#confirm-dialog` cancel keeps open; invalid submit → `aria-invalid` focused, email preserved, password cleared, `#team-count` unchanged; valid create → modal hidden, exact count `1`, `#team-count +1`, opener refocused, persists after reload; active filter + role edit drops row coherently keeping total count.
+  - **Combobox:** out-of-order delay (`A` slower than `B` → `B` wins); `ArrowDown+Enter` selects `Cliente 0140`; edit after selection fails `checkValidity()`; `Escape` closes listbox without closing modal; two independent comboboxes on `/_dev/components`.
+  - **Clients & Agenda:** modal create while filter active shows out-of-filter toast; sheet edit updates & closes cleanly; `409` conflict keeps modal open preserving `notes`, `start_time`, and selected client.
+  - **Billing unstable network:** simulated `500` on `POST /installments/*/payments` preserves the exact 32-hex `idempotency_key`; retry succeeds with zero duplicates, updated balance, and sheet closes cleanly on `Escape`.
+  - **Dashboard polling:** pending `/dashboard` polls `/dashboard/summary`; once ready in DB, polling stops with **0** extra requests over the next `6s`.
+  - **No-JS (`java_script_enabled=False`):** **completed** appointment booking via `/appointments/new` (`303` persisted) AND **completed** sale via `/sales/new` (`303` to `/sales/{id}` persisted).
+  - **Responsive, theme & zoom:** zero horizontal overflow at `320×800`, `390×844`, `768×1024`, `1440×900`, dark mode persistence, and **200% zoom** (`720px` reflow).
+- **Screenshots (fictitious data only):** `docs/screenshots/before/` and `docs/screenshots/after/`.
 
-## 5. Static Checks & Build
-- `go mod verify`: PASS (`all modules verified`)
-- `go vet ./...`: PASS
-- `go build -o NUL ./cmd/web`: PASS
-- `git diff --check`: PASS
+## 5. Static Checks, Build & Asset Budgets
+- `go mod verify`: **PASS** (`all modules verified`)
+- `go generate ./internal/platform/web`: **PASS**
+- `go vet ./...`: **PASS**
+- `go build -o NUL ./cmd/web`: **PASS**
+- `ui.css` gzip: **`5,500 B` (`5.37 KiB`)** — budget `<= 20 KiB`
+- Initial JS gzip total (`htmx.min.js`, `theme.js`, `ui.js`, `js/dialog.js`, `js/combobox.js`, `js/dashboard.js`): **`25,310 B` (`24.72 KiB`)** — budget `<= 30 KiB`
+- `git diff --check`: **PASS**
 
-## 6. Known Limitations / Deferred Verification
-- External production concerns (real TLS certs, VPS ARM64 load testing, real Google OIDC callback, real external SMTP/WhatsApp) remain intentionally out of local scope.
-- `internal/messaging` coverage (`37.9%`) reflects untested error paths of real network SMTP failures beyond the loopback capture test.
+## 6. Known Limitations / Out-of-Scope Items
+- Real TLS certs, ARM64 VPS load testing, real Google OIDC callback, and real external SMTP/WhatsApp delivery are intentionally outside local scope.
+- `internal/messaging` coverage (`37.9%`) omits real external SMTP failure modes beyond the loopback test.
+- Screen-reader walkthrough (NVDA/VoiceOver) has not been executed manually yet.

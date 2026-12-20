@@ -1,6 +1,7 @@
 import {
   acceptConfirm,
   bindDialogEvents,
+  clearDirtyDialog,
   closeAllDialogs,
   focusDialogContent,
   openConfirmForm,
@@ -125,6 +126,10 @@ document.addEventListener('htmx:afterSwap', event => {
   if (target && target.matches?.('[data-dialog-body]')) {
     const dialog = target.closest('dialog');
     if (dialog) {
+      const xhr = event.detail?.xhr;
+      if (xhr && xhr.status < 400 && xhr.getResponseHeader('X-Error-Fragment') !== '1') {
+        clearDirtyDialog(dialog);
+      }
       updateDialogTitle(dialog);
       openDialog(dialog, null);
     }

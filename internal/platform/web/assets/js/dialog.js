@@ -60,6 +60,10 @@ export function openDialog(dialog, trigger) {
   focusDialogContent(dialog);
 }
 
+export function clearDirtyDialog(dialog) {
+  if (dialog) dirtyDialogs.delete(dialog);
+}
+
 export function forceCloseDialog(dialog) {
   if (!dialog || !dialog.open) return;
   dirtyDialogs.delete(dialog);

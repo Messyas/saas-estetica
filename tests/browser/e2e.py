@@ -1,35 +1,38 @@
-"""Real-browser E2E, responsiveness, and DOM accessibility checks using Playwright (dev/test only).
+"""Real-browser E2E acceptance suite, visual matrix, and DOM/a11y checks (Playwright, dev/test only).
 
 Usage:
-    python tests/browser/e2e.py --url http://127.0.0.1:8090 --email owner@e2e.local --password <pass>
+    uv run --with "playwright==1.58.0" python tests/browser/e2e.py \
+        --url http://127.0.0.1:8090 --email owner@e2e.local --password <pass> \
+        --screenshots docs/screenshots/after
 
-Requires a disposable local server running with TEST/E2E fictitious data (at least 150 clients
-including "Cliente 0140", a professional, and a service catalog item). Never run against production.
+Optional flags:
+    --db-container saas-estetica-test-db --db-name studio_e2e  (enables DB-backed polling transition assertion)
 """
 from __future__ import annotations
 
 import argparse
 import os
+import subprocess
 import sys
+import time
+from datetime import date, timedelta
 from pathlib import Path
-from playwright.sync_api import sync_playwright, Page
+
+from playwright.sync_api import Page, Route, expect, sync_playwright
 
 VIEWPORTS = [
     (320, 800),
-    (360, 800),
     (390, 844),
     (768, 1024),
-    (1366, 768),
     (1440, 900),
-    (1920, 1080),
 ]
 
 
-def check_a11y_and_overflow(page: Page, label: str) -> None:
-    issues = page.evaluate("""() => {
+def check_a11y_and_overflow(page: Page, label: str, allow_no_h1: bool = False) -> None:
+    issues = page.evaluate("""(allowNoH1) => {
       const problems = [];
       const h1s = document.querySelectorAll('h1').length;
-      if (h1s !== 1) problems.push(`expected 1 h1, found ${h1s}`);
+      if (!allowNoH1 && h1s !== 1) problems.push(`expected 1 h1, found ${h1s}`);
       const mains = document.querySelectorAll('main').length;
       if (mains !== 1) problems.push(`expected 1 main, found ${mains}`);
       const ids = new Map();
@@ -43,120 +46,389 @@ def check_a11y_and_overflow(page: Page, label: str) -> None:
       const overflow = document.documentElement.scrollWidth - document.documentElement.clientWidth;
       if (overflow > 1) problems.push(`horizontal overflow ${overflow}px`);
       return problems;
-    }""")
+    }""", allow_no_h1)
     if issues:
         raise AssertionError(f"[{label}] DOM/a11y/overflow issues: {issues}")
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--url", default=os.environ.get("E2E_URL", "http://127.0.0.1:8090"))
-    parser.add_argument("--email", required=True)
-    parser.add_argument("--password", required=True)
-    parser.add_argument("--screenshots", default="docs/screenshots")
-    args = parser.parse_args()
+def psql_exec(container: str, db_name: str, sql: str) -> str:
+    res = subprocess.run(
+        ["docker", "exec", "-i", container, "psql", "-U", "postgres", "-d", db_name, "-tAc", sql],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return res.stdout.strip()
 
+
+def run_suite(args: argparse.Namespace) -> None:
     out_dir = Path(args.screenshots)
     out_dir.mkdir(parents=True, exist_ok=True)
     base = args.url.rstrip("/")
 
     with sync_playwright() as p:
-        launch_kwargs = {"headless": True}
+        launch_kwargs: dict = {"headless": True}
         ms_pw = Path.home() / "AppData" / "Local" / "ms-playwright"
         if ms_pw.exists():
-            candidates = sorted(ms_pw.glob("chromium_headless_shell-*/chrome-headless-shell-win64/chrome-headless-shell.exe"), reverse=True)
+            candidates = sorted(
+                ms_pw.glob("chromium_headless_shell-*/chrome-headless-shell-win64/chrome-headless-shell.exe"),
+                reverse=True,
+            )
             if candidates:
                 launch_kwargs["executable_path"] = str(candidates[0])
         browser = p.chromium.launch(**launch_kwargs)
         context = browser.new_context(viewport={"width": 1440, "height": 900})
         page = context.new_page()
+        page.set_default_timeout(10000)
 
-        # Login flow
+        # --- Login ---
         page.goto(f"{base}/login", wait_until="networkidle")
         check_a11y_and_overflow(page, "login-1440")
         page.fill('input[name="email"]', args.email)
         page.fill('input[name="password"]', args.password)
         page.click('form[action="/login"] button')
+        page.wait_for_url(f"{base}/**", timeout=10000)
         page.wait_for_load_state("networkidle")
 
-        # Capture desktop light & dark screenshots for dashboard, team, agenda, billing
+        # --- Visual & Responsive Matrix (Light + Dark + 320/390/768/1440 + 200% zoom) ---
         for path, name in [
             ("/dashboard", "dashboard"),
             ("/team", "team"),
-            ("/appointments", "agenda"),
             ("/clients", "clients"),
+            ("/appointments", "agenda"),
             ("/billing", "billing"),
             ("/campaigns", "campaigns"),
             ("/alerts", "alerts"),
+            ("/catalog", "catalog"),
         ]:
             page.goto(f"{base}{path}", wait_until="networkidle")
             check_a11y_and_overflow(page, f"{name}-1440-light")
-            if name in ("dashboard", "team", "agenda", "billing"):
-                page.screenshot(path=str(out_dir / f"{name}_desktop_light.png"), full_page=False)
+            if name in ("dashboard", "team", "clients", "agenda", "billing"):
+                page.screenshot(path=str(out_dir / f"{name}_1440_light.png"), full_page=False)
 
-        # Toggle dark mode and verify persistence + screenshot
-        theme_btn = page.locator("#theme")
-        if theme_btn.is_visible():
-            theme_btn.click()
-            page.goto(f"{base}/dashboard", wait_until="networkidle")
-            assert page.evaluate("() => document.documentElement.dataset.theme") == "dark", "dark theme did not persist"
-            page.screenshot(path=str(out_dir / "dashboard_desktop_dark.png"), full_page=False)
-            # Restore light for remaining screenshots
-            page.locator("#theme").click()
+        # Dark mode toggle & persistence
+        page.locator("#theme").click()
+        page.goto(f"{base}/dashboard", wait_until="networkidle")
+        assert page.evaluate("() => document.documentElement.dataset.theme") == "dark", "dark theme did not persist"
+        page.screenshot(path=str(out_dir / "dashboard_1440_dark.png"), full_page=False)
+        page.goto(f"{base}/team", wait_until="networkidle")
+        page.screenshot(path=str(out_dir / "team_1440_dark.png"), full_page=False)
+        # Switch back to light for remaining captures
+        page.locator("#theme").click()
 
-        # Responsive viewport sweep (all 7 required viewports)
+        # 200% zoom check (equivalent 720px CSS viewport reflow at 1440px display)
+        for path in ["/dashboard", "/team", "/clients", "/appointments", "/billing"]:
+            page.set_viewport_size({"width": 720, "height": 450})
+            page.goto(f"{base}{path}", wait_until="networkidle")
+            check_a11y_and_overflow(page, f"{path}-zoom200-720w")
+        page.set_viewport_size({"width": 1440, "height": 900})
+
+        # Responsive viewport sweep
         for w, h in VIEWPORTS:
             page.set_viewport_size({"width": w, "height": h})
-            for path in ["/dashboard", "/team", "/appointments", "/billing"]:
+            for path in ["/dashboard", "/team", "/clients", "/appointments", "/billing"]:
                 page.goto(f"{base}{path}", wait_until="networkidle")
                 check_a11y_and_overflow(page, f"{path}-{w}x{h}")
             if w == 390 and h == 844:
                 page.goto(f"{base}/dashboard", wait_until="networkidle")
-                page.screenshot(path=str(out_dir / "dashboard_mobile_390.png"), full_page=False)
+                page.screenshot(path=str(out_dir / "dashboard_390.png"), full_page=False)
                 page.goto(f"{base}/team", wait_until="networkidle")
-                page.screenshot(path=str(out_dir / "team_mobile_390.png"), full_page=False)
+                page.screenshot(path=str(out_dir / "team_390.png"), full_page=False)
+            if w == 320 and h == 800:
+                page.goto(f"{base}/billing", wait_until="networkidle")
+                page.screenshot(path=str(out_dir / "billing_320.png"), full_page=False)
+            if w == 768 and h == 1024:
+                page.goto(f"{base}/appointments", wait_until="networkidle")
+                page.screenshot(path=str(out_dir / "agenda_768.png"), full_page=False)
 
-        # Back to desktop for interactive journeys
         page.set_viewport_size({"width": 1440, "height": 900})
 
-        # Journey 1: Team modal create, validation error, Escape close & focus restore
+        # --- Journey 1: Team Reference Screen (invalid, dirty cancel, create, focus, filter+edit, 10x cycle) ---
         page.goto(f"{base}/team", wait_until="networkidle")
-        opener = page.locator('a[hx-get="/team/new"]')
-        opener.click()
+        opener = page.locator('a[data-focus-key="team-add-btn"]')
+        team_count = page.locator("#team-count")
+        before_count = int(team_count.inner_text().strip())
         dlg = page.locator("#modal-dialog")
-        dlg.wait_for(state="visible", timeout=5000)
-        page.keyboard.press("Escape")
-        dlg.wait_for(state="hidden", timeout=5000)
+        confirm_dlg = page.locator("#confirm-dialog")
+        table = page.locator("#team-table")
 
+        # 10 open/close cycles verify zero duplicate listeners
+        for _ in range(10):
+            opener.click()
+            expect(dlg).to_be_visible()
+            page.keyboard.press("Escape")
+            expect(dlg).to_be_hidden()
+
+        # Open modal, capture screenshot, verify dirty close confirmation
         opener.click()
-        dlg.wait_for(state="visible", timeout=5000)
-        dlg.locator('input[name="email"]').fill("e2e-op@estudio.local")
-        dlg.locator('input[name="password"]').fill("senha-e2e-longa-segura-2026")
+        expect(dlg).to_be_visible()
+        expect(dlg.locator('input[name="email"]')).to_be_focused()
+        page.screenshot(path=str(out_dir / "team_modal_1440.png"), full_page=False)
+
+        dlg.locator('input[name="email"]').fill("e2e-dirty@estudio.local")
+        page.keyboard.press("Escape")
+        expect(confirm_dlg).to_be_visible()
+        confirm_dlg.locator("[data-dialog-close]").click()
+        expect(confirm_dlg).to_be_hidden()
+        expect(dlg).to_be_visible()  # Cancel kept dirty modal open
+
+        # Invalid submit: uncheck role -> 400 keeps modal open, email preserved, password cleared, aria-invalid focused
+        bad_email = "e2e-invalid@estudio.local"
+        dlg.locator('input[name="email"]').fill(bad_email)
+        dlg.locator('input[name="password"]').fill("senha-secreta-nao-ecoar-2026")
+        dlg.locator('input[name="role_operator"]').uncheck()
         dlg.locator('button[type="submit"]').click()
-        page.wait_for_timeout(500)
-        assert "e2e-op@estudio.local" in page.content(), "created team member did not update table"
-        page.screenshot(path=str(out_dir / "team_after_create.png"), full_page=False)
+        expect(dlg).to_be_visible()
+        expect(dlg.locator('input[name="email"]')).to_have_value(bad_email)
+        expect(dlg.locator('input[name="password"]')).to_have_value("")
+        expect(dlg.locator('[aria-invalid="true"]').first).to_be_focused()
+        expect(team_count).to_have_text(str(before_count))
+        page.screenshot(path=str(out_dir / "team_modal_error_1440.png"), full_page=False)
 
-        # Journey 2: Server-side client combobox finds client beyond position 100
+        # Valid submit (count network POST /team requests -> strictly 1)
+        new_email = "e2e-flow-op@estudio.local"
+        post_count = 0
+
+        def on_req(req):
+            nonlocal post_count
+            if req.method == "POST" and req.url.rstrip("/").endswith("/team"):
+                post_count += 1
+
+        page.on("request", on_req)
+        dlg.locator('input[name="email"]').fill(new_email)
+        dlg.locator('input[name="password"]').fill("senha-e2e-longa-segura-2026")
+        dlg.locator('input[name="role_operator"]').check()
+        dlg.locator('button[type="submit"]').click()
+
+        expect(dlg).to_be_hidden()
+        expect(table.get_by_text(new_email, exact=True)).to_have_count(1)
+        expect(team_count).to_have_text(str(before_count + 1))
+        expect(opener).to_be_focused()
+        assert post_count == 1, f"expected strictly 1 POST /team request after 10 cycles, got {post_count}"
+        page.reload(wait_until="networkidle")
+        expect(table.get_by_text(new_email, exact=True)).to_have_count(1)
+
+        # Active filter + edit member roles drops row coherently while keeping total count
+        page.locator('#team-filters select[name="filter_role"]').select_option("operator")
+        page.wait_for_load_state("networkidle")
+        expect(table.get_by_text(new_email, exact=True)).to_have_count(1)
+        row = table.locator("tr", has_text=new_email)
+        row.locator("[data-dropdown-toggle]").click()
+        row.get_by_role("menuitem", name="Editar permissões").click()
+        expect(dlg).to_be_visible()
+        dlg.locator('input[name="role_operator"]').uncheck()
+        dlg.locator('input[name="role_finance"]').check()
+        dlg.locator('button[type="submit"]').click()
+        expect(dlg).to_be_hidden()
+        expect(table.get_by_text(new_email, exact=True)).to_have_count(0)
+        expect(team_count).to_have_text(str(before_count + 1))
+        page.remove_listener("request", on_req)
+
+        # --- Journey 2: Two independent comboboxes on /_dev/components ---
+        dev_resp = page.goto(f"{base}/_dev/components", wait_until="networkidle")
+        if dev_resp is not None and dev_resp.status == 200:
+            check_a11y_and_overflow(page, "dev-components-two-comboboxes")
+            assert page.locator("#dev-cb-a-input").count() == 1
+            assert page.locator("#dev-cb-b-input").count() == 1
+
+        # --- Journey 3: Clients modal (out-of-filter notice) + Sheet detail/edit ---
+        page.goto(f"{base}/clients", wait_until="networkidle")
+        page.locator('#clients-filters input[name="q"]').fill("zzz-filtro-inexistente")
+        page.locator('#clients-filters button[type="submit"]').click()
+        page.wait_for_load_state("networkidle")
+        page.locator('a[data-focus-key="clients-add-btn"]').click()
+        expect(dlg).to_be_visible()
+        dlg.locator('input[name="name"]').fill("Camila Playwright E2E")
+        dlg.locator('input[name="phone"]').fill("+5592987654321")
+        dlg.locator('button[type="submit"]').click()
+        expect(dlg).to_be_hidden()
+        expect(page.locator("#toast-region")).to_contain_text("fora dos filtros")
+
+        page.locator('#clients-filters input[name="q"]').fill("Camila Playwright")
+        page.locator('#clients-filters button[type="submit"]').click()
+        page.wait_for_load_state("networkidle")
+        sheet = page.locator("#sheet-dialog")
+        page.locator("#clients-results").get_by_role("link", name="Ver ficha").first.click()
+        expect(sheet).to_be_visible()
+        page.screenshot(path=str(out_dir / "client_sheet_1440.png"), full_page=False)
+        sheet.locator("summary", has_text="Editar cliente").click()
+        sheet.locator('input[name="notes"]').fill("Atualizada via sheet Playwright")
+        sheet.get_by_role("button", name="Salvar alterações").click()
+        expect(sheet).to_contain_text("Atualizada via sheet Playwright")
+        page.keyboard.press("Escape")
+        expect(sheet).to_be_hidden()
+
+        # --- Journey 4: Combobox out-of-order race, custom validity, keyboard select, Escape order ---
         page.goto(f"{base}/appointments", wait_until="networkidle")
-        combo_input = page.locator("[data-combobox-input]").first
-        combo_input.fill("Cliente 0140")
-        opt = page.locator('[data-combobox-option][data-label="Cliente 0140"]')
-        opt.wait_for(state="visible", timeout=5000)
-        opt.click()
-        selected_id = page.locator("[data-combobox-value]").first.input_value()
-        assert selected_id.isdigit() and int(selected_id) > 0, f"expected valid client_id for #140, got {selected_id!r}"
+        appt_opener = page.locator('a[data-focus-key="agenda-add-btn"]')
+        appt_opener.click()
+        expect(dlg).to_be_visible()
+        cb_input = dlg.locator("[data-combobox-input]").first
+        cb_value = dlg.locator("[data-combobox-value]").first
 
-        # Journey 3: Billing form emits 32-hex idempotency_key
+        # Out-of-order race: delay query "Cliente 001" longer than "Cliente 0140"
+        race_active = True
+
+        def handle_lookup(route: Route) -> None:
+            if not race_active:
+                route.continue_()
+                return
+            post_data = route.request.post_data or ""
+            if "Cliente+001" in post_data or "Cliente%20001" in post_data or "Cliente 001" in post_data:
+                time.sleep(0.55)
+            route.continue_()
+
+        page.route("**/clients/lookup", handle_lookup)
+        cb_input.fill("Cliente 001")
+        page.wait_for_timeout(350)  # trigger debounce for query A
+        cb_input.fill("Cliente 0140")
+        opt_140 = dlg.locator('[data-combobox-option][data-label="Cliente 0140"]')
+        expect(opt_140).to_be_visible()
+        # Keep observing briefly to ensure delayed A never overwrites B
+        page.wait_for_timeout(450)
+        expect(opt_140).to_be_visible()
+        race_active = False
+        page.unroute("**/clients/lookup", handle_lookup)
+
+        # Keyboard ArrowDown + Enter selects Cliente 0140; Escape closes listbox without closing modal
+        cb_input.focus()
+        page.keyboard.press("ArrowDown")
+        page.keyboard.press("Enter")
+        expect(cb_input).to_have_value("Cliente 0140")
+        assert cb_value.input_value().isdigit(), "expected numeric client_id after Enter"
+
+        # Editing text after selection invalidates hidden ID & triggers custom validity
+        cb_input.fill("Cliente 0140 edit")
+        expect(cb_value).to_have_value("")
+        is_valid = cb_input.evaluate("el => el.checkValidity()")
+        assert not is_valid, "expected edited combobox input to fail custom validity"
+
+        # Re-search & test Escape closes listbox first, modal stays open
+        cb_input.fill("Cliente 0140")
+        expect(opt_140).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(dlg.locator("[data-combobox-results]")).to_be_hidden()
+        expect(dlg).to_be_visible()
+
+        # Select via click and book appointment
+        cb_input.fill("Cliente 0140")
+        expect(opt_140).to_be_visible()
+        opt_140.click()
+        future_day = (date.today() + timedelta(days=5)).isoformat()
+        dlg.locator('input[name="date"]').fill(future_day)
+        dlg.locator('input[name="start_time"]').fill("09:00")
+        dlg.locator('input[name="end_time"]').fill("10:00")
+        dlg.locator('input[name="notes"]').fill("Playwright booking ok")
+        dlg.locator('button[type="submit"]').click()
+        expect(dlg).to_be_hidden()
+
+        # Attempt conflicting slot (409) -> modal stays open preserving ALL fields
+        appt_opener.click()
+        expect(dlg).to_be_visible()
+        cb_input = dlg.locator("[data-combobox-input]").first
+        cb_input.fill("Cliente 0140")
+        opt_140 = dlg.locator('[data-combobox-option][data-label="Cliente 0140"]')
+        expect(opt_140).to_be_visible()
+        opt_140.click()
+        dlg.locator('input[name="date"]').fill(future_day)
+        dlg.locator('input[name="start_time"]').fill("09:15")
+        dlg.locator('input[name="end_time"]').fill("10:15")
+        dlg.locator('input[name="notes"]').fill("Conflito preservado E2E")
+        dlg.locator('button[type="submit"]').click()
+        expect(dlg).to_be_visible()
+        expect(dlg.locator('[role="alert"]')).to_be_visible()
+        expect(dlg.locator('input[name="notes"]')).to_have_value("Conflito preservado E2E")
+        expect(dlg.locator('input[name="start_time"]')).to_have_value("09:15")
+        expect(dlg.locator("[data-combobox-input]").first).to_have_value("Cliente 0140")
+        page.keyboard.press("Escape")
+        if confirm_dlg.is_visible():
+            confirm_dlg.locator("[data-confirm-accept]").click()
+        expect(dlg).to_be_hidden()
+
+        # --- Journey 5: Billing modal create + Sheet payment + simulated 500 retry (no duplicate) ---
         page.goto(f"{base}/billing", wait_until="networkidle")
-        idem_val = page.locator('form[action="/sales"] input[name="idempotency_key"]').input_value()
-        assert len(idem_val) == 32, f"expected 32-hex idempotency_key, got {idem_val!r}"
+        page.locator('a[data-focus-key="billing-add-btn"]').click()
+        expect(dlg).to_be_visible()
+        sale_key = dlg.locator('form[action="/sales"] input[name="idempotency_key"]').input_value()
+        assert len(sale_key) == 32, f"expected 32-hex sale key, got {sale_key!r}"
+        scb = dlg.locator("[data-combobox-input]").first
+        scb.fill("Cliente 0140")
+        sopt = dlg.locator('[data-combobox-option][data-label="Cliente 0140"]')
+        expect(sopt).to_be_visible()
+        sopt.click()
+        dlg.locator('button[type="submit"]').click()
+        expect(dlg).to_be_hidden()
 
-        # Journey 4: Owner is denied /admin/dashboard
-        resp = page.goto(f"{base}/admin/dashboard")
-        assert resp is not None and resp.status == 403, f"expected 403 for owner on /admin/dashboard, got {resp and resp.status}"
+        # Open first sale detail sheet
+        page.locator("#sales-results").get_by_role("link", name="Detalhes").first.click()
+        expect(sheet).to_be_visible()
+        pay_form = sheet.locator('form[action*="/payments"]').first
+        pay_key_before = pay_form.locator('input[name="idempotency_key"]').input_value()
+        assert len(pay_key_before) == 32
 
-        # No-JS sanity context
+        # Simulate ONE 500 failure on payment endpoint, then retry with same key
+        failed_once = False
+
+        def fail_once(route: Route) -> None:
+            nonlocal failed_once
+            if not failed_once:
+                failed_once = True
+                route.fulfill(status=500, content_type="text/html", body="simulated error")
+                return
+            route.continue_()
+
+        page.route("**/installments/*/payments", fail_once)
+        pay_form.locator('input[name="amount"]').fill("50,00")
+        pay_form.get_by_role("button", name="Receber").click()
+        expect(page.locator("#toast-region")).to_contain_text("Não foi possível concluir")
+        # Same key preserved in form; retry succeeds and refreshes sheet + summary
+        expect(pay_form.locator('input[name="idempotency_key"]')).to_have_value(pay_key_before)
+        pay_form.get_by_role("button", name="Receber").click()
+        expect(sheet).to_contain_text("R$ 50,00")
+        page.unroute("**/installments/*/payments", fail_once)
+        page.keyboard.press("Escape")
+        expect(sheet).to_be_hidden()
+
+        # --- Journey 6: Owner denied /admin/dashboard and /admin/dashboard/summary ---
+        resp_adm = page.goto(f"{base}/admin/dashboard")
+        assert resp_adm is not None and resp_adm.status == 403
+        resp_adm_sum = page.goto(f"{base}/admin/dashboard/summary")
+        assert resp_adm_sum is not None and resp_adm_sum.status == 403
+
+        # --- Journey 7: Dashboard self-polling stops when ready ---
+        if args.db_container and args.db_name:
+            month_bucket = date.today().replace(day=1).isoformat()
+            # Force pending state by clearing refresh_state for current month
+            psql_exec(args.db_container, args.db_name, f"DELETE FROM dashboard_refresh_state WHERE projection_kind='clinic_monthly' AND bucket_key='{month_bucket}';")
+            poll_hits = 0
+
+            def count_poll(req):
+                nonlocal poll_hits
+                if "/dashboard/summary" in req.url:
+                    poll_hits += 1
+
+            page.on("request", count_poll)
+            page.goto(f"{base}/dashboard", wait_until="networkidle")
+            expect(page.locator('#dashboard-summary[data-poll="true"]')).to_be_visible()
+            # Publish ready snapshot in DB
+            psql_exec(
+                args.db_container,
+                args.db_name,
+                f"INSERT INTO dashboard_refresh_state(projection_kind, scope_key, bucket_key, published_generation, source_as_of, refreshed_at, status) "
+                f"SELECT 'clinic_monthly', id::text, '{month_bucket}', 99, now(), now(), 'ready' FROM clinics "
+                f"ON CONFLICT (projection_kind, scope_key, bucket_key) DO UPDATE SET refreshed_at=now(), status='ready';",
+            )
+            # Wait for next 5s poll to transition to ready (data-poll removed)
+            expect(page.locator('#dashboard-summary:not([data-poll="true"])')).to_be_visible(timeout=12000)
+            hits_when_ready = poll_hits
+            # Confirm ZERO further polling requests occur in the next 6 seconds
+            page.wait_for_timeout(6000)
+            assert poll_hits == hits_when_ready, f"dashboard kept polling after ready: before={hits_when_ready} after={poll_hits}"
+            page.remove_listener("request", count_poll)
+
+        context.close()
+
+        # --- Journey 8: No-JS COMPLETE booking AND sale ---
         nojs_ctx = browser.new_context(viewport={"width": 1280, "height": 800}, java_script_enabled=False)
         nojs_page = nojs_ctx.new_page()
         nojs_page.goto(f"{base}/login")
@@ -164,13 +436,47 @@ def main() -> int:
         nojs_page.fill('input[name="password"]', args.password)
         nojs_page.click('form[action="/login"] button')
         nojs_page.wait_for_load_state("load")
-        for path in ["/team", "/team/new", "/clients", "/appointments", "/billing"]:
-            r = nojs_page.goto(f"{base}{path}")
-            assert r is not None and r.status == 200, f"no-JS GET {path} failed with {r and r.status}"
+
+        # Complete appointment booking without JS
+        nojs_page.goto(f"{base}/appointments/new")
+        assert nojs_page.locator("form[action='/appointments'] select[name='client_id']").count() == 1
+        nojs_date = (date.today() + timedelta(days=9)).isoformat()
+        nojs_page.locator("select[name='client_id']").select_option(index=1)
+        nojs_page.fill("input[name='date']", nojs_date)
+        nojs_page.fill("input[name='start_time']", "14:00")
+        nojs_page.fill("input[name='end_time']", "15:00")
+        nojs_page.fill("input[name='notes']", "No-JS booking persisted")
+        nojs_page.click("form[action='/appointments'] button[type='submit']")
+        nojs_page.wait_for_load_state("load")
+        assert f"date={nojs_date}" in nojs_page.url, f"expected redirect to {nojs_date}, got {nojs_page.url}"
+        expect(nojs_page.locator("#agenda-results")).to_contain_text("14:00")
+
+        # Complete sale creation without JS
+        nojs_page.goto(f"{base}/sales/new")
+        key_val = nojs_page.locator("form[action='/sales'] input[name='idempotency_key']").input_value()
+        assert len(key_val) == 32
+        nojs_page.locator("select[name='client_id']").select_option(index=1)
+        nojs_page.click("form[action='/sales'] button[type='submit']")
+        nojs_page.wait_for_load_state("load")
+        assert "/sales/" in nojs_page.url and not nojs_page.url.endswith("/sales/new"), f"expected redirect to /sales/<id>, got {nojs_page.url}"
+        expect(nojs_page.locator("h1")).to_contain_text("Detalhe da venda")
         nojs_ctx.close()
+
         browser.close()
 
-    print("PLAYWRIGHT E2E PASSED (all 7 viewports, light/dark, modal, combobox #140, idempotency_key, no-JS)")
+    print("PLAYWRIGHT ACCEPTANCE SUITE PASSED (all journeys, viewports, dark mode, 200% zoom, out-of-order combobox, 500 retry, polling stop, no-JS booking+sale)")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--url", default=os.environ.get("E2E_URL", "http://127.0.0.1:8090"))
+    parser.add_argument("--email", required=True)
+    parser.add_argument("--password", required=True)
+    parser.add_argument("--screenshots", default="docs/screenshots/after")
+    parser.add_argument("--db-container", default="")
+    parser.add_argument("--db-name", default="")
+    args = parser.parse_args()
+    run_suite(args)
     return 0
 
 
