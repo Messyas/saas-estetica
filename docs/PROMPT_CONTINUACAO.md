@@ -6,11 +6,13 @@ Copie a partir da linha seguinte ou peça ao agente que execute este arquivo.
 
 Leia [Correções críticas](CORRECOES_CRITICAS.md) antes de implementar. O registro explica as decisões posteriores a 4f7cb86 e os testes que precisam continuar passando. Trate os itens anteriores já corrigidos como regressões a verificar.
 
-Leia [AGENTS.md](../AGENTS.md), o [checklist](ROADMAP.md) e os contratos vinculados. Confirme a HEAD, o estado da árvore, o baseline e o isolamento entre clínicas. Trabalhe no ID indicado pelo responsável. Na ausência de indicação, escolha o primeiro item P0 aplicável ainda aberto. Confira a evidência de R01.1 e avance para R01.2 se continuar pendente. Entregue uma fatia funcional por vez.
+Leia [AGENTS.md](../AGENTS.md), o [checklist](ROADMAP.md) e os contratos vinculados. Confirme a HEAD, o estado da árvore, o baseline e o isolamento entre clínicas. Trabalhe no ID indicado pelo responsável. Na ausência de indicação, escolha o primeiro item P0 aplicável ainda aberto. Confira as evidências de R01.1 e R01.2 e avance para R01.3 se continuar pendente. Entregue uma fatia funcional por vez.
 
-## Próxima entrega sugerida · R01.2
+## Próxima entrega sugerida · R01.3
 
-Organize a central da cliente em seções navegáveis, com o resumo como entrada. Preserve a próxima visita, o retorno, a parcela vencida autorizada e o agendamento contextual. Carregue uma seção de cada vez. Teste URL direta, HTML completo e parcial, histórico, teclado, ausência de JS, revogação e isolamento. Não crie abas vazias nem carregue todo o histórico, documentos ou fotos na primeira resposta. Leia [perfil e preferências](CLIENT_PROFILE.md) antes de incluir qualquer dado novo. A etapa não autoriza coleta de perfil ou uso de dados reais.
+Implemente a linha do tempo da cliente como seção sob demanda. Consulte a [navegação existente](MVP.md#central-da-cliente) e [paginação](TABLES.md). Comece pelos eventos operacionais e por vendas e baixas autorizadas. Mantenha os registros clínicos no prontuário. Não replique notas, fotos, documentos ou motivos clínicos no histórico comercial.
+
+Prove a ordenação determinística quando origens diferentes têm o mesmo horário e ID numérico. Aplique permissões antes da paginação. Vincule o cursor à clínica, cliente, filtros, direção e escopo de acesso. Verifique revogação entre páginas, sem duplicação, sem lacunas e sem N+1. Teste página completa, gaveta, navegação sem JS e retorno aos filtros. Meça SQL e volume de HTML com histórico grande.
 
 ## Método e evidências
 

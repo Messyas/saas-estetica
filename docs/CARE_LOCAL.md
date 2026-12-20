@@ -13,10 +13,24 @@
 docker compose exec db psql -U postgres -d studio -c "SELECT m.clinic_id, m.account_id, a.email FROM memberships m JOIN accounts a ON a.id=m.account_id WHERE m.active ORDER BY 1,2"
 ```
 
+## Navegação por caso
+
+Abra Atendimento na ficha da cliente e selecione um caso. O endereço base é `/clients/{id}/care?case={caso}`. Cada área consulta apenas os detalhes da seção escolhida, além do contexto da cliente, dos casos autorizados e da autorização atual. A leitura é auditada.
+
+| Área | Parâmetro adicional | Perfil |
+|---|---|---|
+| Anamnese e plano | Nenhum | Atribuído ou responsável |
+| Prontuário e histórico | section=entries | Atribuído ou responsável. Leitura bloqueia escrita. |
+| Antes e depois | gallery=1 | Colaboração ou responsável. Envio reservado à responsável. |
+| Documentos e assinatura | section=documents | Responsável |
+| Equipe do caso | section=team | Responsável |
+
+A restrição é validada no servidor. Uma pessoa sem atribuição não recupera o caso por URL salva. O modo de leitura é adicional às regras do perfil. Para abrir outro caso, selecione o nome na lista e escolha a seção no caso de destino.
+
 ## Jornada de verificação
 
 - Registrar duas queixas e selecionar tratamento prévio em uma delas. Com JavaScript, adicionar até 12 queixas e até 12 tratamentos por queixa. Sem JavaScript, o formulário oferece três blocos e um tratamento por bloco. Datas e duração relatadas são livres. Registrar dor zero ou deixar sem avaliação.
-- Selecionar o caso, atualizar o plano, incluir evolução com satisfação de 1 a 5 e registrar adendo. Notas anteriores permanecem no histórico. O plano tem controle de versão. Alterar o plano invalida termo pendente. O acompanhamento do mesmo caso usa novas evoluções.
+- Selecionar o caso, atualizar o plano, abrir Prontuário e incluir evolução com satisfação de 1 a 5 e registrar adendo. Notas anteriores permanecem no histórico. O plano tem controle de versão. Alterar o plano invalida termo pendente. O acompanhamento do mesmo caso usa novas evoluções.
 - Em Equipe do caso, a responsável pode conceder leitura ou colaboração e depois revogar. Abrir outra sessão para testar. A pessoa convidada precisa estar na lista local e na clínica. A leitora não recebe fotos ou termos. A colaboradora lê imagens e adiciona evolução. A responsável administra fotos, documentos e acesso. O botão Somente leitura é uma visualização adicional.
 - Incluir fotos fictícias em Antes, Durante ou Depois. Enviar até 32 JPEG ou PNG, 16 MiB e 32 MP por foto, 128 MiB por requisição. Aguardar a conversão ou clicar em Atualizar. A galeria mostra 12 itens por página e permite comparar dois na mesma página. O AVIF é uma cópia com perdas e o original é descartado após processamento. Consulte [formatos, fila e benchmark](CARE_MEDIA.md).
 - Revisar o nome, texto do termo e plano. Fechar as demais abas e usar um dispositivo de teste dedicado. Passar para assinatura encerra a sessão profissional atual no servidor. A tela isolada recebe uma credencial de uso único por até dez minutos. A cliente fictícia pode assinar com caneta, dedo ou mouse, recusar ou cancelar. Assinar exige JavaScript. Confirmar a decisão entrando novamente na conta. A tela lista os dez documentos mais recentes.
@@ -32,7 +46,7 @@ Categorias clínicas ficam separadas de campanhas. Preferências comerciais por 
 
 ## Verificação reproduzível
 
-Com PostgreSQL descartável em `TEST_DATABASE_URL`, executar a partir da raiz. A etapa de navegador exige Python com Playwright e Pillow, Chromium em `CHROMIUM_PATH` e, para a auditoria automática, `AXE_CORE_PATH` apontando para axe.min.js. As capturas de [desktop, celular e assinatura](screenshots/care/) usam dados sintéticos.
+Com PostgreSQL descartável em `TEST_DATABASE_URL`, executar a partir da raiz. A etapa de navegador exige Python com Playwright e Pillow, Chromium em `CHROMIUM_PATH` e, para a auditoria automática, `AXE_CORE_PATH` apontando para axe.min.js. As capturas históricas de [desktop, celular e assinatura](screenshots/care/) anteriores à divisão por seções usam dados sintéticos.
 
 ```sh
 go vet ./...

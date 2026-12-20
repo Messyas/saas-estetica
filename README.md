@@ -24,7 +24,7 @@ A documentação abaixo é o contrato de trabalho, não uma lista de funcionalid
 | [ESTRUTURA.md](docs/ESTRUTURA.md) | Caminhos locais, Sass e geração da demo |
 | [DEPLOY.md](docs/DEPLOY.md) | Infraestrutura futura manual, sem execução nesta tarefa |
 
-**Para delegar**, use o [prompt de continuação](docs/PROMPT_CONTINUACAO.md). Comece pelo primeiro item aplicável do [checklist](docs/ROADMAP.md), hoje R01.2, após conferir o baseline e o isolamento. Registre testes e limitações antes de avançar. Desenvolvimento local com dados fictícios, sem deploy.
+**Para delegar**, use o [prompt de continuação](docs/PROMPT_CONTINUACAO.md). Comece pelo primeiro item aplicável do [checklist](docs/ROADMAP.md), hoje R01.3, após conferir o baseline e o isolamento. Registre testes e limitações antes de avançar. Desenvolvimento local com dados fictícios, sem deploy.
 
 ## Estrutura e interface
 

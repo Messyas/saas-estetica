@@ -46,6 +46,21 @@ Preset proposto: falta só depois do início previsto, presença registrada na c
 
 **CL-02 – acompanhar mês.** Selecionar mês atual por padrão; buscar nome/contato sem colocar PII na URL; combinar filtros por profissional, comparecimento, compra, inadimplência e situação do contato. Mostrar última visita, próxima reserva, presença no período, se comprou, valor comprado, saldo em aberto e último contato. Para lista mensal, saldo é posição na data de corte do mês (ou agora, se mês atual), detalhar vencido e a vencer. Se o mês é futuro, não mostrar dados como realizados. Presença pela data da chegada e compra pela data da venda confirmada com líquido positivo. Não confundir pagamento com compra. Incluir “veio e não comprou”, “comprou e ainda não veio”, “sem compra” e “faltou”. Detalhar origem do dado. Clientes sem atividade também aparecem, se ativos e elegíveis. Paginação e ordenação estáveis.
 
+### Central da cliente
+
+A página /clients/{id} e o fragmento /clients/{id}/detail usam o mesmo parâmetro de consulta `section`. Cada clique revalida a sessão e o acesso à clínica. A página completa usa links nativos. Na lista, HTMX substitui o conteúdo da gaveta e preserva os filtros. O histórico do navegador continua pertencendo à página que abriu a gaveta.
+
+| Seção | Conteúdo solicitado | Acesso |
+|---|---|---|
+| overview ou ausência | Próxima visita e pendências por papel. Sem formulário, histórico ou vendas recentes. | Membro ativo |
+| profile | Cadastro, observações e retorno. Edição, alertas de duplicidade e opções de profissionais para operação. | Membro ativo, escrita por operação |
+| visits | Dez agendamentos mais recentes por início e ID | Membro ativo |
+| communication | Canal preferido e situação do aceite comercial existente | Membro ativo |
+| finance | Dez vendas mais recentes | Financeiro ou responsável da clínica |
+| packages | Dez pacotes mais recentes e saldo de sessões | Financeiro ou responsável da clínica |
+
+Parâmetro desconhecido resulta em 400. Subseção financeira sem papel resulta em 403. O resumo consulta a pendência de pagamento somente com permissão. Histórico unificado e paginação ampliada permanecem em R01.3. A entrada de [atendimento](CARE_LOCAL.md) é independente e só aparece quando o módulo está habilitado para a conta. Não adicionar respostas da anamnese à ficha comercial.
+
 ### Extensão de perfil opcional · R01.5, R04.9, R09.7 e R09.8
 
 Antes de alterar cadastro, campanha ou relatório, aplicar a [especificação de perfil e preferências](CLIENT_PROFILE.md). O modelo atual de canal e aceite geral não representa autorização granular. Não preencher preferências de clientes antigos por inferência. A nova segmentação permanece em planejamento.

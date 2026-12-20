@@ -1,6 +1,6 @@
 # Checklist de entrega do Estúdio
 
-Revisão de 20/12/2026 sobre [3db0bc3](https://github.com/Messyas/saas-estetica/commit/3db0bc30c617e5c0366fc1caf2acc33f689b10a0). O MVP local já cobre a gestão comercial básica. O atendimento permanece em demonstração com dados fictícios. **Próxima entrega sugerida: R01.2, seções sob demanda na central da cliente.**
+Revisão de 20/12/2026 sobre [3db0bc3](https://github.com/Messyas/saas-estetica/commit/3db0bc30c617e5c0366fc1caf2acc33f689b10a0). O MVP local já cobre a gestão comercial básica. O atendimento permanece em demonstração com dados fictícios. **Próxima entrega sugerida: R01.3, linha do tempo com paginação por cursor.**
 
 Este é o índice de trabalho. O [MVP](MVP.md) define o contrato funcional e a [implementação](IMPLEMENTATION.md) registra as dependências. R01–R13 identificam as prioridades desta revisão. As fases originais e C0–C6 continuam identificando os pré-requisitos. P0 é o núcleo da jornada, P1 reúne extensões e preparação operacional, P2 cobre evolução comercial. As extensões são propostas, sem ampliar automaticamente os requisitos do piloto.
 
@@ -55,7 +55,7 @@ flowchart TD
 [CL-01, CL-02, TABLE, PAGE, LAZY](MVP.md) · [Tabelas](TABLES.md) · [Atendimento](ATENDIMENTO.md)
 
 - [x] R01.1 [Evidência local](TEST_REPORT.md#r011). Evoluir a ficha existente em /clients/{id}. Mostrar próxima visita, pendências autorizadas e ações rápidas. Testar perfis comercial, financeiro e clínico, cliente arquivada, acesso cruzado e estado vazio. Nenhum dado clínico deve aparecer no HTML comercial.
-- [ ] R01.2 Organizar visão geral, dados pessoais, histórico, atendimentos, anamnese, prontuários, fotos, documentos, financeiro, pacotes e comunicação. Cada seção secundária deve ter URL navegável, autorização no servidor e carregamento sob demanda.
+- [x] R01.2 [Evidência local](TEST_REPORT.md#r012). Organizar visão geral, dados pessoais, histórico, atendimentos, anamnese, prontuários, fotos, documentos, financeiro, pacotes e comunicação. Cada seção secundária deve ter URL navegável, autorização no servidor e carregamento sob demanda.
 - [ ] R01.3 Unificar a linha do tempo com autoria, origem, data local e cursor estável. Verificar eventos simultâneos, retorno à lista, filtros e histórico sem JS. Medir consultas e impedir N+1.
 - [ ] R01.4 Mostrar compras do mês, sessões disponíveis, vencimentos e preferências apenas a quem tem permissão. Distinguir presença de pagamento e de compra.
 - [ ] R01.5 Criar seção opcional de [preferências e perfil](CLIENT_PROFILE.md) após R04.9. Separar interesses, horários, canal e tratamento. Aceitar recusa e cadastro sem respostas. Não expor dados no resumo.
@@ -197,5 +197,5 @@ Proposta de extensão de [CAT-01 e FIN](MVP.md). Definir regras de unidade, esto
 
 1. Ler [instruções](../AGENTS.md) e [prompt de continuação](PROMPT_CONTINUACAO.md). Escolher um ID e conferir a versão atual. Se já houver implementação, testar a lacuna antes de alterar.
 2. Escrever o cenário de aceitação, reproduzir a falha, implementar a menor entrega completa e refatorar. Executar [testes transversais](TESTING.md) e a matriz do domínio.
-3. Registrar, por exemplo, `R01.2 | PARTIAL | SHA | teste e resultado | limitação | próxima ação`. Substituir os campos por evidência real. Manter a caixa aberta enquanto houver requisito obrigatório sem prova.
+3. Registrar, por exemplo, `R01.3 | PARTIAL | SHA | teste e resultado | limitação | próxima ação`. Substituir os campos por evidência real. Manter a caixa aberta enquanto houver requisito obrigatório sem prova.
 4. Atualizar este documento e os contratos afetados na mesma entrega. A próxima pessoa deve encontrar a pendência pelo ID sem depender do histórico de conversa.

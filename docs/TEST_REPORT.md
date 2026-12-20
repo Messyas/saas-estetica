@@ -92,3 +92,21 @@ CGO_ENABLED=0 go build -tags nodynamic -o /tmp/profweb ./cmd/web
 ```
 
 A consulta da próxima visita é independente do histórico. A consulta financeira só roda para perfis autorizados e aponta a primeira parcela vencida com saldo. Medir planos e consultas do conjunto ao separar as seções em R01.2. Os campos de perfil comercial continuam em especificação.
+
+## R01.2
+
+[Implementação 2aab07e](https://github.com/Messyas/saas-estetica/commit/2aab07e60e44f21f2272b95ad6d78a62acf8f6da) · [Mapa da ficha](MVP.md#central-da-cliente) · [Navegação por caso](CARE_LOCAL.md#navegação-por-caso)
+
+- RED em TestClientsMonthlyTrackingHTTPAndRoleGating e TestCareJourney. O resumo incluía vendas e a anamnese incluía evoluções de outra seção.
+- GREEN com PostgreSQL descartável. Testes de página e fragmento verificaram que o resumo exclui observações e edição, que o cadastro continua a exibi-las e que as seções financeiras recusam acesso sem permissão. TestLayoutContracts passou a montar explicitamente o cadastro. TestCareJourney verifica acesso por caso, leitura restrita de documentos e fotos e URL salva após revogação.
+- Playwright e Chromium passaram em TestBrowserAcceptance e TestCareBrowser. Exercitados edição em gaveta, cancelamento da troca com texto pendente, teclado, recarga, voltar, celular, HTML sem JS, galeria e assinatura de demonstração. Verificações automáticas com axe nos estados capturados. Sem validação manual em tablet físico ou leitor de tela.
+- CSS inicial 9.542 bytes e JS inicial 28.852 bytes, gzip Go em nível máximo por arquivo, inventário do teste de escala. Não foi repetido o benchmark de latência. Histórico de agendamentos, vendas e pacotes limitado aos dez registros recentes em cada seção. Linha do tempo unificada ainda pendente.
+
+Comandos aprovados com o ambiente de testes configurado e bancos descartáveis separados para suites simultâneas.
+
+```sh
+go vet ./...
+go test -tags nodynamic -race -count=1 -shuffle=on ./...
+RUN_BROWSER=1 go test -tags nodynamic -count=1 -timeout=5m -v ./internal/platform/web -run '^(TestBrowserAcceptance|TestCareBrowser)$'
+CGO_ENABLED=0 go build -tags nodynamic -o /tmp/secweb ./cmd/web
+```
