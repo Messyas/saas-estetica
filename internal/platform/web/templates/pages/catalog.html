@@ -1,14 +1,20 @@
 {{define "catalog"}}
 <div class="page-header">
   <div class="page-header__titles">
-    <small>Gestão · Configuração</small>
     <h1>Catálogo</h1>
   </div>
+  {{if .Roles.Owner}}
+    <div class="page-header__actions">
+      <a class="button button--quiet button--sm" href="#nova-profissional">Nova profissional</a>
+      <a class="button button--primary button--sm" href="#novo-item">Novo item</a>
+    </div>
+  {{end}}
 </div>
 {{template "feedback" .}}
 <section class="panel stack" aria-labelledby="professionals-heading">
   <div class="table-toolbar">
     <h2 id="professionals-heading">Profissionais</h2>
+    <span class="badge badge--count">{{len .Professionals}}</span>
   </div>
   {{if .Professionals}}
     <div class="data-table-wrap">
@@ -16,7 +22,7 @@
         <caption>Profissionais cadastradas na clínica</caption>
         <thead>
           <tr>
-            <th scope="col">Nome</th>
+            <th scope="col">Profissional</th>
             <th scope="col">Situação</th>
             {{if .Roles.Owner}}<th scope="col" class="data-table__actions">Ação</th>{{end}}
           </tr>
@@ -24,7 +30,12 @@
         <tbody>
           {{range .Professionals}}
             <tr>
-              <td data-label="Nome"><span class="data-table__primary"><bdi>{{.Name}}</bdi></span></td>
+              <td data-label="Profissional">
+                <div class="person-cell">
+                  <span class="avatar avatar--sm" aria-hidden="true">{{nameInitials .Name}}</span>
+                  <span class="data-table__primary"><bdi>{{.Name}}</bdi></span>
+                </div>
+              </td>
               <td data-label="Situação"><span class="badge" data-state="{{if .Active}}confirmed{{else}}cancelled{{end}}">{{if .Active}}Ativa{{else}}Arquivada{{end}}</span></td>
               {{if $.Roles.Owner}}
                 <td data-label="Ação" class="data-table__actions">
@@ -40,19 +51,19 @@
       </table>
     </div>
   {{else}}
-    <div class="empty stack">
+    <div class="empty">
       <h3>Nenhuma profissional cadastrada</h3>
       <p>Cadastre as profissionais para habilitar agendamentos e vendas.</p>
     </div>
   {{end}}
   {{if .Roles.Owner}}
-    <details class="disclosure">
+    <details id="nova-profissional" class="disclosure"{{if not .Professionals}} open{{end}}>
       <summary>Adicionar profissional</summary>
       <form class="form" method="post" action="/catalog/professionals">
         <label class="field">Nome
-          <input name="name" required maxlength="160">
+          <input name="name" required maxlength="160" placeholder="Ex.: Dra. Carolina Mendes">
         </label>
-        <button class="button button--primary" type="submit">Salvar profissional</button>
+        <div><button class="button button--primary button--sm" type="submit">Salvar profissional</button></div>
       </form>
     </details>
   {{end}}
@@ -60,6 +71,7 @@
 <section class="panel stack" aria-labelledby="items-heading">
   <div class="table-toolbar">
     <h2 id="items-heading">Serviços, produtos e pacotes</h2>
+    <span class="badge badge--count">{{len .CatalogItems}}</span>
   </div>
   {{if .CatalogItems}}
     <div class="data-table-wrap">
@@ -79,9 +91,9 @@
           {{range .CatalogItems}}
             <tr>
               <td data-label="Item"><span class="data-table__primary"><bdi>{{.Name}}</bdi></span></td>
-              <td data-label="Tipo">{{if eq .Kind "service"}}Serviço{{else if eq .Kind "product"}}Produto{{else}}Pacote{{end}}</td>
+              <td data-label="Tipo"><span class="badge badge--plain">{{if eq .Kind "service"}}Serviço{{else if eq .Kind "product"}}Produto{{else}}Pacote{{end}}</span></td>
               <td data-label="Preço" class="data-table__num">{{moneyBRL .PriceCents}}</td>
-              <td data-label="Detalhe">{{if eq .Kind "service"}}{{.DurationMinutes}} min{{else if eq .Kind "package"}}{{.SessionCount}} sessões{{else}}—{{end}}</td>
+              <td data-label="Detalhe" class="nowrap tnum">{{if eq .Kind "service"}}{{.DurationMinutes}} min{{else if eq .Kind "package"}}{{.SessionCount}} sessões{{else}}—{{end}}</td>
               <td data-label="Situação"><span class="badge" data-state="{{if .Active}}confirmed{{else}}cancelled{{end}}">{{if .Active}}Ativo{{else}}Arquivado{{end}}</span></td>
               {{if $.Roles.Owner}}
                 <td data-label="Ação" class="data-table__actions">
@@ -97,35 +109,39 @@
       </table>
     </div>
   {{else}}
-    <div class="empty stack">
+    <div class="empty">
       <h3>Nenhum item cadastrado</h3>
       <p>Adicione serviços, produtos ou pacotes para começar a vender.</p>
     </div>
   {{end}}
   {{if .Roles.Owner}}
-    <details class="disclosure">
+    <details id="novo-item" class="disclosure"{{if not .CatalogItems}} open{{end}}>
       <summary>Adicionar item ao catálogo</summary>
-      <form class="form" method="post" action="/catalog/items">
-        <label class="field">Tipo
-          <select name="kind">
-            <option value="service">Serviço</option>
-            <option value="product">Produto</option>
-            <option value="package">Pacote</option>
-          </select>
-        </label>
-        <label class="field">Nome
-          <input name="name" required maxlength="160">
-        </label>
-        <label class="field">Preço (R$)
-          <input name="price" placeholder="180,00" required>
-        </label>
-        <label class="field">Duração em minutos (obrigatório para serviço)
-          <input type="number" name="duration_minutes" min="0" value="0">
-        </label>
-        <label class="field">Sessões (obrigatório para pacote)
-          <input type="number" name="session_count" min="0" value="0">
-        </label>
-        <button class="button button--primary" type="submit">Salvar item</button>
+      <form class="form form--wide" method="post" action="/catalog/items">
+        <div class="form-grid">
+          <label class="field">Tipo
+            <select name="kind">
+              <option value="service">Serviço</option>
+              <option value="product">Produto</option>
+              <option value="package">Pacote</option>
+            </select>
+          </label>
+          <label class="field">Nome
+            <input name="name" required maxlength="160">
+          </label>
+          <label class="field">Preço (R$)
+            <input name="price" placeholder="180,00" required>
+          </label>
+        </div>
+        <div class="form-grid">
+          <label class="field">Duração em minutos (serviço)
+            <input type="number" name="duration_minutes" min="0" value="0">
+          </label>
+          <label class="field">Sessões (pacote)
+            <input type="number" name="session_count" min="0" value="0">
+          </label>
+        </div>
+        <div><button class="button button--primary button--sm" type="submit">Salvar item</button></div>
       </form>
     </details>
   {{end}}

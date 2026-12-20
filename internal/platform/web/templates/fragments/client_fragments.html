@@ -1,60 +1,6 @@
 {{define "client-results"}}
-<div id="clients-results" class="stack">
-  {{if .ClientTrackingRows}}
-    <div class="data-table-wrap">
-      <table class="data-table">
-        <caption>Clientes no período {{.ClientTracking.Month}}</caption>
-        <thead>
-          <tr>
-            <th scope="col"{{if eq .ClientTracking.Sort "name"}} aria-sort="ascending"{{end}}>Nome</th>
-            <th scope="col">Contato</th>
-            <th scope="col">Última visita</th>
-            <th scope="col">Próxima reserva</th>
-            <th scope="col">No mês</th>
-            {{if or .Roles.Owner .Roles.Finance}}
-              <th scope="col" class="data-table__num">Comprado</th>
-              <th scope="col" class="data-table__num">Saldo aberto</th>
-            {{end}}
-            <th scope="col">Último contato</th>
-            <th scope="col" class="data-table__actions">Ações</th>
-          </tr>
-        </thead>
-        <tbody>
-          {{range .ClientTrackingRows}}
-            <tr data-client-row="{{.ID}}">
-              <td data-label="Nome"><span class="data-table__primary"><bdi>{{.Name}}</bdi></span>{{if not .Active}} <span class="badge" data-state="cancelled">Arquivado</span>{{end}}</td>
-              <td data-label="Contato">{{if .PhoneE164}}{{.PhoneE164}}{{else if .Email}}{{.Email}}{{else}}—{{end}}</td>
-              <td data-label="Última visita">{{.LastVisitLabel}}</td>
-              <td data-label="Próxima reserva">{{.NextApptLabel}}</td>
-              <td data-label="No mês">
-                {{if $.ClientTracking.IsFuture}}—{{else}}
-                  {{if .CameInMonth}}Compareceu{{else if .NoShowInMonth}}Faltou{{else}}Sem presença{{end}} · {{if .BoughtInMonth}}Comprou{{else}}Sem compra{{end}}
-                {{end}}
-              </td>
-              {{if or $.Roles.Owner $.Roles.Finance}}
-                <td data-label="Comprado" class="data-table__num">{{if $.ClientTracking.IsFuture}}—{{else}}{{moneyBRL .PurchasedCents}}{{end}}</td>
-                <td data-label="Saldo aberto" class="data-table__num">{{if $.ClientTracking.IsFuture}}—{{else}}{{moneyBRL .OpenBalanceCents}}{{if gt .OverdueCents 0}}<span class="data-table__sub">vencido {{moneyBRL .OverdueCents}}</span>{{end}}{{if gt .UpcomingCents 0}}<span class="data-table__sub">a vencer {{moneyBRL .UpcomingCents}}</span>{{end}}{{end}}</td>
-              {{end}}
-              <td data-label="Último contato">{{.LastContactLabel}}</td>
-              <td data-label="Ações" class="data-table__actions">
-                <a class="button button--sm button--quiet" href="/clients/{{.ID}}"
-                   data-focus-key="client-detail-{{.ID}}"
-                   hx-get="/clients/{{.ID}}/detail"
-                   hx-target="#sheet-dialog [data-dialog-body]"
-                   hx-swap="innerHTML">Ver ficha</a>
-              </td>
-            </tr>
-          {{end}}
-        </tbody>
-      </table>
-    </div>
-    {{template "pagination" .}}
-  {{else}}
-    <div class="empty stack">
-      <h3>Nenhum cliente encontrado</h3>
-      <p>{{if or .ClientTrackingFilter.Query (ne .ClientTrackingFilter.Status "active") (and .ClientTrackingFilter.Activity (ne .ClientTrackingFilter.Activity "all"))}}Nenhum registro corresponde aos filtros atuais.{{else}}Cadastre o primeiro cliente para iniciar os agendamentos.{{end}}</p>
-    </div>
-  {{end}}
+<div id="clients-results" class="stack stack--md">
+  {{template "client-results-inner" .}}
 </div>
 {{end}}
 
@@ -129,20 +75,27 @@
 {{end}}
 
 {{define "client-results-oob"}}
-<div id="clients-results" hx-swap-oob="outerHTML" class="stack">
+<div id="clients-results" hx-swap-oob="outerHTML" class="stack stack--md">
   {{template "client-results-inner" .}}
 </div>
 {{end}}
 
 {{define "client-results-inner"}}
+  {{if or .ClientTrackingFilter.Query (and .ClientTrackingFilter.Activity (ne .ClientTrackingFilter.Activity "all")) (and .ClientTrackingFilter.Overdue (ne .ClientTrackingFilter.Overdue "all")) (and .ClientTrackingFilter.Status (ne .ClientTrackingFilter.Status "active"))}}
+    <div class="cluster" aria-label="Filtros ativos">
+      {{if .ClientTrackingFilter.Query}}<a class="filter-chip" href="/clients">Busca ativa <span class="filter-chip__x" aria-hidden="true">×</span></a>{{end}}
+      {{if and .ClientTrackingFilter.Activity (ne .ClientTrackingFilter.Activity "all")}}<a class="filter-chip" href="/clients">Atividade filtrada <span class="filter-chip__x" aria-hidden="true">×</span></a>{{end}}
+      {{if and .ClientTrackingFilter.Overdue (ne .ClientTrackingFilter.Overdue "all")}}<a class="filter-chip" href="/clients">Com vencido <span class="filter-chip__x" aria-hidden="true">×</span></a>{{end}}
+      {{if and .ClientTrackingFilter.Status (ne .ClientTrackingFilter.Status "active")}}<a class="filter-chip" href="/clients">Situação: {{.ClientTrackingFilter.Status}} <span class="filter-chip__x" aria-hidden="true">×</span></a>{{end}}
+    </div>
+  {{end}}
   {{if .ClientTrackingRows}}
     <div class="data-table-wrap">
       <table class="data-table">
         <caption>Clientes no período {{.ClientTracking.Month}}</caption>
         <thead>
           <tr>
-            <th scope="col"{{if eq .ClientTracking.Sort "name"}} aria-sort="ascending"{{end}}>Nome</th>
-            <th scope="col">Contato</th>
+            <th scope="col"{{if eq .ClientTracking.Sort "name"}} aria-sort="ascending"{{end}}>Cliente</th>
             <th scope="col">Última visita</th>
             <th scope="col">Próxima reserva</th>
             <th scope="col">No mês</th>
@@ -150,27 +103,41 @@
               <th scope="col" class="data-table__num">Comprado</th>
               <th scope="col" class="data-table__num">Saldo aberto</th>
             {{end}}
-            <th scope="col">Último contato</th>
             <th scope="col" class="data-table__actions">Ações</th>
           </tr>
         </thead>
         <tbody>
           {{range .ClientTrackingRows}}
             <tr data-client-row="{{.ID}}">
-              <td data-label="Nome"><span class="data-table__primary"><bdi>{{.Name}}</bdi></span>{{if not .Active}} <span class="badge" data-state="cancelled">Arquivado</span>{{end}}</td>
-              <td data-label="Contato">{{if .PhoneE164}}{{.PhoneE164}}{{else if .Email}}{{.Email}}{{else}}—{{end}}</td>
-              <td data-label="Última visita">{{.LastVisitLabel}}</td>
-              <td data-label="Próxima reserva">{{.NextApptLabel}}</td>
+              <td data-label="Cliente">
+                <div class="person-cell">
+                  <span class="avatar avatar--sm" aria-hidden="true">{{nameInitials .Name}}</span>
+                  <div class="person-cell__body">
+                    <span class="data-table__primary"><bdi>{{.Name}}</bdi>{{if not .Active}} <span class="badge" data-state="cancelled">Arquivado</span>{{end}}</span>
+                    <span class="data-table__sub tnum">{{if .PhoneE164}}{{.PhoneE164}}{{if .Email}} · {{.Email}}{{end}}{{else if .Email}}{{.Email}}{{else}}Sem contato cadastrado{{end}}</span>
+                  </div>
+                </div>
+              </td>
+              <td data-label="Última visita" class="nowrap tnum">{{.LastVisitLabel}}</td>
+              <td data-label="Próxima reserva" class="nowrap tnum">{{.NextApptLabel}}</td>
               <td data-label="No mês">
                 {{if $.ClientTracking.IsFuture}}—{{else}}
-                  {{if .CameInMonth}}Compareceu{{else if .NoShowInMonth}}Faltou{{else}}Sem presença{{end}} · {{if .BoughtInMonth}}Comprou{{else}}Sem compra{{end}}
+                  <div class="cluster">
+                    {{if .CameInMonth}}<span class="badge" data-state="confirmed">Compareceu</span>{{else if .NoShowInMonth}}<span class="badge" data-state="cancelled">Faltou</span>{{else}}<span class="badge badge--plain">Sem visita</span>{{end}}
+                    {{if .BoughtInMonth}}<span class="badge" data-state="info">Comprou</span>{{end}}
+                  </div>
                 {{end}}
               </td>
               {{if or $.Roles.Owner $.Roles.Finance}}
                 <td data-label="Comprado" class="data-table__num">{{if $.ClientTracking.IsFuture}}—{{else}}{{moneyBRL .PurchasedCents}}{{end}}</td>
-                <td data-label="Saldo aberto" class="data-table__num">{{if $.ClientTracking.IsFuture}}—{{else}}{{moneyBRL .OpenBalanceCents}}{{if gt .OverdueCents 0}}<span class="data-table__sub">vencido {{moneyBRL .OverdueCents}}</span>{{end}}{{if gt .UpcomingCents 0}}<span class="data-table__sub">a vencer {{moneyBRL .UpcomingCents}}</span>{{end}}{{end}}</td>
+                <td data-label="Saldo aberto" class="data-table__num">
+                  {{if $.ClientTracking.IsFuture}}—{{else}}
+                    {{moneyBRL .OpenBalanceCents}}
+                    {{if gt .OverdueCents 0}}<span class="data-table__sub kpi-cell__meta--danger">vencido {{moneyBRL .OverdueCents}}</span>{{end}}
+                    {{if gt .UpcomingCents 0}}<span class="data-table__sub">a vencer {{moneyBRL .UpcomingCents}}</span>{{end}}
+                  {{end}}
+                </td>
               {{end}}
-              <td data-label="Último contato">{{.LastContactLabel}}</td>
               <td data-label="Ações" class="data-table__actions">
                 <a class="button button--sm button--quiet" href="/clients/{{.ID}}"
                    data-focus-key="client-detail-{{.ID}}"
@@ -185,7 +152,7 @@
     </div>
     {{template "pagination" .}}
   {{else}}
-    <div class="empty stack">
+    <div class="empty">
       <h3>Nenhum cliente encontrado</h3>
       <p>{{if or .ClientTrackingFilter.Query (ne .ClientTrackingFilter.Status "active") (and .ClientTrackingFilter.Activity (ne .ClientTrackingFilter.Activity "all"))}}Nenhum registro corresponde aos filtros atuais.{{else}}Cadastre o primeiro cliente para iniciar os agendamentos.{{end}}</p>
     </div>

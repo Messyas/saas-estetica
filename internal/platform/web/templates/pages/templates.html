@@ -1,8 +1,10 @@
 {{define "templates"}}
 <div class="page-header">
   <div class="page-header__titles">
-    <small>Relacionamento · Comunicação</small>
     <h1>Modelos de mensagem</h1>
+  </div>
+  <div class="page-header__actions">
+    <a class="button button--primary button--sm" href="#novo-modelo">Novo modelo</a>
   </div>
 </div>
 {{template "feedback" .}}
@@ -14,6 +16,7 @@
   {{if .MessageTemplates}}
     <div class="data-table-wrap">
       <table class="data-table">
+        <caption>Modelos de comunicação</caption>
         <thead>
           <tr>
             <th scope="col">Título</th>
@@ -26,8 +29,8 @@
           {{range .MessageTemplates}}
             <tr>
               <td data-label="Título"><span class="data-table__primary"><bdi>{{.Title}}</bdi></span></td>
-              <td data-label="Canal">{{.Channel}}</td>
-              <td data-label="Versão">v{{.Version}}</td>
+              <td data-label="Canal"><span class="badge badge--plain">{{if eq .Channel "whatsapp"}}WhatsApp{{else if eq .Channel "email"}}E-mail{{else}}{{.Channel}}{{end}}</span></td>
+              <td data-label="Versão" class="tnum">v{{.Version}}</td>
               <td data-label="Texto"><bdi>{{.Body}}</bdi></td>
             </tr>
           {{end}}
@@ -38,8 +41,8 @@
     <div class="empty"><p>Nenhum modelo cadastrado ainda.</p></div>
   {{end}}
 </section>
-<section class="panel stack" aria-labelledby="new-template-heading">
-  <details class="disclosure">
+<section id="novo-modelo" class="panel stack" aria-labelledby="new-template-heading">
+  <details class="disclosure"{{if not .MessageTemplates}} open{{end}}>
     <summary id="new-template-heading">Novo modelo</summary>
     <form class="form" method="post" action="/templates">
       <label class="field">Título
@@ -57,7 +60,7 @@
       <label class="field">Texto (simples, sem HTML)
         <textarea name="body" required maxlength="2000" rows="4"></textarea>
       </label>
-      <button class="button button--primary" type="submit">Salvar modelo</button>
+      <div><button class="button button--primary" type="submit">Salvar modelo</button></div>
     </form>
   </details>
 </section>

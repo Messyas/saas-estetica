@@ -2,10 +2,10 @@
 <section id="alerts-panel" class="panel stack" aria-labelledby="alerts-heading">
   <div class="table-toolbar">
     <h2 id="alerts-heading" data-list-heading tabindex="-1">Pendências</h2>
-    <div class="button-group" role="group" aria-label="Filtro de status">
-      <a class="button button--sm" {{if eq .AlertStatus "open"}}aria-current="page"{{end}} href="/alerts?status=open">Abertos</a>
-      <a class="button button--sm" {{if eq .AlertStatus "snoozed"}}aria-current="page"{{end}} href="/alerts?status=snoozed">Adiados</a>
-      <a class="button button--sm" {{if eq .AlertStatus "resolved"}}aria-current="page"{{end}} href="/alerts?status=resolved">Resolvidos</a>
+    <div class="segmented" role="group" aria-label="Filtro de status">
+      <a class="segmented__item" {{if eq .AlertStatus "open"}}aria-current="page"{{end}} href="/alerts?status=open">Abertos</a>
+      <a class="segmented__item" {{if eq .AlertStatus "snoozed"}}aria-current="page"{{end}} href="/alerts?status=snoozed">Adiados</a>
+      <a class="segmented__item" {{if eq .AlertStatus "resolved"}}aria-current="page"{{end}} href="/alerts?status=resolved">Resolvidos</a>
     </div>
   </div>
   {{if .AlertPage.Items}}
@@ -23,9 +23,9 @@
         <tbody>
           {{range .AlertPage.Items}}
             <tr data-alert-row="{{.ID}}">
-              <td data-label="Tipo">{{.RuleKey}}</td>
+              <td data-label="Tipo"><span class="badge badge--plain">{{if eq .RuleKey "return_due"}}Retorno vencido{{else if eq .RuleKey "no_buy_month"}}Sem compra no mês{{else if eq .RuleKey "overdue_installment"}}Parcela vencida{{else if eq .RuleKey "email_outbox_failed"}}Falha de e-mail{{else}}{{.RuleKey}}{{end}}</span></td>
               <td data-label="Motivo"><bdi>{{.Reason}}</bdi></td>
-              <td data-label="Status"><span class="badge" data-state="{{.Status}}">{{.Status}}</span></td>
+              <td data-label="Status"><span class="badge" data-state="{{.Status}}">{{if eq .Status "open"}}Aberto{{else if eq .Status "snoozed"}}Adiado{{else if eq .Status "resolved"}}Resolvido{{else}}{{.Status}}{{end}}</span></td>
               <td data-label="Ações" class="data-table__actions">
                 <div class="cluster">
                   {{if eq .EntityType "client"}}<a class="button button--sm button--quiet" href="/clients/{{.EntityID}}">Abrir ficha</a>
@@ -59,7 +59,10 @@
       </table>
     </div>
   {{else}}
-    <div class="empty"><p>Nenhum alerta nesta situação.</p></div>
+    <div class="empty">
+      <strong>Nenhum alerta nesta situação</strong>
+      <p>Tudo em dia para o filtro selecionado.</p>
+    </div>
   {{end}}
 </section>
 {{end}}
@@ -78,7 +81,6 @@
 {{define "alerts"}}
 <div class="page-header">
   <div class="page-header__titles">
-    <small>Comunicação · Monitoramento</small>
     <h1>Central de alertas</h1>
   </div>
   <div class="page-header__actions">

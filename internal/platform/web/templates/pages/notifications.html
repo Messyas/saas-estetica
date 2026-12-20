@@ -1,20 +1,30 @@
 {{define "notifications"}}
-<div>
-  <small><a href="/alerts">← Voltar para alertas</a></small>
-  <h1>E-mails e regras</h1>
+<div class="page-header">
+  <div class="page-header__titles">
+    <small><a href="/alerts">← Voltar para alertas</a></small>
+    <h1>E-mails e regras</h1>
+  </div>
 </div>
 {{template "feedback" .}}
 <section class="panel stack" aria-labelledby="rules-heading">
   <h2 id="rules-heading">Regras de notificação</h2>
   {{if .NotificationRules}}
-    <table class="schedule">
-      <thead><tr><th scope="col">Gatilho</th><th scope="col">Antecedência (min)</th><th scope="col">Cota diária</th><th scope="col">Ativo</th></tr></thead>
-      <tbody>
-        {{range .NotificationRules}}
-          <tr><td>{{.TriggerKind}}</td><td>{{.LeadMinutes}}</td><td>{{.DailyQuota}}</td><td>{{if .Enabled}}Sim{{else}}Não{{end}}</td></tr>
-        {{end}}
-      </tbody>
-    </table>
+    <div class="data-table-wrap">
+      <table class="data-table">
+        <caption>Regras configuradas de notificação</caption>
+        <thead><tr><th scope="col">Gatilho</th><th scope="col" class="data-table__num">Antecedência (min)</th><th scope="col" class="data-table__num">Cota diária</th><th scope="col">Situação</th></tr></thead>
+        <tbody>
+          {{range .NotificationRules}}
+            <tr>
+              <td data-label="Gatilho">{{.TriggerKind}}</td>
+              <td data-label="Antecedência" class="data-table__num">{{.LeadMinutes}}</td>
+              <td data-label="Cota diária" class="data-table__num">{{.DailyQuota}}</td>
+              <td data-label="Situação"><span class="badge" data-state="{{if .Enabled}}confirmed{{else}}cancelled{{end}}">{{if .Enabled}}Ativa{{else}}Inativa{{end}}</span></td>
+            </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
   {{else}}
     <div class="empty"><p>Nenhuma regra configurada.</p></div>
   {{end}}
@@ -31,12 +41,14 @@
           <option value="campaign_email">Campanha por e-mail</option>
         </select>
       </label>
-      <label class="field">Antecedência (minutos)
-        <input type="number" name="lead_minutes" value="1440" min="0" max="43200">
-      </label>
-      <label class="field">Cota diária
-        <input type="number" name="daily_quota" value="100" min="0" max="10000">
-      </label>
+      <div class="form-grid">
+        <label class="field">Antecedência (minutos)
+          <input type="number" name="lead_minutes" value="1440" min="0" max="43200">
+        </label>
+        <label class="field">Cota diária
+          <input type="number" name="daily_quota" value="100" min="0" max="10000">
+        </label>
+      </div>
       {{if .MessageTemplates}}
         <label class="field">Modelo
           <select name="template_id">
@@ -47,41 +59,44 @@
           </select>
         </label>
       {{end}}
-      <label><input type="checkbox" name="enabled" checked> Ativar regra</label>
-      <button class="button button--primary" type="submit">Salvar regra</button>
+      <label class="checkbox-row"><input type="checkbox" name="enabled" checked> Ativar regra</label>
+      <div><button class="button button--primary" type="submit">Salvar regra</button></div>
     </form>
   </details>
 </section>
 <section class="panel stack" aria-labelledby="outbox-heading">
   <h2 id="outbox-heading">Fila persistente de e-mails</h2>
   {{if .OutboxJobs}}
-    <table class="schedule">
-      <thead><tr><th scope="col">ID</th><th scope="col">Assunto</th><th scope="col">Status</th><th scope="col">Tentativas</th><th scope="col">Detalhe</th></tr></thead>
-      <tbody>
-        {{range .OutboxJobs}}
-          <tr>
-            <td>#{{.ID}}</td>
-            <td><bdi>{{.Subject}}</bdi></td>
-            <td><span class="badge" data-state="{{.Status}}">{{.Status}}</span></td>
-            <td>{{.Attempts}}/{{.MaxAttempts}}</td>
-            <td>
-              {{if eq .Status "unknown"}}
-                <div class="cluster">
-                  <form method="post" action="/outbox/{{.ID}}/resolve-unknown">
-                    <input type="hidden" name="resolution" value="cancelled">
-                    <button class="button button--quiet" type="submit">Marcar cancelado</button>
-                  </form>
-                  <form method="post" action="/outbox/{{.ID}}/resolve-unknown">
-                    <input type="hidden" name="resolution" value="accepted">
-                    <button class="button" type="submit">Confirmar aceito</button>
-                  </form>
-                </div>
-              {{else if .LastErrorCode}}{{.LastErrorCode}}{{else}}—{{end}}
-            </td>
-          </tr>
-        {{end}}
-      </tbody>
-    </table>
+    <div class="data-table-wrap">
+      <table class="data-table">
+        <caption>Fila de envios</caption>
+        <thead><tr><th scope="col">ID</th><th scope="col">Assunto</th><th scope="col">Status</th><th scope="col" class="data-table__num">Tentativas</th><th scope="col" class="data-table__actions">Detalhe</th></tr></thead>
+        <tbody>
+          {{range .OutboxJobs}}
+            <tr>
+              <td data-label="ID" class="tnum">#{{.ID}}</td>
+              <td data-label="Assunto"><bdi>{{.Subject}}</bdi></td>
+              <td data-label="Status"><span class="badge" data-state="{{.Status}}">{{.Status}}</span></td>
+              <td data-label="Tentativas" class="data-table__num">{{.Attempts}}/{{.MaxAttempts}}</td>
+              <td data-label="Detalhe" class="data-table__actions">
+                {{if eq .Status "unknown"}}
+                  <div class="cluster">
+                    <form method="post" action="/outbox/{{.ID}}/resolve-unknown">
+                      <input type="hidden" name="resolution" value="cancelled">
+                      <button class="button button--sm button--quiet" type="submit">Marcar cancelado</button>
+                    </form>
+                    <form method="post" action="/outbox/{{.ID}}/resolve-unknown">
+                      <input type="hidden" name="resolution" value="accepted">
+                      <button class="button button--sm" type="submit">Confirmar aceito</button>
+                    </form>
+                  </div>
+                {{else if .LastErrorCode}}{{.LastErrorCode}}{{else}}—{{end}}
+              </td>
+            </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
   {{else}}
     <div class="empty"><p>Nenhum envio na fila.</p></div>
   {{end}}

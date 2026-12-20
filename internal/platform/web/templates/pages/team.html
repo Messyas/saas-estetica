@@ -1,14 +1,13 @@
 {{define "team"}}
 <div class="page-header">
   <div class="page-header__titles">
-    <small>Gestão · Acesso à clínica</small>
     <div class="cluster">
       <h1>Equipe</h1>
       <span id="team-count" class="badge badge--count">{{.TeamCount}}</span>
     </div>
   </div>
   <div class="page-header__actions">
-    <a class="button button--primary" href="/team/new"
+    <a class="button button--primary button--sm" href="/team/new"
        data-focus-key="team-add-btn"
        hx-get="/team/new"
        hx-target="#modal-dialog [data-dialog-body]"
@@ -41,7 +40,7 @@
           <option value="inactive" {{if eq .TeamStatus "inactive"}}selected{{end}}>Inativos</option>
         </select>
       </label>
-      <button class="button button--sm" type="submit">Filtrar</button>
+      <button class="button button--sm button--quiet" type="submit">Filtrar</button>
     </form>
   </div>
   {{template "team-table" .}}

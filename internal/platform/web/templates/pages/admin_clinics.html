@@ -1,41 +1,51 @@
 {{define "admin-clinics"}}
-<div>
-  <small><a href="/admin/dashboard">← Voltar ao painel global</a></small>
-  <h1>Clínicas da plataforma</h1>
+<div class="page-header">
+  <div class="page-header__titles">
+    <small><a href="/admin/dashboard">← Voltar ao painel global</a></small>
+    <h1>Clínicas da plataforma</h1>
+  </div>
 </div>
 <section class="panel stack" aria-labelledby="admin-clinics-heading">
-  <h2 id="admin-clinics-heading">Lista agregada ({{.AdminClinicMonth}})</h2>
-  <p>Sem dados pessoais de clientes ou valores financeiros individuais.</p>
+  <div class="table-toolbar">
+    <h2 id="admin-clinics-heading">Lista agregada ({{.AdminClinicMonth}})</h2>
+    <p>Sem dados pessoais de clientes ou valores financeiros individuais.</p>
+  </div>
   {{if .AdminClinicPage.Items}}
-    <table class="schedule">
-      <thead>
-        <tr>
-          <th scope="col">ID</th>
-          <th scope="col">Clínica</th>
-          <th scope="col">Status</th>
-          <th scope="col">Membros ativos</th>
-          <th scope="col">Reservas no mês</th>
-        </tr>
-      </thead>
-      <tbody>
-        {{range .AdminClinicPage.Items}}
+    <div class="data-table-wrap">
+      <table class="data-table">
+        <caption>Clínicas cadastradas na plataforma</caption>
+        <thead>
           <tr>
-            <td>#{{.ID}}</td>
-            <td class="schedule__name"><bdi>{{.Name}}</bdi></td>
-            <td><span class="badge" data-state="{{if .Active}}confirmed{{else}}cancelled{{end}}">{{if .Active}}Ativa{{else}}Inativa{{end}}</span></td>
-            <td>{{.MemberCount}}</td>
-            <td>{{.MonthlyAppointments}}</td>
+            <th scope="col">ID</th>
+            <th scope="col">Clínica</th>
+            <th scope="col">Status</th>
+            <th scope="col" class="data-table__num">Membros ativos</th>
+            <th scope="col" class="data-table__num">Reservas no mês</th>
           </tr>
+        </thead>
+        <tbody>
+          {{range .AdminClinicPage.Items}}
+            <tr>
+              <td data-label="ID" class="tnum">#{{.ID}}</td>
+              <td data-label="Clínica"><span class="data-table__primary"><bdi>{{.Name}}</bdi></span></td>
+              <td data-label="Status"><span class="badge" data-state="{{if .Active}}confirmed{{else}}cancelled{{end}}">{{if .Active}}Ativa{{else}}Inativa{{end}}</span></td>
+              <td data-label="Membros ativos" class="data-table__num">{{.MemberCount}}</td>
+              <td data-label="Reservas no mês" class="data-table__num">{{.MonthlyAppointments}}</td>
+            </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    <nav class="table-pagination" aria-label="Paginação">
+      <span>{{len .AdminClinicPage.Items}} clínicas exibidas</span>
+      <div class="cluster">
+        {{if .AdminClinicPage.HasPrev}}
+          <a class="button button--sm" href="/admin/clinics?month={{.AdminClinicMonth}}&amp;limit={{.AdminClinicPage.Limit}}&amp;before={{.AdminClinicPage.PrevCursor}}">Anterior</a>
         {{end}}
-      </tbody>
-    </table>
-    <nav class="cluster" aria-label="Paginação">
-      {{if .AdminClinicPage.HasPrev}}
-        <a class="button" href="/admin/clinics?month={{.AdminClinicMonth}}&amp;limit={{.AdminClinicPage.Limit}}&amp;before={{.AdminClinicPage.PrevCursor}}">Anterior</a>
-      {{end}}
-      {{if .AdminClinicPage.HasNext}}
-        <a class="button" href="/admin/clinics?month={{.AdminClinicMonth}}&amp;limit={{.AdminClinicPage.Limit}}&amp;after={{.AdminClinicPage.NextCursor}}">Próximo</a>
-      {{end}}
+        {{if .AdminClinicPage.HasNext}}
+          <a class="button button--sm" href="/admin/clinics?month={{.AdminClinicMonth}}&amp;limit={{.AdminClinicPage.Limit}}&amp;after={{.AdminClinicPage.NextCursor}}">Próximo</a>
+        {{end}}
+      </div>
     </nav>
   {{else}}
     <div class="empty"><p>Nenhuma clínica cadastrada.</p></div>

@@ -1,8 +1,8 @@
 {{define "clients"}}
 <div id="clients-header" class="page-header">
   <div class="page-header__titles">
-    <small>Relacionamento · Mês {{.ClientTracking.Month}}{{if .ClientTracking.CutoffDate}} (corte {{.ClientTracking.CutoffDate}}){{end}}</small>
     <h1>Clientes</h1>
+    <small>Acompanhamento de {{.ClientTracking.Month}}{{if .ClientTracking.CutoffDate}} · corte {{.ClientTracking.CutoffDate}}{{end}}</small>
   </div>
   <div class="page-header__actions">
     <a class="button button--quiet button--sm" href="/clients">Limpar filtros</a>
@@ -19,7 +19,9 @@
 {{if .Notice}}<p role="status" class="notice notice--positive">{{.Notice}}</p>{{end}}
 <div id="clients-period-notice">{{if .ClientTracking.IsFuture}}<p role="status" class="notice">Mês futuro selecionado: dados de presença, compra e saldo não são exibidos como realizados.</p>{{end}}</div>
 <section class="panel stack" aria-labelledby="clients-list-heading">
-  <h2 id="clients-list-heading" data-list-heading tabindex="-1">Acompanhamento mensal</h2>
+  <div class="table-toolbar">
+    <h2 id="clients-list-heading" data-list-heading tabindex="-1">Acompanhamento mensal</h2>
+  </div>
   <form id="clients-filters" class="form form--wide" method="post" action="/clients/search"
         hx-post="/clients/search" hx-trigger="change, submit" hx-sync="this:replace"
         hx-target="#clients-results" hx-select="#clients-results" hx-select-oob="#clients-header,#clients-period-notice" hx-swap="outerHTML">
@@ -30,7 +32,7 @@
       <label class="field field--inline">Mês
         <input type="month" name="month" value="{{.ClientTracking.Month}}">
       </label>
-      <button class="button button--sm" type="submit">Filtrar</button>
+      <button class="button button--sm button--quiet" type="submit">Filtrar</button>
     </div>
     <details class="disclosure">
       <summary>Filtros avançados</summary>

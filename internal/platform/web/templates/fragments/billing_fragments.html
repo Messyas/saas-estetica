@@ -1,26 +1,34 @@
 {{define "billing-summary-inner"}}
-<div class="metrics metrics--hero">
-  <article class="metric metric--hero">
-    <div class="metric__header"><span class="metric__label">Faturado ({{.BillingIndicators.Month}})</span></div>
-    <span class="metric__value">{{moneyBRL .BillingIndicators.BilledCents}}</span>
-    <span class="metric__meta">{{.BillingIndicators.ValidSalesCount}} vendas · {{.BillingIndicators.DistinctBuyers}} compradores</span>
+<div class="kpi-strip" aria-label="Resumo financeiro do período">
+  <article class="kpi-cell">
+    <span class="kpi-cell__label">Faturado ({{.BillingIndicators.Month}})</span>
+    <span class="kpi-cell__value">{{moneyBRL .BillingIndicators.BilledCents}}</span>
+    <span class="kpi-cell__meta">{{.BillingIndicators.ValidSalesCount}} vendas · {{.BillingIndicators.DistinctBuyers}} compradoras</span>
   </article>
-  <article class="metric metric--hero">
-    <div class="metric__header"><span class="metric__label">Recebido ({{.BillingIndicators.Month}})</span></div>
-    <span class="metric__value">{{moneyBRL .BillingIndicators.ReceivedCents}}</span>
-    <span class="metric__meta">Caixa líquido do período</span>
+  <article class="kpi-cell">
+    <span class="kpi-cell__label">Recebido ({{.BillingIndicators.Month}})</span>
+    <span class="kpi-cell__value">{{moneyBRL .BillingIndicators.ReceivedCents}}</span>
+    {{if gt .BillingIndicators.BilledCents 0}}
+      {{$bp := pct .BillingIndicators.ReceivedCents .BillingIndicators.BilledCents}}
+      <progress class="meter meter--positive" value="{{$bp}}" max="100" aria-label="{{$bp}}% do faturamento recebido">{{$bp}}%</progress>
+      <span class="kpi-cell__meta">{{$bp}}% realizado no período</span>
+    {{else}}
+      <span class="kpi-cell__meta">Caixa líquido do período</span>
+    {{end}}
   </article>
-</div>
-<div class="metrics">
-  <article class="metric">
-    <div class="metric__header"><span class="metric__label">A receber (posição atual)</span></div>
-    <span class="metric__value">{{moneyBRL .BillingIndicators.ReceivableCents}}</span>
-    <span class="metric__meta">Vencido: {{moneyBRL .BillingIndicators.OverdueCents}}</span>
+  <article class="kpi-cell">
+    <span class="kpi-cell__label">A receber</span>
+    <span class="kpi-cell__value">{{moneyBRL .BillingIndicators.ReceivableCents}}</span>
+    {{if gt .BillingIndicators.OverdueCents 0}}
+      <span class="kpi-cell__meta kpi-cell__meta--danger">Vencido: {{moneyBRL .BillingIndicators.OverdueCents}}</span>
+    {{else}}
+      <span class="kpi-cell__meta">Sem parcelas vencidas</span>
+    {{end}}
   </article>
-  <article class="metric">
-    <div class="metric__header"><span class="metric__label">Ticket médio</span></div>
-    <span class="metric__value">{{if .BillingIndicators.HasAverageTicket}}{{moneyBRL .BillingIndicators.AverageTicketCents}}{{else}}—{{end}}</span>
-    <span class="metric__meta">Vendas líquidas positivas</span>
+  <article class="kpi-cell">
+    <span class="kpi-cell__label">Ticket médio</span>
+    <span class="kpi-cell__value">{{if .BillingIndicators.HasAverageTicket}}{{moneyBRL .BillingIndicators.AverageTicketCents}}{{else}}—{{end}}</span>
+    <span class="kpi-cell__meta">Vendas líquidas positivas</span>
   </article>
 </div>
 {{end}}
@@ -41,7 +49,12 @@
       <tbody>
         {{range .SalePage.Items}}
           <tr data-sale-row="{{.ID}}">
-            <td data-label="Cliente"><span class="data-table__primary"><bdi>{{.ClientName}}</bdi></span></td>
+            <td data-label="Cliente">
+              <div class="person-cell">
+                <span class="avatar avatar--sm" aria-hidden="true">{{nameInitials .ClientName}}</span>
+                <span class="data-table__primary"><bdi>{{.ClientName}}</bdi></span>
+              </div>
+            </td>
             <td data-label="Profissional"><bdi>{{.ProfessionalName}}</bdi></td>
             <td data-label="Líquido" class="data-table__num">{{moneyBRL .NetCents}}</td>
             <td data-label="Ação" class="data-table__actions">
@@ -69,7 +82,7 @@
     </div>
   </nav>
 {{else}}
-  <div class="empty stack">
+  <div class="empty">
     <h3>Nenhuma venda confirmada</h3>
     <p>Registre uma venda para acompanhar faturamento, recebimentos e parcelas.</p>
   </div>
@@ -100,7 +113,7 @@
             </select>
           </label>
         {{end}}
-        <button class="button button--sm" type="submit">Aplicar</button>
+        <button class="button button--sm button--quiet" type="submit">Aplicar</button>
       </form>
     </div>
     <div id="sales-results" class="stack">
@@ -188,7 +201,7 @@
   {{else if and .Professionals .CatalogItems .AgendaClients}}
     {{template "sale-create-form" .}}
   {{else}}
-    <div class="empty stack">
+    <div class="empty">
       <h3>Complete o cadastro inicial</h3>
       <p>É necessário ter pelo menos uma profissional, um item de catálogo ativo e um cliente cadastrado.</p>
     </div>

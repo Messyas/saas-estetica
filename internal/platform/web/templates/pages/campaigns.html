@@ -1,7 +1,6 @@
 {{define "campaigns"}}
 <div class="page-header">
   <div class="page-header__titles">
-    <small>Relacionamento · Calendário {{.CampaignYear}}</small>
     <h1>Campanhas</h1>
   </div>
   <div class="page-header__actions">
@@ -9,14 +8,16 @@
       <label class="field field--inline">Ano
         <input type="number" name="year" value="{{.CampaignYear}}" min="2000" max="2100">
       </label>
-      <button class="button button--sm" type="submit">Ver ano</button>
+      <button class="button button--sm button--quiet" type="submit">Ver ano</button>
     </form>
+    <a class="button button--primary button--sm" href="#nova-campanha">Nova campanha</a>
   </div>
 </div>
 {{template "feedback" .}}
 <section class="panel stack" aria-labelledby="campaigns-list-heading">
   <div class="table-toolbar">
     <h2 id="campaigns-list-heading">Planejamento anual ({{.CampaignYear}})</h2>
+    <span class="badge badge--count">{{len .CampaignList}}</span>
   </div>
   {{if .CampaignList}}
     <div class="data-table-wrap">
@@ -24,7 +25,7 @@
         <caption>Campanhas do ano {{.CampaignYear}}</caption>
         <thead>
           <tr>
-            <th scope="col">Nome</th>
+            <th scope="col">Campanha</th>
             <th scope="col">Período</th>
             <th scope="col">Objetivo</th>
             <th scope="col">Canal</th>
@@ -35,11 +36,11 @@
         <tbody>
           {{range .CampaignList}}
             <tr>
-              <td data-label="Nome"><span class="data-table__primary"><bdi>{{.Name}}</bdi></span></td>
-              <td data-label="Período">{{.StartsOn}} – {{.EndsOn}}</td>
-              <td data-label="Objetivo">{{.Objective}}</td>
-              <td data-label="Canal">{{.Channel}}</td>
-              <td data-label="Estado"><span class="badge" data-state="{{.Status}}">{{.Status}}</span></td>
+              <td data-label="Campanha"><span class="data-table__primary"><bdi>{{.Name}}</bdi></span></td>
+              <td data-label="Período" class="nowrap tnum">{{.StartsOn}} – {{.EndsOn}}</td>
+              <td data-label="Objetivo">{{if eq .Objective "recover_clients"}}Recuperar clientes{{else if eq .Objective "fill_slots"}}Preencher horários{{else if eq .Objective "repurchase"}}Estimular recompra{{else}}{{.Objective}}{{end}}</td>
+              <td data-label="Canal"><span class="badge badge--plain">{{if eq .Channel "whatsapp"}}WhatsApp{{else if eq .Channel "email"}}E-mail{{else}}{{.Channel}}{{end}}</span></td>
+              <td data-label="Estado"><span class="badge" data-state="{{.Status}}">{{if eq .Status "draft"}}Rascunho{{else if eq .Status "active"}}Ativa{{else if eq .Status "paused"}}Pausada{{else if eq .Status "closed"}}Encerrada{{else}}{{.Status}}{{end}}</span></td>
               <td data-label="Ações" class="data-table__actions"><a class="button button--sm button--quiet" href="/campaigns/{{.ID}}">Abrir</a></td>
             </tr>
           {{end}}
@@ -47,14 +48,14 @@
       </table>
     </div>
   {{else}}
-    <div class="empty stack">
+    <div class="empty">
       <h3>Nenhuma campanha em {{.CampaignYear}}</h3>
       <p>Crie a primeira campanha para organizar ações mensais ou anuais de retorno e recompra.</p>
     </div>
   {{end}}
 </section>
-<section class="panel stack" aria-labelledby="new-campaign-heading">
-  <details class="disclosure">
+<section id="nova-campanha" class="panel stack" aria-labelledby="new-campaign-heading">
+  <details class="disclosure"{{if not .CampaignList}} open{{end}}>
     <summary id="new-campaign-heading">Nova campanha</summary>
     <form class="form form--wide" method="post" action="/campaigns">
       <div class="form-grid">
@@ -124,7 +125,7 @@
           </label>
         {{end}}
       </div>
-      <button class="button button--primary" type="submit">Criar campanha</button>
+      <div><button class="button button--primary" type="submit">Criar campanha</button></div>
     </form>
   </details>
 </section>
