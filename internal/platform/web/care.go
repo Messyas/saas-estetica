@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"estetica/internal/care"
 	"estetica/internal/platform/fault"
@@ -45,7 +46,7 @@ func parseCare(w http.ResponseWriter, r *http.Request) (care.Command, error) {
 	}
 	f := r.PostForm
 	g := f.Get
-	c = care.Command{Action: g("action"), Case: g("case_id"), Key: g("key"), Appointment: number(g("appointment")), Target: number(g("target")), Role: g("role"), Version: number(g("version")), Plan: g("plan"), Document: g("document"), Parent: number(g("parent"))}
+	c = care.Command{Action: g("action"), Case: g("case_id"), Key: g("key"), Appointment: number(g("appointment")), Target: number(g("target")), Role: g("role"), Version: number(g("version")), Plan: g("plan"), Sessions: g("sessions"), Frequency: g("frequency"), NextVisit: g("next_visit"), Document: g("document"), Parent: number(g("parent"))}
 	if c.Action == "open" {
 		for i, title := range f["title"] {
 			value := func(k string) string {
@@ -73,7 +74,7 @@ func parseCare(w http.ResponseWriter, r *http.Request) (care.Command, error) {
 		}
 	}
 	if c.Action == "entry" {
-		c.Note = care.Note{Comment: g("comment"), Procedure: g("procedure"), Observation: g("observation"), Materials: g("materials"), Outcome: g("outcome"), Followup: g("followup"), Satisfaction: g("satisfaction"), Pain: g("pain"), Feedback: g("feedback")}
+		c.Note = care.Note{Reason: g("reason"), Technique: g("technique"), Equipment: g("equipment"), Product: g("product"), Batch: g("batch"), Expiry: g("expiry"), Incident: g("incident"), Comment: g("comment"), Procedure: g("procedure"), Observation: g("observation"), Materials: g("materials"), Outcome: g("outcome"), Followup: g("followup"), Satisfaction: g("satisfaction"), Pain: g("pain"), Feedback: g("feedback")}
 	}
 	return c, nil
 }
@@ -105,6 +106,22 @@ func (a *app) carePage(w http.ResponseWriter, r *http.Request) {
 		}
 		secret, err := a.care.Apply(ctx, actor, cmd)
 		if err != nil {
+			var issue *fault.Error
+			if cmd.Action == "plan" && errors.As(err, &issue) && issue.Code == "CARE_VERSION_CONFLICT" {
+				page, readErr := a.care.Read(ctx, actor, cmd.Case, "intake", time.Time{}, "", 0, cmd.Appointment)
+				if readErr != nil {
+					careFailure(w, readErr)
+					return
+				}
+				if page.Role == "owner" && !page.ReadOnly {
+					page.Review = &care.PlanReview{Plan: cmd.Plan, Sessions: cmd.Sessions, Frequency: cmd.Frequency, NextVisit: cmd.NextVisit}
+					v := a.baseClinicView(user)
+					v.Care = &page
+					w.Header().Set("X-Error-Code", string(issue.Code))
+					render(w, http.StatusConflict, v)
+					return
+				}
+			}
 			careFailure(w, err)
 			return
 		}
@@ -123,6 +140,13 @@ func (a *app) carePage(w http.ResponseWriter, r *http.Request) {
 			if cmd.Action == "share" {
 				location += "&section=team"
 			}
+		}
+		if cmd.Appointment > 0 {
+			sep := "?"
+			if cmd.Case != "" {
+				sep = "&"
+			}
+			location += sep + "appointment=" + strconv.FormatInt(cmd.Appointment, 10)
 		}
 		http.Redirect(w, r, location, 303)
 		return
@@ -187,7 +211,7 @@ func (a *app) carePage(w http.ResponseWriter, r *http.Request) {
 		} else if entry.ID != 0 {
 			section = "entries"
 		}
-		p, err = a.care.Read(ctx, actor, id, section, cursor.Time, cursor.Text, entry.ID)
+		p, err = a.care.Read(ctx, actor, id, section, cursor.Time, cursor.Text, entry.ID, number(f.Get("appointment")))
 	}
 	if err != nil {
 		careFailure(w, err)
@@ -232,7 +256,7 @@ func (a *app) carePage(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	p.Appointment = number(f.Get("appointment"))
+
 	p.ReadOnly = p.ReadOnly || f.Get("mode") == "read"
 	v := a.baseClinicView(user)
 	v.Care = &p

@@ -24,9 +24,26 @@
       <p>Nenhuma visita agendada.</p>
     {{end}}
     {{if .ReturnPending}}<p class="notice">Retorno pendente de agendamento.</p>{{end}}
-    {{if .OverdueSaleID}}<p><a href="/sales/{{.OverdueSaleID}}">Parcela vencida · Ver venda</a></p>{{end}}
+
     {{if and .Client.Active .Roles.CanOperate}}<div class="cluster"><a class="button button--sm button--quiet" href="/appointments/new?client_id={{.Client.ID}}">Agendar visita</a></div>{{end}}
   </section>
+  {{if .Roles.CanAccessFinance}}
+    {{with .ClientOverview}}
+    <section class="stack stack--sm" aria-label="Resumo financeiro">
+      <div class="kpi-strip">
+        <div class="kpi-cell"><span class="kpi-cell__label">Compras do mês · {{.Month}}</span><strong>{{moneyBRL .Purchased}}</strong></div>
+        <div class="kpi-cell"><span class="kpi-cell__label">Saldo em aberto</span><strong>{{moneyBRL .Open}}</strong></div>
+        <div class="kpi-cell"><span class="kpi-cell__label">Em atraso</span><strong>{{moneyBRL .Overdue}}</strong></div>
+        <div class="kpi-cell"><span class="kpi-cell__label">Sessões disponíveis</span><strong>{{.Remaining}}</strong></div>
+      </div>
+      <div class="cluster">
+        {{if .OverdueSale}}<a href="/sales/{{.OverdueSale}}">Parcela vencida · Ver venda</a>{{end}}
+        {{if .NextSale}}<a href="/sales/{{.NextSale}}">Próximo vencimento · {{.NextDue}}</a>{{else if not .Open}}<small>Sem parcelas em aberto.</small>{{end}}
+      </div>
+    </section>
+    {{end}}
+  {{end}}
+  {{template "client-channel" .Client}}
   {{else if eq .ClientSection "timeline"}}
     {{template "client-timeline" .}}
   {{else if eq .ClientSection "profile"}}
@@ -163,8 +180,7 @@
     {{else}}<p>Nenhum pacote registrado.</p>{{end}}
   {{else if eq .ClientSection "communication"}}
     <h3>Preferências de comunicação</h3>
-    <p>Canal preferido: {{if eq .Client.PreferredChannel "whatsapp"}}WhatsApp{{else if eq .Client.PreferredChannel "email"}}E-mail{{else}}Nenhum{{end}}</p>
-    <p>Marketing: {{if .Client.MarketingOptOut}}contato recusado{{else if .Client.MarketingConsent}}consentimento registrado{{else}}sem autorização registrada{{end}}.</p>
+    {{template "client-channel" .Client}}
     {{if .Roles.CanOperate}}<a href="/clients/{{.Client.ID}}?section=profile">Editar preferências no cadastro</a>{{end}}
   {{end}}
 </div>
@@ -185,4 +201,11 @@
 {{define "client-detail-with-results-oob"}}
 {{template "client-detail-card" .}}
 {{template "client-results-oob" .}}
+{{end}}
+
+{{define "client-channel"}}
+<div class="stack stack--sm">
+    <p>Canal preferido: {{if eq .PreferredChannel "whatsapp"}}WhatsApp{{else if eq .PreferredChannel "email"}}E-mail{{else}}Nenhum{{end}}</p>
+    <p>Marketing: {{if .MarketingOptOut}}contato recusado{{else if .MarketingConsent}}consentimento registrado{{else}}sem autorização registrada{{end}}.</p>
+</div>
 {{end}}

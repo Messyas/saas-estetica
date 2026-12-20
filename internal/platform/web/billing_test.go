@@ -145,6 +145,12 @@ func TestBillingHTTPFlowsRoleAndClinicIsolation(t *testing.T) {
 	if w := webReq(h, "POST", "/packages/"+entStr+"/consume", url.Values{"idempotency_key": {"33333333333333333333333333333333"}}, cOp, false); w.Code != 303 {
 		t.Fatalf("operator expected 303 consuming package, got %d %s", w.Code, w.Header().Get("X-Error-Code"))
 	}
+	for _, key := range []string{strings.Repeat("3", 32), strings.Repeat("5", 32)} {
+		w := webReq(h, "POST", "/packages/"+entStr+"/consume", url.Values{"idempotency_key": {key}, "sale_id": {sIDStr}}, cOp, true)
+		if strings.Contains(w.Body.String(), "R$") || strings.Contains(w.Body.String(), "sale-detail") {
+			t.Fatal("financial fragment returned to operator")
+		}
+	}
 	if w := webReq(h, "POST", "/packages/"+entStr+"/consume", url.Values{"idempotency_key": {"44444444444444444444444444444444"}}, cA, false); w.Code != 409 || w.Header().Get("X-Error-Code") != string(fault.CodeInsufficientCredits) {
 		t.Fatalf("expected 409 INSUFFICIENT_CREDITS on empty package, got %d %s", w.Code, w.Header().Get("X-Error-Code"))
 	}

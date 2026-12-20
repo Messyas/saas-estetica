@@ -441,9 +441,9 @@ func (a *app) buildClientDetailView(r *http.Request, account identity.AccountSum
 	}
 	var err error
 	switch section {
-	case "profile", "communication":
+	case "profile":
 		v.Client, err = a.clients.GetDetail(ctx, clinic, id)
-	case "overview", "timeline", "visits", "finance", "packages":
+	case "overview", "communication", "timeline", "visits", "finance", "packages":
 		v.Client, err = a.clients.Header(ctx, clinic, id)
 	default:
 		return view{}, fault.New(fault.CodeInvalidForm, "clients.section", 400, nil)
@@ -467,7 +467,7 @@ func (a *app) buildClientDetailView(r *http.Request, account identity.AccountSum
 		}
 		v.ReturnPending = v.Client.Active && v.Client.ReturnDueOn != "" && v.Client.ReturnDueOn <= now.Format(time.DateOnly) && next.ID == 0 && account.Roles.CanOperate()
 		if account.Roles.CanAccessFinance() {
-			v.OverdueSaleID, err = a.billing.FirstOverdueSale(ctx, clinic, id, now)
+			v.ClientOverview, err = a.billing.Overview(ctx, clinic, id, now)
 		}
 	case "profile":
 		if account.Roles.CanOperate() {

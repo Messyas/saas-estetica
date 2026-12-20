@@ -26,8 +26,11 @@ type Asset struct {
 	Created                  time.Time
 }
 type Document struct{ ID, Body, Status, Signer, When string }
+type PlanReview struct{ Plan, Sessions, Frequency, NextVisit string }
 type Page struct {
+	Review *PlanReview
 	Access
+	Progress
 	Client, Appointment int64
 	Cards               []Card
 	Card
@@ -57,7 +60,7 @@ func rowsOf[T any](rows *sql.Rows, scan func(*T) error) ([]T, error) {
 	}
 	return items, rows.Err()
 }
-func (s Store) Read(ctx context.Context, a Actor, id, section string, after time.Time, last string, before int64) (Page, error) {
+func (s Store) Read(ctx context.Context, a Actor, id, section string, after time.Time, last string, before, visit int64) (Page, error) {
 	switch section {
 	case "intake", "entries", "documents", "gallery", "team":
 	default:
@@ -66,6 +69,19 @@ func (s Store) Read(ctx context.Context, a Actor, id, section string, after time
 	p := Page{Client: a.Client, Key: rand.Text(), Section: section}
 	err := s.scoped(ctx, a, false, func(q scope) error {
 		p.Access = q.Access
+		if visit != 0 {
+			if err := q.validateVisit(visit); err != nil {
+				return err
+			}
+			p.Appointment = visit
+			if id == "" && after.IsZero() {
+				resumed, e := q.resume(visit)
+				if e != nil {
+					return e
+				}
+				id = resumed
+			}
+		}
 		if after.IsZero() {
 			after = time.Date(9999, 1, 1, 0, 0, 0, 0, time.UTC)
 		}
@@ -88,6 +104,11 @@ func (s Store) Read(ctx context.Context, a Actor, id, section string, after time
 				return err
 			}
 			p.ID = id
+			if section == "intake" || section == "entries" {
+				if err = q.progress(&p); err != nil {
+					return err
+				}
+			}
 			p.ReadOnly = p.Role == "viewer" || !p.Active
 			if (section == "documents" || section == "team") && p.Role != "owner" || section == "gallery" && p.Role == "viewer" {
 				return denied()

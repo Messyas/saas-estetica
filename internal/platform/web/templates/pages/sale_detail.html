@@ -94,7 +94,7 @@
       {{range .Sale.Entitlements}}
         <div class="cluster">
           <p><bdi>{{.PackageName}}</bdi> · {{.RemainingSessions}} de {{.TotalSessions}} sessões restantes</p>
-          {{if gt .RemainingSessions 0}}
+          {{if and $.Roles.CanOperate (gt .RemainingSessions 0)}}
             <form method="post" action="/packages/{{.ID}}/consume"
                   hx-post="/packages/{{.ID}}/consume"
                   hx-target="#sheet-dialog [data-dialog-body]"

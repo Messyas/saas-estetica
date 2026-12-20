@@ -642,7 +642,7 @@ func (a *app) packageConsume(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	isHTMX := r.Header.Get("HX-Request") == "true"
+	isHTMX := r.Header.Get("HX-Request") == "true" && account.Roles.CanAccessFinance()
 	entID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || entID <= 0 {
 		reject(w, fault.CodeInvalidForm, "billing.consume_package", http.StatusBadRequest)

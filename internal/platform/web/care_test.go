@@ -205,3 +205,91 @@ func TestCareBrowser(t *testing.T) {
 		t.Fatalf("invalid signed count %d: %v", count, err)
 	}
 }
+
+func TestCaseVisitProgress(t *testing.T) {
+	t.Setenv("CARE_LOCAL_MEMBERS", "1:1")
+	db, h, _ := newBrowserClinic(t, "Synthetic", "Professional")
+	if _, err := db.Exec(`INSERT INTO clients(clinic_id,name) VALUES(1,'One'),(1,'Two');
+ INSERT INTO appointments(clinic_id,client_id,professional_id,service_id,start_at,end_at,status)
+ SELECT 1,client,1,1,now()+n*interval '1 day',now()+n*interval '1 day'+interval '1 hour',state
+ FROM (VALUES(1,1,'completed'),(2,1,'waiting'),(3,2,'completed'),(4,1,'cancelled'),(5,1,'scheduled')) s(n,client,state) ORDER BY n`); err != nil {
+		t.Fatal(err)
+	}
+	cookie := loginCookie(t, h, browserEmail, browserPassword)
+	const path = "/clients/1/care"
+	post := func(form url.Values, ok bool) {
+		t.Helper()
+		w := webReq(h, "POST", path, form, cookie, false)
+		if ok && w.Code != 303 || !ok && (w.Code < 400 || w.Code >= 500) {
+			t.Fatalf("action %s: status %d %s", form.Get("action"), w.Code, w.Header().Get("X-Error-Code"))
+		}
+	}
+	post(url.Values{"action": {"open"}, "key": {strings.Repeat("a", 32)}, "title": {"First"}, "category": {"Test"}, "appointment": {"1"}}, true)
+	var id string
+	if err := db.QueryRow("SELECT id FROM care_cases").Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	plan := url.Values{"action": {"plan"}, "case_id": {id}, "version": {"1"}, "key": {strings.Repeat("p", 32)}, "plan": {"Goal"}, "sessions": {"3"}, "frequency": {"Weekly"}, "next_visit": {"2027-01-25"}}
+	post(plan, true)
+	plan.Set("version", "2")
+	plan.Set("sessions", "-1")
+	plan.Set("key", strings.Repeat("z", 32))
+	post(plan, false)
+	for _, v := range []string{"3", "4", "5", "2", "2"} {
+		post(url.Values{"action": {"link"}, "case_id": {id}, "appointment": {v}, "key": {strings.Repeat(v, 32)}}, v == "2")
+		w := webReq(h, "GET", path+"?appointment="+v, nil, cookie, false)
+		if v != "2" && (w.Code < 400 || w.Code >= 500) {
+			t.Fatalf("unexpected context %s: %d", v, w.Code)
+		}
+	}
+	check := func(want string) {
+		t.Helper()
+		w := webReq(h, "GET", path+"?appointment=2", nil, cookie, false)
+		for _, part := range []string{want, "Weekly", "25/01/2027", "Visita vinculada"} {
+			if w.Code != 200 || !strings.Contains(w.Body.String(), part) {
+				t.Fatalf("missing %s (%d)", part, w.Code)
+			}
+		}
+	}
+	check("1 de 3 sessões")
+	if _, err := db.Exec("UPDATE appointments SET status='completed' WHERE id=2"); err != nil {
+		t.Fatal(err)
+	}
+	check("2 de 3 sessões")
+	plan.Set("sessions", "7")
+	plan.Set("plan", "Alternative")
+	plan.Set("version", "1")
+	w := webReq(h, "POST", path, plan, cookie, false)
+	if w.Code != 409 || !strings.Contains(w.Body.String(), "Alternative") || !strings.Contains(w.Body.String(), "Goal") || !strings.Contains(w.Body.String(), "Revisar alterações") {
+		t.Error("missing conflict comparison")
+	}
+	check("2 de 3 sessões")
+	entry := url.Values{"action": {"entry"}, "case_id": {id}, "key": {strings.Repeat("f", 32)}, "appointment": {"2"}, "comment": {"Initial note"}, "batch": {"B123"}, "expiry": {"2027-02-30"}, "satisfaction": {"4"}}
+	post(entry, false)
+	entry.Set("expiry", "2027-02-12")
+	post(entry, true)
+	post(entry, true)
+	var parent string
+	if err := db.QueryRow("SELECT id FROM care_entries WHERE kind='note'").Scan(&parent); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec("UPDATE care_entries SET content='{}' WHERE kind='note'"); err == nil {
+		t.Error("mutable progress note")
+	}
+	correction := url.Values{"action": {"entry"}, "parent": {parent}, "case_id": {id}, "comment": {"Revised note"}, "key": {strings.Repeat("g", 32)}}
+	post(correction, false)
+	correction.Set("reason", "Transcription")
+	post(correction, true)
+	post(correction, true)
+	overview := webReq(h, "GET", path+"?case="+id, nil, cookie, false).Body.String()
+	if !strings.Contains(overview, "4 de 5") || strings.Contains(overview, "Initial note") {
+		t.Error("expected satisfaction without note details")
+	}
+	history := webReq(h, "GET", path+"?case="+id+"&section=entries", nil, cookie, false).Body.String()
+	for _, value := range []string{"Initial note", "Revised note", "Transcription", "B123", "Satisfação · 4 / 5", "Reserva · 2"} {
+		if strings.Count(history, value) != 1 {
+			t.Errorf("expected exactly one occurrence of %s", value)
+		}
+	}
+
+}

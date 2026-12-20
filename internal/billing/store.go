@@ -143,7 +143,7 @@ func (s Store) CreateAndConfirmSale(ctx context.Context, clinicID, actorID int64
 	if in.AppointmentID > 0 {
 		var found int64
 		var apptCampaign sql.NullInt64
-		err := tx.QueryRowContext(ctx, `SELECT id, source_campaign_id FROM appointments WHERE clinic_id=$1 AND id=$2`, clinicID, in.AppointmentID).Scan(&found, &apptCampaign)
+		err := tx.QueryRowContext(ctx, `SELECT id, source_campaign_id FROM appointments WHERE clinic_id=$1 AND id=$2 AND client_id=$3 AND status NOT IN ('cancelled','no_show','rescheduled') FOR SHARE`, clinicID, in.AppointmentID, in.ClientID).Scan(&found, &apptCampaign)
 		if errors.Is(err, sql.ErrNoRows) {
 			return 0, fault.New(fault.CodeResourceNotFound, op, 404, nil)
 		}
@@ -602,11 +602,12 @@ func (s Store) ConsumePackageSession(ctx context.Context, clinicID, actorID, ent
 	defer func() { _ = tx.Rollback() }()
 
 	var remaining int
+	var clientID int64
 	err = tx.QueryRowContext(
 		ctx,
-		`SELECT remaining_sessions FROM package_entitlements WHERE clinic_id=$1 AND id=$2 FOR UPDATE`,
+		`SELECT remaining_sessions,client_id FROM package_entitlements WHERE clinic_id=$1 AND id=$2 FOR UPDATE`,
 		clinicID, entitlementID,
-	).Scan(&remaining)
+	).Scan(&remaining, &clientID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return fault.New(fault.CodeResourceNotFound, op, 404, nil)
 	}
@@ -628,6 +629,25 @@ func (s Store) ConsumePackageSession(ctx context.Context, clinicID, actorID, ent
 		}
 	}
 
+	if appointmentID != 0 {
+		// Serialize the visit check even when two different packages are selected.
+		var matched int64
+		err = tx.QueryRowContext(ctx, `SELECT id FROM appointments WHERE clinic_id=$1 AND id=$2 AND client_id=$3
+ AND status NOT IN ('cancelled','no_show','rescheduled') FOR UPDATE`, clinicID, appointmentID, clientID).Scan(&matched)
+		if errors.Is(err, sql.ErrNoRows) {
+			return fault.New(fault.CodeResourceNotFound, op, 404, nil)
+		}
+		if err != nil {
+			return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+		}
+		var linked bool
+		if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM package_uses WHERE clinic_id=$1 AND appointment_id=$2)`, clinicID, matched).Scan(&linked); err != nil {
+			return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+		}
+		if linked {
+			return fault.New(fault.CodeVisitAlreadyDebited, op, 409, nil)
+		}
+	}
 	if remaining <= 0 {
 		return fault.New(fault.CodeInsufficientCredits, op, 409, nil)
 	}
@@ -1041,21 +1061,4 @@ func (s Store) Indicators(ctx context.Context, clinicID int64, timezone, month s
 		return Indicators{}, fault.New(fault.CodeDatabaseQueryFailed, "billing.indicators", 503, err)
 	}
 	return ind, nil
-}
-
-// FirstOverdueSale returns a link target, not an aggregate or a historical statement.
-func (s Store) FirstOverdueSale(ctx context.Context, clinicID, clientID int64, localNow time.Time) (int64, error) {
-	var id int64
-	err := s.db.QueryRowContext(ctx, `SELECT s.id FROM sales s
- JOIN installments i ON i.clinic_id=s.clinic_id AND i.sale_id=s.id
- WHERE s.clinic_id=$1 AND s.client_id=$2 AND s.status='confirmed' AND s.confirmed_at<=$3
- AND i.due_on<$4::date AND i.amount_cents>i.paid_cents+i.cancelled_cents
- ORDER BY i.due_on,i.id LIMIT 1`, clinicID, clientID, localNow, localNow.Format(time.DateOnly)).Scan(&id)
-	if errors.Is(err, sql.ErrNoRows) {
-		return 0, nil
-	}
-	if err != nil {
-		return 0, fault.New(fault.CodeDatabaseQueryFailed, "billing.first_overdue_sale", 503, err)
-	}
-	return id, nil
 }

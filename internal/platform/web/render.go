@@ -99,7 +99,7 @@ type view struct {
 	ClientSheet                               bool
 	ClientPackages                            []billing.Entitlement
 	NextVisit                                 AgendaRow
-	OverdueSaleID                             int64
+	ClientOverview                            billing.ClientOverview
 	ReturnPending                             bool
 	ClientAppointments                        []AgendaRow
 	ClientSales                               []billing.SaleSummary

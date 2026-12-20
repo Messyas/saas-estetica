@@ -151,6 +151,19 @@ func TestMandatoryPackageAccountingExample(t *testing.T) {
 	}
 
 	// March indicators as of March 31: billed 60000, received 20000, receivable 40000, buyers 1, ticket 60000.
+	zone, err := time.LoadLocation(fx.tz)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkOverview := func(at time.Time, purchases, balance, sessions int64, due string) {
+		t.Helper()
+		snap, err := fx.store.Overview(ctx, fx.clinicA, fx.clientA, at.In(zone))
+		if err != nil || snap.Purchased != purchases || snap.Open != balance || snap.Remaining != sessions || snap.Overdue != 0 || snap.NextDue != due || snap.NextSale != saleID {
+			t.Fatalf("overview at %s: %+v %v", at, snap, err)
+		}
+	}
+	checkOverview(mar31, 60000, 40000, 5, "10/04/2026")
+	checkOverview(time.Date(2026, 4, 1, 0, 0, 0, 0, zone), 0, 40000, 5, "10/04/2026")
 	marInd, err := fx.store.Indicators(ctx, fx.clinicA, fx.tz, "2026-03", mar31)
 	if err != nil {
 		t.Fatal(err)
@@ -166,6 +179,7 @@ func TestMandatoryPackageAccountingExample(t *testing.T) {
 	if _, err := fx.store.RecordPayment(ctx, fx.clinicA, fx.actorA, det.Installments[1].ID, 20000, "pix", apr05, "pay-apr"); err != nil {
 		t.Fatal(err)
 	}
+	checkOverview(apr05, 0, 20000, 4, "10/05/2026")
 	aprBefore, err := fx.store.Indicators(ctx, fx.clinicA, fx.tz, "2026-04", apr05.Add(time.Hour))
 	if err != nil {
 		t.Fatal(err)
@@ -188,6 +202,7 @@ func TestMandatoryPackageAccountingExample(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	checkOverview(apr30, 5000, 25000, 4, "10/05/2026")
 	aprAfter, err := fx.store.Indicators(ctx, fx.clinicA, fx.tz, "2026-04", apr30)
 	if err != nil {
 		t.Fatal(err)

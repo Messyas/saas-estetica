@@ -45,7 +45,11 @@ func TestClientsMonthlyTrackingHTTPAndRoleGating(t *testing.T) {
 	})
 	clStore := clients.NewStore(db)
 	clientID, _ := clStore.Create(ctx, sumA.ClinicID, sumA.AccountID, clients.Input{Name: "Maria Buyer", ReturnDueOn: "2020-01-01"})
-	now := time.Now().UTC()
+	loc, err := time.LoadLocation(sumA.Timezone)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().In(loc)
 	curMonth := now.Format("2006-01")
 	futureMonth := now.AddDate(0, 2, 0).Format("2006-01")
 	bStore := billing.NewStore(db, time.Now)
@@ -89,8 +93,8 @@ func TestClientsMonthlyTrackingHTTPAndRoleGating(t *testing.T) {
 		t.Fatalf("operator client detail leaked sales: code=%d", opDet.Code)
 	}
 	ownDet := webReq(h, "GET", "/clients/"+strconv.FormatInt(clientID, 10), nil, cA, false)
-	if ownDet.Code != 200 || strings.Contains(ownDet.Body.String(), "R$ 250,00") {
-		t.Fatalf("overview loaded sales: code=%d", ownDet.Code)
+	if ownDet.Code != 200 || !strings.Contains(ownDet.Body.String(), "R$ 250,00") || strings.Contains(ownDet.Body.String(), "Vendas recentes") || !strings.Contains(ownDet.Body.String(), "Compras do mês") {
+		t.Fatalf("incorrect monthly overview: code=%d", ownDet.Code)
 	}
 
 	// Future month hides realized figures.
@@ -156,7 +160,7 @@ func TestClientsMonthlyTrackingHTTPAndRoleGating(t *testing.T) {
 		for section, text := range map[string]string{"overview": "Próxima visita", "profile": "Editar cliente", "visits": "Histórico recente", "finance": "R$ 250,00", "packages": "Nenhum pacote", "communication": "Canal preferido"} {
 			resp := webReq(h, "GET", base+section, nil, cA, suffix != "")
 			html := resp.Body.String()
-			if resp.Code != 200 || !strings.Contains(html, text) || strings.Contains(html, "private-concern") || strings.Contains(html, "R$ 250,00") != (section == "finance") || strings.Contains(html, "Histórico recente") != (section == "visits") || strings.Contains(html, "Editar cliente") != (section == "profile") {
+			if resp.Code != 200 || !strings.Contains(html, text) || strings.Contains(html, "private-concern") || strings.Contains(html, "R$ 250,00") != (section == "finance" || section == "overview") || strings.Contains(html, "Histórico recente") != (section == "visits") || strings.Contains(html, "Editar cliente") != (section == "profile") {
 				t.Fatalf("wrong section %s%s: %d", section, suffix, resp.Code)
 			}
 			if r := webReq(h, "GET", base+section, nil, cB, false); r.Code != 404 {

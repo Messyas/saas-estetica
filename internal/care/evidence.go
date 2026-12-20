@@ -79,7 +79,7 @@ func (q scope) handoff(c Command) (string, error) {
 		return "", invalid()
 	}
 	var plan string
-	if err := q.QueryRowContext(q.ctx, `SELECT plan FROM care_cases WHERE clinic_id=$1 AND client_id=$2 AND id=$3 AND version=$4`, q.Clinic, q.Client, c.Case, c.Version).Scan(&plan); err == sql.ErrNoRows {
+	if err := q.QueryRowContext(q.ctx, `SELECT concat_ws(E'\n',plan,'Sessões previstas · '||planned_sessions,'Frequência · '||nullif(frequency,''),'Próxima data prevista · '||to_char(next_visit,'DD/MM/YYYY')) FROM care_cases WHERE clinic_id=$1 AND client_id=$2 AND id=$3 AND version=$4`, q.Clinic, q.Client, c.Case, c.Version).Scan(&plan); err == sql.ErrNoRows {
 		return "", conflict()
 	} else if err != nil {
 		return "", err

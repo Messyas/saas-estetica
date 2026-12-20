@@ -159,11 +159,11 @@ func (s Store) SetActive(ctx context.Context, clinicID, actorID, id int64, activ
 	return nil
 }
 
-// Header deliberately excludes contact data, notes and marketing preferences.
+// Header excludes phone, email and notes. Only the existing channel flags are included.
 func (s Store) Header(ctx context.Context, clinicID, id int64) (Detail, error) {
 	var d Detail
-	err := s.db.QueryRowContext(ctx, `SELECT id,name,active,coalesce(to_char(return_due_on,'YYYY-MM-DD'),'')
- FROM clients WHERE clinic_id=$1 AND id=$2`, clinicID, id).Scan(&d.ID, &d.Name, &d.Active, &d.ReturnDueOn)
+	err := s.db.QueryRowContext(ctx, `SELECT id,name,active,coalesce(to_char(return_due_on,'YYYY-MM-DD'),''),preferred_channel,marketing_consent,marketing_opt_out
+ FROM clients WHERE clinic_id=$1 AND id=$2`, clinicID, id).Scan(&d.ID, &d.Name, &d.Active, &d.ReturnDueOn, &d.PreferredChannel, &d.MarketingConsent, &d.MarketingOptOut)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Detail{}, fault.New(fault.CodeResourceNotFound, "clients.header", 404, nil)
 	}

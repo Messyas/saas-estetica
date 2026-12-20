@@ -49,28 +49,38 @@
       </form>
     </details>
   {{end}}
-  {{$read := ""}}{{if .ReadOnly}}{{$read = "&mode=read"}}{{end}}
+  {{$visit := ""}}{{if .Appointment}}{{$visit = printf "&appointment=%d" .Appointment}}{{end}}{{$read := ""}}{{if .ReadOnly}}{{$read = "&mode=read"}}{{end}}
   {{if .ID}}
   <div class="care-layout">
     <nav class="panel stack stack--sm" aria-label="Casos">
       <h2>Casos</h2>
-      {{range .Cards}}<a class="care-link" href="{{$base}}?case={{.ID}}{{$read}}" {{if eq .ID $.ID}}aria-current="page"{{end}}><strong>{{.Title}}</strong><small>{{.Category}}</small></a>{{end}}
-      {{if .Next}}<a href="{{$base}}?next={{.Next}}{{$read}}">Mais casos</a>{{end}}
-      <a href="{{$base}}{{if .ReadOnly}}?mode=read{{end}}">Mais recentes</a>
+      {{range .Cards}}<a class="care-link" href="{{$base}}?case={{.ID}}{{$read}}{{$visit}}" {{if eq .ID $.ID}}aria-current="page"{{end}}><strong>{{.Title}}</strong><small>{{.Category}}</small></a>{{end}}
+      {{if .Next}}<a href="{{$base}}?next={{.Next}}{{$read}}{{$visit}}">Mais casos</a>{{end}}
+      <a href="{{$base}}{{if .Appointment}}?appointment={{.Appointment}}{{$read}}{{else if .ReadOnly}}?mode=read{{end}}">Mais recentes</a>
     </nav>
     <div class="stack">
       <section class="panel stack">
         <div class="page-header"><div><small>{{.Card.Category}}</small><h2>{{.Card.Title}}</h2></div>
-          {{if .ReadOnly}}<span class="badge">Somente leitura</span>{{if and .Active (ne .Role "viewer")}}<a href="{{$base}}?case={{.ID}}&amp;section={{.Section}}">Voltar à edição</a>{{end}}
-          {{else}}<a class="button button--quiet button--sm" href="{{$base}}?case={{.ID}}&amp;section={{.Section}}&amp;mode=read">Somente leitura</a>{{end}}
+          {{if .ReadOnly}}<span class="badge">Somente leitura</span>{{if and .Active (ne .Role "viewer")}}<a href="{{$base}}?case={{.ID}}&amp;section={{.Section}}{{$visit}}">Voltar à edição</a>{{end}}
+          {{else}}<a class="button button--quiet button--sm" href="{{$base}}?case={{.ID}}&amp;section={{.Section}}&amp;mode=read{{$visit}}">Somente leitura</a>{{end}}
         </div>
+        {{if and .Appointment (eq .Section "intake" "entries")}}
+        <div class="cluster"><strong>Reserva #{{.Appointment}}</strong>
+          {{if .Linked}}<span class="badge">Visita vinculada</span>
+          {{else if and (not .ReadOnly) (eq .Role "owner")}}
+            <form method="post" action="{{$base}}">{{template "case-key" .}}
+              <input type="hidden" name="action" value="link">
+              <button class="button button--sm">Vincular visita a este caso</button>
+            </form>
+          {{else}}<span>Visita sem vínculo com este caso</span>{{end}}
+        </div>{{end}}
         <nav aria-label="Seções do caso" class="cluster segmented">
-          <a class="segmented__item" href="{{$base}}?case={{.ID}}{{$read}}" {{if eq .Section "intake"}}aria-current="page"{{end}}>Anamnese</a>
-          <a class="segmented__item" href="{{$base}}?case={{.ID}}&amp;section=entries{{$read}}" {{if eq .Section "entries"}}aria-current="page"{{end}}>Prontuário</a>
-          {{if ne .Role "viewer"}}<a class="segmented__item" href="{{$base}}?case={{.ID}}&amp;gallery=1{{$read}}" {{if eq .Section "gallery"}}aria-current="page"{{end}}>Antes e depois</a>{{end}}
+          <a class="segmented__item" href="{{$base}}?case={{.ID}}{{$read}}{{$visit}}" {{if eq .Section "intake"}}aria-current="page"{{end}}>Anamnese</a>
+          <a class="segmented__item" href="{{$base}}?case={{.ID}}&amp;section=entries{{$read}}{{$visit}}" {{if eq .Section "entries"}}aria-current="page"{{end}}>Prontuário</a>
+          {{if ne .Role "viewer"}}<a class="segmented__item" href="{{$base}}?case={{.ID}}&amp;gallery=1{{$read}}{{$visit}}" {{if eq .Section "gallery"}}aria-current="page"{{end}}>Antes e depois</a>{{end}}
           {{if eq .Role "owner"}}
-            <a class="segmented__item" href="{{$base}}?case={{.ID}}&amp;section=documents{{$read}}" {{if eq .Section "documents"}}aria-current="page"{{end}}>Documentos</a>
-            <a class="segmented__item" href="{{$base}}?case={{.ID}}&amp;section=team{{$read}}" {{if eq .Section "team"}}aria-current="page"{{end}}>Equipe do caso</a>
+            <a class="segmented__item" href="{{$base}}?case={{.ID}}&amp;section=documents{{$read}}{{$visit}}" {{if eq .Section "documents"}}aria-current="page"{{end}}>Documentos</a>
+            <a class="segmented__item" href="{{$base}}?case={{.ID}}&amp;section=team{{$read}}{{$visit}}" {{if eq .Section "team"}}aria-current="page"{{end}}>Equipe do caso</a>
           {{end}}
         </nav>
         {{if eq .Section "intake"}}
@@ -83,11 +93,27 @@
         {{range .Prior}}<p><strong>{{.Treatment}}</strong> · {{.Period}} · {{.Result}}</p>{{end}}</div>
         <div><small>Histórico de tratamento</small><p class="care-text">{{or .History "Não informado"}}</p></div>
         <div><small>Plano atual · Revisão {{.Version}}</small><p class="care-text">{{or .Plan "Ainda sem plano"}}</p></div>
+        <div class="stack stack--sm">
+          <strong>{{if .Planned}}{{.Completed}} de {{.Planned}} sessões · {{.Remaining}} restantes{{else}}{{.Completed}} visitas concluídas · Meta em aberto{{end}}</strong>
+          {{if .Planned}}<progress aria-label="Sessões realizadas" value="{{if gt .Completed .Planned}}{{.Planned}}{{else}}{{.Completed}}{{end}}" max="{{.Planned}}"></progress>{{end}}
+          {{if .Frequency}}<span>Frequência · {{.Frequency}}</span>{{end}}
+          {{if .NextLabel}}<span>Próxima data prevista · {{.NextLabel}}</span>{{end}}
+          {{if .Ratings}}<details><summary>Satisfação · Últimas avaliações</summary>
+            <ol>{{range .Ratings}}<li>{{.When}} · {{.Value}} de 5</li>{{end}}</ol>
+          </details>{{end}}
+          <small>Somente visitas vinculadas e concluídas. O saldo de pacotes fica na ficha financeira.</small>
+        </div>
         {{if and (not .ReadOnly) (eq .Role "owner")}}
-          <details><summary>Atualizar plano</summary>
+          {{if .Review}}<p role="alert" class="notice">Outra pessoa atualizou o plano. Confira a versão salva acima e revise sua proposta antes de salvar.</p>{{end}}
+          <details {{if .Review}}open{{end}}><summary>{{if .Review}}Revisar alterações{{else}}Atualizar plano{{end}}</summary>
             <form class="form form--wide" method="post" action="{{$base}}">
               {{template "case-key" .}}<input type="hidden" name="action" value="plan">
-              <label class="field">Objetivos, técnicas, sessões e intervalo<textarea rows="4" required name="plan" maxlength="2000">{{.Plan}}</textarea></label>
+              <label class="field">Objetivos e metas<textarea rows="4" required name="plan" maxlength="2000">{{if .Review}}{{.Review.Plan}}{{else}}{{.Plan}}{{end}}</textarea></label>
+              <div class="form-grid">
+                <label class="field">Sessões previstas<input type="number" min="1" max="999" name="sessions" value="{{if .Review}}{{.Review.Sessions}}{{else if .Planned}}{{.Planned}}{{end}}"></label>
+                <label class="field">Frequência<input name="frequency" maxlength="100" value="{{if .Review}}{{.Review.Frequency}}{{else}}{{.Frequency}}{{end}}"></label>
+                <label class="field">Próxima data prevista<input name="next_visit" type="date" value="{{if .Review}}{{.Review.NextVisit}}{{else}}{{.NextVisit}}{{end}}"></label>
+              </div>
               <button class="button">Salvar nova versão</button>
             </form>
           </details>
@@ -95,7 +121,7 @@
         {{end}}
       </section>
       {{if eq .Section "entries"}}
-      {{if not .ReadOnly}}
+      {{if and (not .ReadOnly) (or (not .Appointment) .Linked)}}
       <details class="panel">
         <summary>Registrar evolução</summary>
         <form class="form form--wide" method="post" action="{{$base}}" autocomplete="off">
@@ -103,14 +129,21 @@
           <div class="form-grid">
             <label class="field">Observações da avaliação<textarea name="observation"></textarea></label>
             <label class="field">Procedimento e região<textarea name="procedure"></textarea></label>
-            <label class="field">Produtos, lotes e parâmetros<textarea name="materials"></textarea></label>
-            <label class="field">Resultado e intercorrências<textarea name="outcome"></textarea></label>
+            <label class="field">Técnica<input type="text" name="technique" maxlength="500"></label>
+            <label class="field">Equipamento<input type="text" name="equipment" maxlength="500"></label>
+            <label class="field">Produto<input type="text" name="product" maxlength="500"></label>
+            <label class="field">Lote<input type="text" name="batch" maxlength="500"></label>
+            <label class="field">Validade<input type="date" name="expiry" maxlength="500"></label>
+            <label class="field">Intercorrências<input type="text" name="incident" maxlength="500"></label>
+            <label class="field">Outros materiais e parâmetros<textarea name="materials"></textarea></label>
+            <label class="field">Resultado<textarea name="outcome"></textarea></label>
             <label class="field">Dor atual de 0 a 10<input name="pain" type="number" min="0" max="10"></label>
             <label class="field">Satisfação informada agora<select name="satisfaction"><option value="">Não avaliada</option><option value="1">1 · Muito insatisfeita</option><option value="2">2 · Insatisfeita</option><option value="3">3 · Neutra</option><option value="4">4 · Satisfeita</option><option value="5">5 · Muito satisfeita</option></select></label>
           </div>
           <label class="field">Comentário da cliente<input name="feedback"></label>
           <label class="field">Comentário profissional<textarea name="comment" required></textarea></label>
           <label class="field">Orientações e retorno<input name="followup"></label>
+          <small>O registro é definitivo. Alterações posteriores exigem adendo com motivo.</small>
           <button class="button button--primary">Registrar no histórico</button>
         </form>
       </details>
@@ -121,9 +154,20 @@
           <article class="care-item stack stack--sm">
             <small>#{{.ID}} · {{.When}} · {{.Author}}</small>
             <strong>{{if eq .Kind "plan"}}Plano{{else if .Parent}}Adendo a #{{.Parent}}{{else}}Evolução{{end}}</strong>
+            {{if .Reason}}<p>Motivo · {{.Reason}}</p>{{end}}
             <p class="care-text">{{.Comment}}</p>
             {{if .Observation}}<p>Avaliação · {{.Observation}}</p>{{end}}
             {{if .Procedure}}<p>Procedimento · {{.Procedure}}</p>{{end}}
+            {{if .Visit}}<p>Reserva · {{.Visit}}</p>{{end}}
+            {{if .Sessions}}<p>Sessões previstas · {{.Sessions}}</p>{{end}}
+            {{if .Frequency}}<p>Frequência · {{.Frequency}}</p>{{end}}
+            {{if .NextVisit}}<p>Próxima data prevista · {{.NextVisit}}</p>{{end}}
+            {{if .Technique}}<p>Técnica · {{.Technique}}</p>{{end}}
+            {{if .Equipment}}<p>Equipamento · {{.Equipment}}</p>{{end}}
+            {{if .Product}}<p>Produto · {{.Product}}</p>{{end}}
+            {{if .Batch}}<p>Lote · {{.Batch}}</p>{{end}}
+            {{if .Expiry}}<p>Validade · {{.Expiry}}</p>{{end}}
+            {{if .Incident}}<p>Intercorrências · {{.Incident}}</p>{{end}}
             {{if .Materials}}<p>Materiais · {{.Materials}}</p>{{end}}
             {{if .Outcome}}<p>Resultado · {{.Outcome}}</p>{{end}}
             {{if .Pain}}<p>Dor · {{.Pain}} / 10</p>{{end}}
@@ -132,11 +176,12 @@
             {{if .Followup}}<p>Retorno · {{.Followup}}</p>{{end}}
             {{if not $.ReadOnly}}<details><summary>Adicionar adendo</summary><form method="post" action="{{$base}}" class="form">
               {{template "case-key" $}}<input type="hidden" name="action" value="entry"><input type="hidden" name="parent" value="{{.ID}}">
-              <label class="field">Motivo e complemento<textarea required name="comment"></textarea></label><button class="button">Registrar adendo</button>
+              <label class="field">Motivo<input name="reason" maxlength="500" required></label>
+              <label class="field">Complemento<textarea required name="comment"></textarea></label><button class="button">Registrar adendo</button>
             </form></details>{{end}}
           </article>
         {{else}}<p>A primeira evolução aparecerá aqui.</p>{{end}}
-        {{if .Older}}<a href="{{$base}}?case={{.ID}}&amp;older={{.Older}}{{$read}}">Registros anteriores</a>{{end}}
+        {{if .Older}}<a href="{{$base}}?case={{.ID}}&amp;older={{.Older}}{{$read}}{{$visit}}">Registros anteriores</a>{{end}}
       </section>
       {{else if eq .Section "gallery"}}{{template "care-media" .}}
       {{else if eq .Section "team"}}{{template "care-team" .}}
@@ -148,5 +193,6 @@
 <script type="module" src="/assets/js/care.js"></script>
 {{end}}
 {{define "case-key"}}
+{{if .Appointment}}<input type="hidden" name="appointment" value="{{.Appointment}}">{{end}}
 <input type="hidden" name="key" value="{{.Key}}"><input type="hidden" name="case_id" value="{{.ID}}"><input type="hidden" name="version" value="{{.Version}}">
 {{end}}

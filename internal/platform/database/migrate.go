@@ -30,6 +30,7 @@ var versions = []string{
 	"0012_care.sql",
 	"0013_media_queue.sql",
 	"0014_client_timeline.sql",
+	"0015_case_visits.sql",
 }
 
 func Migrate(ctx context.Context, db *sql.DB) (result error) {

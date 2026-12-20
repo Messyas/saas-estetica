@@ -95,8 +95,14 @@ type Intake struct {
 	Title, Category, Onset, History, Report, Pain, PriorStatus string
 	Prior                                                      []PriorTreatment
 }
-type Note struct{ Comment, Observation, Procedure, Materials, Outcome, Followup, Pain, Satisfaction, Feedback string }
+type Note struct {
+	Comment, Observation, Procedure, Materials, Outcome, Followup, Pain, Satisfaction, Feedback string
+	Technique, Equipment, Product, Batch, Expiry, Incident, Reason                              string `json:",omitempty"`
+	Sessions, Frequency, NextVisit                                                              string `json:",omitempty"`
+	Visit                                                                                       int64  `json:",omitempty"`
+}
 type Command struct {
+	Sessions, Frequency, NextVisit          string `json:",omitempty"`
 	Action, Key, Case, Role, Plan, Document string
 	Target, Appointment, Version, Parent    int64
 	Concerns                                []Intake
@@ -163,6 +169,16 @@ func (s Store) Apply(ctx context.Context, a Actor, c Command) (string, error) {
 		switch c.Action {
 		case "open":
 			err = q.open(c)
+		case "link":
+			if c.Appointment <= 0 {
+				return invalid()
+			}
+			enc, e := q.encounter(c.Appointment)
+			if e != nil {
+				return e
+			}
+			err = q.attach(c.Case, enc)
+			c.Target = c.Appointment
 		case "entry", "plan":
 			err = q.record(c)
 		case "share":
@@ -201,19 +217,7 @@ func (q scope) open(c Command) error {
 	if len(c.Concerns) < 1 || len(c.Concerns) > 12 || c.Appointment < 0 {
 		return invalid()
 	}
-	id := rand.Text()
-	if c.Appointment > 0 {
-		var valid bool
-		if err := q.QueryRowContext(q.ctx, `SELECT status NOT IN ('cancelled','no_show','rescheduled') FROM appointments WHERE clinic_id=$1 AND client_id=$2 AND id=$3 FOR SHARE`, q.Clinic, q.Client, c.Appointment).Scan(&valid); err != nil {
-			return err
-		}
-		if !valid {
-			return conflict()
-		}
-	}
-	var actual string
-	err := q.QueryRowContext(q.ctx, `INSERT INTO care_encounters(id,clinic_id,client_id,opened_by,appointment_id) VALUES($1,$2,$3,$4,nullif($5::bigint,0))
- ON CONFLICT(clinic_id,appointment_id) DO UPDATE SET appointment_id=excluded.appointment_id WHERE care_encounters.opened_by=excluded.opened_by RETURNING id`, id, q.Clinic, q.Client, q.Account, c.Appointment).Scan(&actual)
+	actual, err := q.encounter(c.Appointment)
 	if err != nil {
 		return err
 	}
@@ -241,6 +245,11 @@ func (q scope) open(c Command) error {
    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,nullif($11,'')::smallint,$12)`, caseID, q.Clinic, q.Client, actual, q.Account, i.Title, i.Category, i.Onset, i.History, i.Report, i.Pain, i.PriorStatus)
 		if err != nil {
 			return err
+		}
+		if c.Appointment > 0 {
+			if err := q.attach(caseID, actual); err != nil {
+				return err
+			}
 		}
 		for pos, t := range i.Prior {
 			if t.Treatment == "" || len(t.Treatment) > 400 || len(t.Period) > 400 || len(t.Result) > 1500 {

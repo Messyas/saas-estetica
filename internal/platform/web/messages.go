@@ -53,6 +53,7 @@ var publicMessages = map[fault.Code]string{
 	fault.CodeInvalidTransition:       "Esta transição de status não é permitida no momento.",
 	fault.CodeScheduleConflict:        "Já existe outro atendimento para esta profissional neste horário.",
 	fault.CodeAdjustmentExceedsLimit:  "O valor do ajuste excede o saldo líquido permitido para esta venda.",
+	fault.CodeVisitAlreadyDebited:     "Já foi descontada uma sessão para esta reserva.",
 	fault.CodeInsufficientCredits:     "Não há sessões disponíveis neste pacote.",
 	fault.CodeInvalidInstallments:     "Número de parcelas inválido. Escolha entre 1 e 24.",
 	fault.CodePaymentExceedsBalance:   "O valor informado excede o saldo em aberto da parcela.",
