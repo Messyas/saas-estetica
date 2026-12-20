@@ -69,7 +69,16 @@ func TestBrowserAcceptance(t *testing.T) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	defer control.Close()
-	cmd := exec.CommandContext(t.Context(), "python3", "../../../tests/browser/e2e.py", "--url", server.URL, "--email", email, "--password", pass, "--screenshots", t.TempDir(), "--fixture-worker", control.URL+"/tick")
+	pyArgs := []string{"../../../tests/browser/e2e.py", "--url", server.URL, "--email", email, "--password", pass, "--screenshots", t.TempDir(), "--fixture-worker", control.URL + "/tick"}
+	var cmd *exec.Cmd
+	if exec.CommandContext(t.Context(), "python3", "-c", "import playwright").Run() == nil {
+		cmd = exec.CommandContext(t.Context(), "python3", pyArgs...)
+	} else if _, uvErr := exec.LookPath("uv"); uvErr == nil {
+		uvArgs := append([]string{"run", "--with", "playwright==1.58.0", "python"}, pyArgs...)
+		cmd = exec.CommandContext(t.Context(), "uv", uvArgs...)
+	} else {
+		cmd = exec.CommandContext(t.Context(), "python3", pyArgs...)
+	}
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	if err := cmd.Run(); err != nil {
