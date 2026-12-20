@@ -1,0 +1,55 @@
+{{define "care-questions"}}
+{{if and .Survey (not .ReadOnly)}}
+  {{if .Survey.Saved}}
+    <p class="notice">Questionário respondido para esta visita.</p>
+  {{else}}
+    <section class="panel stack">
+      <header><small>Questionário · Versão {{.Survey.Revision}}</small><h2>{{.Survey.Name}}</h2></header>
+      <p>Registre o relato da cliente. Quando ela não responder, indique o motivo.</p>
+      {{if .Survey.Retry}}<p class="notice notice--danger" role="alert">Revise os campos. Escolha uma opção em cada pergunta e preencha os detalhes somente quando indicado.</p>{{end}}
+      <form class="form form--wide" method="post" autocomplete="off" action="/clients/{{.Client}}/care">
+        {{template "case-key" .}}
+        <input type="hidden" name="action" value="answer">
+        <input type="hidden" name="model" value="{{.Survey.Model}}">
+        <input type="hidden" name="service" value="{{.Survey.Service}}">
+        <div class="cluster" hidden data-completion>
+          <progress max="{{len .Survey.Questions}}" value="0" aria-label="Progresso do questionário"></progress>
+          <small role="status"></small>
+        </div>
+        {{range .Survey.Questions}}
+        <div class="stack stack--sm" data-question="{{.When}}">
+          <label class="field">{{.Label}}
+            <select name="answer_{{.Key}}" required>
+              <option value="">Selecione</option>
+              {{$selected := .Selected}}{{range .Options}}<option value="{{.Value}}" {{if eq .Value $selected}}selected{{end}}>{{.Label}}</option>{{end}}
+            </select>
+          </label>
+          <label class="field" data-detail>Detalhes de “{{.Label}}”<noscript> (somente se marcou “{{.Trigger}}”)</noscript>
+            <textarea name="detail_{{.Key}}" maxlength="500" rows="2">{{.Detail}}</textarea>
+          </label>
+        </div>
+        {{end}}
+        <small>Confira antes de salvar. A resposta é definitiva para este caso e esta visita.</small>
+        <button class="button button--primary">Salvar questionário</button>
+      </form>
+    </section>
+  {{end}}
+{{else if and (not .Appointment) (not .ReadOnly)}}
+  <p class="notice">Para responder, abra uma reserva após a chegada e vincule a visita ao caso.</p>
+{{end}}
+<section class="panel stack">
+  <h2>Respostas do caso</h2>
+  {{range .Responses}}
+  <details class="care-item">
+    <summary>{{.Name}} · {{.When}} · Reserva #{{.Visit}}</summary>
+    <div class="stack stack--sm">
+      <small>Versão {{.Revision}} · Registrado por <bdi>{{.Author}}</bdi></small>
+      {{range .Questions}}
+      <div><strong>{{.Label}}</strong><p>{{.Selection}}</p>
+        {{if .Detail}}<p class="care-text">{{.Detail}}</p>{{end}}</div>
+      {{end}}
+    </div>
+  </details>
+  {{else}}<p>Nenhum questionário respondido neste caso.</p>{{end}}
+</section>
+{{end}}

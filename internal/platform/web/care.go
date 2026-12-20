@@ -47,6 +47,18 @@ func parseCare(w http.ResponseWriter, r *http.Request) (care.Command, error) {
 	f := r.PostForm
 	g := f.Get
 	c = care.Command{Action: g("action"), Case: g("case_id"), Key: g("key"), Appointment: number(g("appointment")), Target: number(g("target")), Role: g("role"), Version: number(g("version")), Plan: g("plan"), Sessions: g("sessions"), Frequency: g("frequency"), NextVisit: g("next_visit"), Document: g("document"), Parent: number(g("parent"))}
+	if c.Action == "answer" {
+		fields := make(map[string]string)
+		for name, values := range f {
+			if len(values) != 1 {
+				return c, careInvalid()
+			}
+			if strings.HasPrefix(name, "answer_") || strings.HasPrefix(name, "detail_") {
+				fields[name] = values[0]
+			}
+		}
+		c.Submission = &care.Submission{Service: number(g("service")), Model: number(g("model")), Fields: fields}
+	}
 	if c.Action == "open" {
 		for i, title := range f["title"] {
 			value := func(k string) string {
@@ -107,6 +119,28 @@ func (a *app) carePage(w http.ResponseWriter, r *http.Request) {
 		secret, err := a.care.Apply(ctx, actor, cmd)
 		if err != nil {
 			var issue *fault.Error
+			if cmd.Action == "answer" && errors.As(err, &issue) && issue.Code == "CARE_INVALID_INPUT" {
+				page, readErr := a.care.Read(ctx, actor, cmd.Case, "questions", time.Time{}, "", 0, cmd.Appointment)
+				if readErr != nil {
+					careFailure(w, readErr)
+					return
+				}
+				if form := page.Survey; form != nil && !page.ReadOnly && !form.Saved && form.Model == cmd.Submission.Model && form.Service == cmd.Submission.Service {
+					form.Retry = true
+					for i := range form.Questions {
+						field := &form.Questions[i]
+						field.Selected = cmd.Submission.Fields["answer_"+field.Key]
+						if field.Selected == field.When {
+							field.Detail = cmd.Submission.Fields["detail_"+field.Key]
+						}
+					}
+					v := a.baseClinicView(user)
+					v.Care = &page
+					w.Header().Set("X-Error-Code", string(issue.Code))
+					render(w, issue.Status, v)
+					return
+				}
+			}
 			if cmd.Action == "plan" && errors.As(err, &issue) && issue.Code == "CARE_VERSION_CONFLICT" {
 				page, readErr := a.care.Read(ctx, actor, cmd.Case, "intake", time.Time{}, "", 0, cmd.Appointment)
 				if readErr != nil {
@@ -134,6 +168,9 @@ func (a *app) carePage(w http.ResponseWriter, r *http.Request) {
 		location := r.URL.Path
 		if cmd.Case != "" {
 			location += "?case=" + url.QueryEscape(cmd.Case)
+			if cmd.Action == "answer" {
+				location += "&section=questions"
+			}
 			if cmd.Action == "entry" {
 				location += "&section=entries"
 			}
@@ -169,6 +206,9 @@ func (a *app) carePage(w http.ResponseWriter, r *http.Request) {
 	scope := pagination.Scope{ClinicID: user.ClinicID, List: "care.cases", Sort: "created", RoleScope: fmt.Sprint(user.AccountID), FilterHash: fmt.Sprint(actor.Client)}
 	history := scope
 	history.List = "care.entries"
+	if f.Get("section") == "questions" {
+		history.List = "care.questions"
+	}
 	history.FilterHash += ":" + id
 	var cursor, entry pagination.Cursor
 	var err error
@@ -208,7 +248,7 @@ func (a *app) carePage(w http.ResponseWriter, r *http.Request) {
 		}
 		if f.Get("gallery") == "1" {
 			section = "gallery"
-		} else if entry.ID != 0 {
+		} else if entry.ID != 0 && section != "questions" {
 			section = "entries"
 		}
 		p, err = a.care.Read(ctx, actor, id, section, cursor.Time, cursor.Text, entry.ID, number(f.Get("appointment")))
@@ -242,6 +282,15 @@ func (a *app) carePage(w http.ResponseWriter, r *http.Request) {
 		p.Cards = p.Cards[:25]
 		last := p.Cards[24]
 		p.Next, err = a.pager.Encode(scope, pagination.Cursor{Time: last.Created, Text: last.ID, ID: actor.Client})
+		if err != nil {
+			careFailure(w, err)
+			return
+		}
+	}
+	if len(p.Responses) > 5 {
+		p.Responses = p.Responses[:5]
+		history.FilterHash = fmt.Sprint(actor.Client) + ":" + p.ID
+		p.Older, err = a.pager.Encode(history, pagination.Cursor{ID: p.Responses[4].ID})
 		if err != nil {
 			careFailure(w, err)
 			return

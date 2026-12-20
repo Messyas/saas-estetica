@@ -49,22 +49,21 @@
       </form>
     </details>
   {{end}}
-  {{$visit := ""}}{{if .Appointment}}{{$visit = printf "&appointment=%d" .Appointment}}{{end}}{{$read := ""}}{{if .ReadOnly}}{{$read = "&mode=read"}}{{end}}
   {{if .ID}}
   <div class="care-layout">
     <nav class="panel stack stack--sm" aria-label="Casos">
       <h2>Casos</h2>
-      {{range .Cards}}<a class="care-link" href="{{$base}}?case={{.ID}}{{$read}}{{$visit}}" {{if eq .ID $.ID}}aria-current="page"{{end}}><strong>{{.Title}}</strong><small>{{.Category}}</small></a>{{end}}
-      {{if .Next}}<a href="{{$base}}?next={{.Next}}{{$read}}{{$visit}}">Mais casos</a>{{end}}
-      <a href="{{$base}}{{if .Appointment}}?appointment={{.Appointment}}{{$read}}{{else if .ReadOnly}}?mode=read{{end}}">Mais recentes</a>
+      {{range .Cards}}<a class="care-link" href="{{$base}}?case={{.ID}}{{if $.ReadOnly}}&amp;mode=read{{end}}{{if $.Appointment}}&amp;appointment={{$.Appointment}}{{end}}" {{if eq .ID $.ID}}aria-current="page"{{end}}><strong>{{.Title}}</strong><small>{{.Category}}</small></a>{{end}}
+      {{if .Next}}<a href="{{$base}}?next={{.Next}}{{if $.ReadOnly}}&amp;mode=read{{end}}{{if $.Appointment}}&amp;appointment={{$.Appointment}}{{end}}">Mais casos</a>{{end}}
+      <a href="{{$base}}{{if .Appointment}}?appointment={{.Appointment}}{{if $.ReadOnly}}&amp;mode=read{{end}}{{else if .ReadOnly}}?mode=read{{end}}">Mais recentes</a>
     </nav>
     <div class="stack">
       <section class="panel stack">
         <div class="page-header"><div><small>{{.Card.Category}}</small><h2>{{.Card.Title}}</h2></div>
-          {{if .ReadOnly}}<span class="badge">Somente leitura</span>{{if and .Active (ne .Role "viewer")}}<a href="{{$base}}?case={{.ID}}&amp;section={{.Section}}{{$visit}}">Voltar à edição</a>{{end}}
-          {{else}}<a class="button button--quiet button--sm" href="{{$base}}?case={{.ID}}&amp;section={{.Section}}&amp;mode=read{{$visit}}">Somente leitura</a>{{end}}
+          {{if .ReadOnly}}<span class="badge">Somente leitura</span>{{if and .Active (ne .Role "viewer")}}<a href="{{$base}}?case={{.ID}}&amp;section={{.Section}}{{if $.Appointment}}&amp;appointment={{$.Appointment}}{{end}}">Voltar à edição</a>{{end}}
+          {{else}}<a class="button button--quiet button--sm" href="{{$base}}?case={{.ID}}&amp;section={{.Section}}&amp;mode=read{{if $.Appointment}}&amp;appointment={{$.Appointment}}{{end}}">Somente leitura</a>{{end}}
         </div>
-        {{if and .Appointment (eq .Section "intake" "entries")}}
+        {{if and .Appointment (eq .Section "intake" "entries" "questions")}}
         <div class="cluster"><strong>Reserva #{{.Appointment}}</strong>
           {{if .Linked}}<span class="badge">Visita vinculada</span>
           {{else if and (not .ReadOnly) (eq .Role "owner")}}
@@ -75,12 +74,13 @@
           {{else}}<span>Visita sem vínculo com este caso</span>{{end}}
         </div>{{end}}
         <nav aria-label="Seções do caso" class="cluster segmented">
-          <a class="segmented__item" href="{{$base}}?case={{.ID}}{{$read}}{{$visit}}" {{if eq .Section "intake"}}aria-current="page"{{end}}>Anamnese</a>
-          <a class="segmented__item" href="{{$base}}?case={{.ID}}&amp;section=entries{{$read}}{{$visit}}" {{if eq .Section "entries"}}aria-current="page"{{end}}>Prontuário</a>
-          {{if ne .Role "viewer"}}<a class="segmented__item" href="{{$base}}?case={{.ID}}&amp;gallery=1{{$read}}{{$visit}}" {{if eq .Section "gallery"}}aria-current="page"{{end}}>Antes e depois</a>{{end}}
+          <a class="segmented__item" href="{{$base}}?case={{.ID}}{{if $.ReadOnly}}&amp;mode=read{{end}}{{if $.Appointment}}&amp;appointment={{$.Appointment}}{{end}}" {{if eq .Section "intake"}}aria-current="page"{{end}}>Anamnese</a>
+          <a class="segmented__item" href="{{$base}}?case={{.ID}}&amp;section=questions{{if $.ReadOnly}}&amp;mode=read{{end}}{{if $.Appointment}}&amp;appointment={{$.Appointment}}{{end}}" {{if eq .Section "questions"}}aria-current="page"{{end}}>Questionários</a>
+          <a class="segmented__item" href="{{$base}}?case={{.ID}}&amp;section=entries{{if $.ReadOnly}}&amp;mode=read{{end}}{{if $.Appointment}}&amp;appointment={{$.Appointment}}{{end}}" {{if eq .Section "entries"}}aria-current="page"{{end}}>Prontuário</a>
+          {{if ne .Role "viewer"}}<a class="segmented__item" href="{{$base}}?case={{.ID}}&amp;gallery=1{{if $.ReadOnly}}&amp;mode=read{{end}}{{if $.Appointment}}&amp;appointment={{$.Appointment}}{{end}}" {{if eq .Section "gallery"}}aria-current="page"{{end}}>Antes e depois</a>{{end}}
           {{if eq .Role "owner"}}
-            <a class="segmented__item" href="{{$base}}?case={{.ID}}&amp;section=documents{{$read}}{{$visit}}" {{if eq .Section "documents"}}aria-current="page"{{end}}>Documentos</a>
-            <a class="segmented__item" href="{{$base}}?case={{.ID}}&amp;section=team{{$read}}{{$visit}}" {{if eq .Section "team"}}aria-current="page"{{end}}>Equipe do caso</a>
+            <a class="segmented__item" href="{{$base}}?case={{.ID}}&amp;section=documents{{if $.ReadOnly}}&amp;mode=read{{end}}{{if $.Appointment}}&amp;appointment={{$.Appointment}}{{end}}" {{if eq .Section "documents"}}aria-current="page"{{end}}>Documentos</a>
+            <a class="segmented__item" href="{{$base}}?case={{.ID}}&amp;section=team{{if $.ReadOnly}}&amp;mode=read{{end}}{{if $.Appointment}}&amp;appointment={{$.Appointment}}{{end}}" {{if eq .Section "team"}}aria-current="page"{{end}}>Equipe do caso</a>
           {{end}}
         </nav>
         {{if eq .Section "intake"}}
@@ -181,8 +181,10 @@
             </form></details>{{end}}
           </article>
         {{else}}<p>A primeira evolução aparecerá aqui.</p>{{end}}
-        {{if .Older}}<a href="{{$base}}?case={{.ID}}&amp;older={{.Older}}{{$read}}{{$visit}}">Registros anteriores</a>{{end}}
+        {{if .Older}}<a href="{{$base}}?case={{.ID}}&amp;older={{.Older}}{{if $.ReadOnly}}&amp;mode=read{{end}}{{if $.Appointment}}&amp;appointment={{$.Appointment}}{{end}}">Registros anteriores</a>{{end}}
       </section>
+      {{else if eq .Section "questions"}}{{template "care-questions" .}}
+      {{if .Older}}<a href="{{$base}}?case={{.ID}}&amp;section=questions&amp;older={{.Older}}{{if $.ReadOnly}}&amp;mode=read{{end}}{{if $.Appointment}}&amp;appointment={{$.Appointment}}{{end}}">Respostas anteriores</a>{{end}}
       {{else if eq .Section "gallery"}}{{template "care-media" .}}
       {{else if eq .Section "team"}}{{template "care-team" .}}
       {{else if eq .Section "documents"}}{{template "care-documents" .}}{{end}}

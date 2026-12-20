@@ -28,7 +28,9 @@ type Asset struct {
 type Document struct{ ID, Body, Status, Signer, When string }
 type PlanReview struct{ Plan, Sessions, Frequency, NextVisit string }
 type Page struct {
-	Review *PlanReview
+	Survey    *Survey
+	Responses []Survey
+	Review    *PlanReview
 	Access
 	Progress
 	Client, Appointment int64
@@ -62,7 +64,7 @@ func rowsOf[T any](rows *sql.Rows, scan func(*T) error) ([]T, error) {
 }
 func (s Store) Read(ctx context.Context, a Actor, id, section string, after time.Time, last string, before, visit int64) (Page, error) {
 	switch section {
-	case "intake", "entries", "documents", "gallery", "team":
+	case "questions", "intake", "entries", "documents", "gallery", "team":
 	default:
 		return Page{}, invalid()
 	}
@@ -104,7 +106,7 @@ func (s Store) Read(ctx context.Context, a Actor, id, section string, after time
 				return err
 			}
 			p.ID = id
-			if section == "intake" || section == "entries" {
+			if section == "questions" || section == "intake" || section == "entries" {
 				if err = q.progress(&p); err != nil {
 					return err
 				}
@@ -133,6 +135,8 @@ func (s Store) Read(ctx context.Context, a Actor, id, section string, after time
 						return err
 					}
 				}
+			case "questions":
+				err = q.surveys(&p, before)
 			case "entries":
 				err = q.entries(&p, before)
 			case "documents":

@@ -163,3 +163,33 @@ window.addEventListener('pagehide', () => {
 window.addEventListener('pageshow', event => {
   if (event.persisted) location.reload();
 });
+
+const completion = document.querySelector('[data-completion]');
+if (completion) {
+  const form = completion.closest('form');
+  const progress = completion.querySelector('progress');
+  const status = completion.querySelector('[role=status]');
+  const questions = [...form.querySelectorAll('[data-question]')].map(block => {
+    const choice = block.querySelector('select');
+    const details = block.querySelector('[data-detail]');
+    const field = details.querySelector('textarea');
+    return () => {
+      const active = choice.value === block.dataset.question;
+      details.hidden = !active;
+      field.disabled = !active;
+      field.required = active;
+      field.setCustomValidity(active && !field.value.trim() ? 'Informe os detalhes.' : '');
+      return choice.value && (!active || field.value.trim());
+    };
+  });
+  function refreshCompletion() {
+    const count = questions.filter(check => check()).length;
+    if (progress.value === count && status.textContent) return;
+    progress.value = count;
+    status.textContent = count + ' de ' + questions.length + ' respostas completas';
+  }
+  form.addEventListener('input', refreshCompletion);
+  form.addEventListener('change', refreshCompletion);
+  refreshCompletion();
+  completion.hidden = false;
+}

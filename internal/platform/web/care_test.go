@@ -71,6 +71,10 @@ func TestCareJourney(t *testing.T) {
 	if err := db.QueryRow("SELECT id FROM care_cases WHERE title='Sensitive A'").Scan(&id); err != nil {
 		t.Fatal(err)
 	}
+	path = "/clients/1/care?case=" + id + "&section=questions"
+	check(b, nil, 404)
+	check(login("c"), nil, 404)
+	path = "/clients/1/care"
 	share := url.Values{"action": {"share"}, "case_id": {id}, "target": {"2"}, "role": {"viewer"}}
 	check(a, share, 303)
 	body := check(b, nil, 200)
@@ -79,6 +83,7 @@ func TestCareJourney(t *testing.T) {
 	}
 	note := url.Values{"action": {"entry"}, "key": {"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}, "case_id": {id}, "comment": {"private comment"}, "satisfaction": {"5"}}
 	check(b, note, 403)
+	check(b, url.Values{"case_id": {id}, "action": {"answer"}, "appointment": {"1"}, "key": {strings.Repeat("w", 32)}}, 403)
 	note.Set("satisfaction", "6")
 	check(a, note, 422)
 	note.Set("satisfaction", "5")
@@ -180,12 +185,17 @@ func TestCareBrowser(t *testing.T) {
 		t.Skip("set RUN_BROWSER=1 with Playwright and disposable PostgreSQL")
 	}
 	t.Setenv("CARE_LOCAL_MEMBERS", "1:1")
-	db, h, clinic := newBrowserClinic(t, "Estúdio Aurora")
+	db, h, clinic := newBrowserClinic(t, "Estúdio Aurora", "Alex")
 	if _, err := db.Exec("INSERT INTO clients(clinic_id,name) VALUES($1,'Lia Alves')", clinic); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Exec(`INSERT INTO audit_events(clinic_id,actor_account_id,action,resource_type,resource_id,created_at)
  SELECT $1,1,'client.updated','client',1,now()-i*interval '1 day' FROM generate_series(1,28) i`, clinic); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO clients(clinic_id,name) VALUES(1,'Client A'),(1,'Client B');
+ INSERT INTO appointments(clinic_id,client_id,professional_id,service_id,start_at,end_at,status)
+ SELECT 1,n,1,1,now()+n*interval '1 day',now()+n*interval '1 day'+interval '1 hour','waiting' FROM generate_series(2,3) n ORDER BY n`); err != nil {
 		t.Fatal(err)
 	}
 	workerCtx, stop := context.WithCancel(t.Context())

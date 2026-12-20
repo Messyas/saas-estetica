@@ -102,7 +102,8 @@ type Note struct {
 	Visit                                                                                       int64  `json:",omitempty"`
 }
 type Command struct {
-	Sessions, Frequency, NextVisit          string `json:",omitempty"`
+	Submission                              *Submission `json:",omitempty"`
+	Sessions, Frequency, NextVisit          string      `json:",omitempty"`
 	Action, Key, Case, Role, Plan, Document string
 	Target, Appointment, Version, Parent    int64
 	Concerns                                []Intake
@@ -153,7 +154,7 @@ func (s Store) Apply(ctx context.Context, a Actor, c Command) (string, error) {
 			if err := q.QueryRowContext(ctx, accessSQL, q.Clinic, q.Client, q.Account, c.Case).Scan(&role); err != nil {
 				return err
 			}
-			if role == "viewer" || (role != "owner" && c.Action != "entry") {
+			if role == "viewer" || (role != "owner" && c.Action != "entry" && c.Action != "answer") {
 				return denied()
 			}
 		} else if c.Case != "" {
@@ -169,6 +170,8 @@ func (s Store) Apply(ctx context.Context, a Actor, c Command) (string, error) {
 		switch c.Action {
 		case "open":
 			err = q.open(c)
+		case "answer":
+			err = q.answer(c)
 		case "link":
 			if c.Appointment <= 0 {
 				return invalid()
