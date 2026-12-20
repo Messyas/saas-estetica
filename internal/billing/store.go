@@ -48,9 +48,9 @@ func hashPackageUseRequest(entitlementID, appointmentID int64) string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-func isUniqueViolation(err error) bool {
+func isIdempotencyConstraint(err error, constraint string) bool {
 	var pqErr *pq.Error
-	return errors.As(err, &pqErr) && pqErr.Code == "23505"
+	return errors.As(err, &pqErr) && pqErr.Code == "23505" && pqErr.Constraint == constraint
 }
 
 type Store struct {
@@ -235,7 +235,7 @@ VALUES($1,$2,$3,$4,$5,'confirmed',$6,$7,$8,'BRL',$9,$10,$11,$12)
 RETURNING id`,
 		clinicID, in.ClientID, in.ProfessionalID, appt, campaign, gross, in.DiscountCents, net, confirmedAt, idemKey, reqHash, notes,
 	).Scan(&saleID); err != nil {
-		if idemKey != "" && isUniqueViolation(err) {
+		if idemKey != "" && isIdempotencyConstraint(err, "sales_clinic_idempotency_idx") {
 			_ = tx.Rollback()
 			var existing int64
 			var existingHash string
@@ -324,21 +324,6 @@ func (s Store) RecordPayment(ctx context.Context, clinicID, actorID, installment
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	if idemKey != "" {
-		var existing int64
-		var existingHash string
-		err := tx.QueryRowContext(ctx, `SELECT id, request_hash FROM payments WHERE clinic_id=$1 AND idempotency_key=$2`, clinicID, idemKey).Scan(&existing, &existingHash)
-		if err == nil {
-			if existingHash != "" && existingHash != reqHash {
-				return 0, fault.New(fault.CodeIdempotencyConflict, op, 409, nil)
-			}
-			return existing, nil
-		}
-		if !errors.Is(err, sql.ErrNoRows) {
-			return 0, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
-		}
-	}
-
 	var tz string
 	if err := tx.QueryRowContext(ctx, `SELECT timezone FROM clinics WHERE id=$1`, clinicID).Scan(&tz); err != nil {
 		return 0, fault.New(fault.CodeResourceNotFound, op, 404, err)
@@ -362,6 +347,23 @@ func (s Store) RecordPayment(ctx context.Context, clinicID, actorID, installment
 	if err != nil {
 		return 0, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
 	}
+
+	// Check idempotency key AFTER acquiring row locks so concurrent full-payment replays never fail with PAYMENT_EXCEEDS_BALANCE.
+	if idemKey != "" {
+		var existing int64
+		var existingHash string
+		err := tx.QueryRowContext(ctx, `SELECT id, request_hash FROM payments WHERE clinic_id=$1 AND idempotency_key=$2`, clinicID, idemKey).Scan(&existing, &existingHash)
+		if err == nil {
+			if existingHash != "" && existingHash != reqHash {
+				return 0, fault.New(fault.CodeIdempotencyConflict, op, 409, nil)
+			}
+			return existing, nil
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return 0, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+		}
+	}
+
 	if saleStatus != StatusConfirmed {
 		return 0, fault.New(fault.CodeSaleNotConfirmed, op, 409, nil)
 	}
@@ -385,7 +387,7 @@ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)
 RETURNING id`,
 		clinicID, saleID, installmentID, amountCents, method, receivedAt, actor, idemKey, reqHash,
 	).Scan(&paymentID); err != nil {
-		if idemKey != "" && isUniqueViolation(err) {
+		if idemKey != "" && isIdempotencyConstraint(err, "payments_clinic_idempotency_idx") {
 			_ = tx.Rollback()
 			var existing int64
 			var existingHash string
@@ -438,20 +440,6 @@ func (s Store) RecordReturn(ctx context.Context, clinicID, actorID, saleID, amou
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	if idemKey != "" {
-		var existingHash string
-		err := tx.QueryRowContext(ctx, `SELECT request_hash FROM financial_adjustments WHERE clinic_id=$1 AND idempotency_key=$2 AND kind='return'`, clinicID, idemKey).Scan(&existingHash)
-		if err == nil {
-			if existingHash != "" && existingHash != reqHash {
-				return fault.New(fault.CodeIdempotencyConflict, op, 409, nil)
-			}
-			return nil
-		}
-		if !errors.Is(err, sql.ErrNoRows) {
-			return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
-		}
-	}
-
 	var tz string
 	if err := tx.QueryRowContext(ctx, `SELECT timezone FROM clinics WHERE id=$1`, clinicID).Scan(&tz); err != nil {
 		return fault.New(fault.CodeResourceNotFound, op, 404, err)
@@ -471,6 +459,21 @@ func (s Store) RecordReturn(ctx context.Context, clinicID, actorID, saleID, amou
 	if err != nil {
 		return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
 	}
+
+	if idemKey != "" {
+		var existingHash string
+		err := tx.QueryRowContext(ctx, `SELECT request_hash FROM financial_adjustments WHERE clinic_id=$1 AND idempotency_key=$2 AND kind='return'`, clinicID, idemKey).Scan(&existingHash)
+		if err == nil {
+			if existingHash != "" && existingHash != reqHash {
+				return fault.New(fault.CodeIdempotencyConflict, op, 409, nil)
+			}
+			return nil
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+		}
+	}
+
 	if saleStatus != StatusConfirmed {
 		return fault.New(fault.CodeSaleNotConfirmed, op, 409, nil)
 	}
@@ -542,7 +545,7 @@ func (s Store) RecordReturn(ctx context.Context, clinicID, actorID, saleID, amou
 VALUES($1,$2,'return',$3,$4,$5,$6,$7,$8)`,
 		clinicID, saleID, amountCents, effectiveAt, reason, actor, idemKey, reqHash,
 	); err != nil {
-		if idemKey != "" && isUniqueViolation(err) {
+		if idemKey != "" && isIdempotencyConstraint(err, "financial_adjustments_clinic_idempotency_idx") {
 			_ = tx.Rollback()
 			var existingHash string
 			if rerr := s.db.QueryRowContext(ctx, `SELECT request_hash FROM financial_adjustments WHERE clinic_id=$1 AND idempotency_key=$2 AND kind='return'`, clinicID, idemKey).Scan(&existingHash); rerr == nil {
@@ -598,6 +601,19 @@ func (s Store) ConsumePackageSession(ctx context.Context, clinicID, actorID, ent
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	var remaining int
+	err = tx.QueryRowContext(
+		ctx,
+		`SELECT remaining_sessions FROM package_entitlements WHERE clinic_id=$1 AND id=$2 FOR UPDATE`,
+		clinicID, entitlementID,
+	).Scan(&remaining)
+	if errors.Is(err, sql.ErrNoRows) {
+		return fault.New(fault.CodeResourceNotFound, op, 404, nil)
+	}
+	if err != nil {
+		return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+	}
+
 	if idemKey != "" {
 		var existingHash string
 		err := tx.QueryRowContext(ctx, `SELECT request_hash FROM package_uses WHERE clinic_id=$1 AND idempotency_key=$2`, clinicID, idemKey).Scan(&existingHash)
@@ -612,18 +628,6 @@ func (s Store) ConsumePackageSession(ctx context.Context, clinicID, actorID, ent
 		}
 	}
 
-	var remaining int
-	err = tx.QueryRowContext(
-		ctx,
-		`SELECT remaining_sessions FROM package_entitlements WHERE clinic_id=$1 AND id=$2 FOR UPDATE`,
-		clinicID, entitlementID,
-	).Scan(&remaining)
-	if errors.Is(err, sql.ErrNoRows) {
-		return fault.New(fault.CodeResourceNotFound, op, 404, nil)
-	}
-	if err != nil {
-		return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
-	}
 	if remaining <= 0 {
 		return fault.New(fault.CodeInsufficientCredits, op, 409, nil)
 	}
@@ -644,7 +648,7 @@ func (s Store) ConsumePackageSession(ctx context.Context, clinicID, actorID, ent
 VALUES($1,$2,$3,$4,$5,$6,$7)`,
 		clinicID, entitlementID, appt, actor, usedAt, idemKey, reqHash,
 	); err != nil {
-		if idemKey != "" && isUniqueViolation(err) {
+		if idemKey != "" && isIdempotencyConstraint(err, "package_uses_clinic_idempotency_idx") {
 			_ = tx.Rollback()
 			var existingHash string
 			if rerr := s.db.QueryRowContext(ctx, `SELECT request_hash FROM package_uses WHERE clinic_id=$1 AND idempotency_key=$2`, clinicID, idemKey).Scan(&existingHash); rerr == nil {

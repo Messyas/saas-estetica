@@ -84,6 +84,7 @@ type view struct {
 	SaleIdempotencyKey                    string
 	AdjustIdempotencyKey                  string
 	PaymentIdempotencyKeys                map[int64]string
+	PackageIdempotencyKeys                map[int64]string
 	CampaignYear                          int
 	CampaignList                          []campaigns.Campaign
 	Campaign                              campaigns.Campaign

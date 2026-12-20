@@ -84,6 +84,7 @@ func TestEndToEndMVPJourneys(t *testing.T) {
 		"discount":        {"0,00"},
 		"installments":    {"3"},
 		"first_due_on":    {today},
+		"idempotency_key": {"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
 	}, cA, false); w.Code != 303 {
 		t.Fatalf("sale failed: %d", w.Code)
 	}
@@ -92,12 +93,12 @@ func TestEndToEndMVPJourneys(t *testing.T) {
 	_ = db.QueryRowContext(ctx, `SELECT id FROM installments WHERE clinic_id=$1 AND sale_id=$2 AND sequence_no=1`, sumA.ClinicID, saleID).Scan(&inst1ID)
 	_ = db.QueryRowContext(ctx, `SELECT id FROM package_entitlements WHERE clinic_id=$1 AND sale_id=$2 LIMIT 1`, sumA.ClinicID, saleID).Scan(&entID)
 	if w := webReq(h, "POST", "/installments/"+strconv.FormatInt(inst1ID, 10)+"/payments", url.Values{
-		"amount": {"200,00"}, "method": {"pix"}, "idempotency_key": {"e2e-p1"},
+		"amount": {"200,00"}, "method": {"pix"}, "idempotency_key": {"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},
 	}, cA, false); w.Code != 303 {
 		t.Fatalf("payment failed: %d", w.Code)
 	}
 	if w := webReq(h, "POST", "/packages/"+strconv.FormatInt(entID, 10)+"/consume", url.Values{
-		"sale_id": {strconv.FormatInt(saleID, 10)}, "idempotency_key": {"e2e-c1"},
+		"sale_id": {strconv.FormatInt(saleID, 10)}, "idempotency_key": {"cccccccccccccccccccccccccccccccc"},
 	}, cA, false); w.Code != 303 {
 		t.Fatalf("package consume failed: %d", w.Code)
 	}

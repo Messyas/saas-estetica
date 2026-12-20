@@ -80,7 +80,15 @@
     <div class="stack">
       <h3>Pacotes liberados</h3>
       {{range .Sale.Entitlements}}
-        <p><bdi>{{.PackageName}}</bdi> · {{.RemainingSessions}} de {{.TotalSessions}} sessões restantes</p>
+        <div class="cluster">
+          <p><bdi>{{.PackageName}}</bdi> · {{.RemainingSessions}} de {{.TotalSessions}} sessões restantes</p>
+          {{if gt .RemainingSessions 0}}
+            <form method="post" action="/packages/{{.ID}}/consume">
+              <input type="hidden" name="idempotency_key" value="{{index $.PackageIdempotencyKeys .ID}}">
+              <button class="button button--sm" type="submit">Consumir 1 sessão</button>
+            </form>
+          {{end}}
+        </div>
       {{end}}
     </div>
   {{end}}

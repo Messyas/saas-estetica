@@ -344,3 +344,70 @@ func TestCampaignBatchMaterializationBeyond500AndDueProcessing(t *testing.T) {
 		t.Fatalf("expected to paginate all 501 tasks, saw %d", len(seen))
 	}
 }
+
+func TestCampaignResumableMaterializationAfterInterruptionAnd10k(t *testing.T) {
+	fx := openCampaignFixture(t, "studio_campaigns_resume")
+	ctx := context.Background()
+
+	if _, err := fx.db.ExecContext(
+		ctx,
+		`INSERT INTO clients(clinic_id, name, phone_e164, marketing_consent, marketing_opt_out, active)
+		 SELECT $1, 'Cliente ' || g, '+559297000' || lpad(g::text, 5, '0'), true, false, true
+		 FROM generate_series(1, 10000) AS g`,
+		fx.clinicA,
+	); err != nil {
+		t.Fatal(err)
+	}
+	campID, err := fx.store.Create(ctx, fx.clinicA, fx.actorA, CampaignInput{
+		Name: "Resumable 10k", Objective: ObjectiveFillSlots,
+		StartsOn: "2026-04-15", EndsOn: "2026-04-30", Recurrence: RecurrenceOnce,
+		Channel: "whatsapp", TemplateID: fx.tplA,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := fx.store.Transition(ctx, fx.clinicA, fx.actorA, campID, StatusActive); err != nil {
+		t.Fatal(err)
+	}
+	occs, err := fx.store.ListOccurrences(ctx, fx.clinicA, campID)
+	if err != nil || len(occs) != 1 {
+		t.Fatalf("unexpected occurrences: %+v err=%v", occs, err)
+	}
+	occID := occs[0].ID
+
+	// Simulate interruption after 1st batch (200 rows): last_client_id > 0 and materialized_at MUST remain NULL.
+	n1, err := fx.store.MaterializeTasksWithLimit(ctx, fx.clinicA, "UTC", fx.now, campID, occID, 1)
+	if err != nil || n1 != 200 {
+		t.Fatalf("expected 1st batch=200, got %d err=%v", n1, err)
+	}
+	var lastID int64
+	var materialized sql.NullTime
+	if err := fx.db.QueryRowContext(ctx, `SELECT last_client_id, materialized_at FROM campaign_occurrences WHERE clinic_id=$1 AND id=$2`, fx.clinicA, occID).Scan(&lastID, &materialized); err != nil {
+		t.Fatal(err)
+	}
+	if lastID <= 0 || materialized.Valid {
+		t.Fatalf("expected persistent cursor > 0 and materialized_at NULL after partial run, got lastID=%d materialized=%v", lastID, materialized)
+	}
+
+	// Resume to completion -> all 10,000 tasks created, zero duplicates, materialized_at set.
+	nRest, err := fx.store.MaterializeTasks(ctx, fx.clinicA, "UTC", fx.now, campID, occID)
+	if err != nil || nRest != 9800 {
+		t.Fatalf("expected remaining=9800, got %d err=%v", nRest, err)
+	}
+	var totalTasks int
+	if err := fx.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM campaign_tasks WHERE clinic_id=$1 AND occurrence_id=$2`, fx.clinicA, occID).Scan(&totalTasks); err != nil || totalTasks != 10000 {
+		t.Fatalf("expected 10000 unique tasks, got %d err=%v", totalTasks, err)
+	}
+	if err := fx.db.QueryRowContext(ctx, `SELECT last_client_id, materialized_at FROM campaign_occurrences WHERE clinic_id=$1 AND id=$2`, fx.clinicA, occID).Scan(&lastID, &materialized); err != nil {
+		t.Fatal(err)
+	}
+	if !materialized.Valid {
+		t.Fatal("expected materialized_at to be set after completion")
+	}
+
+	// Rerun after completion is a no-op (0 inserted).
+	nZero, err := fx.store.MaterializeTasks(ctx, fx.clinicA, "UTC", fx.now, campID, occID)
+	if err != nil || nZero != 0 {
+		t.Fatalf("expected 0 on completed rerun, got %d err=%v", nZero, err)
+	}
+}

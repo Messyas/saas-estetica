@@ -143,4 +143,29 @@ func TestBillingFormsEmitAndEnforceIdempotencyKeys(t *testing.T) {
 	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM financial_adjustments WHERE clinic_id=$1 AND kind='return'`, sum.ClinicID).Scan(&adjCount); err != nil || adjCount != 1 {
 		t.Fatalf("expected 1 return adjustment after double-submit, got %d err=%v", adjCount, err)
 	}
+
+	// Missing or invalid (non-32-hex) idempotency_key MUST be rejected with 400 before writing.
+	for _, badKey := range []string{"", "short", "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz", "0123456789abcdef0123456789abcde"} {
+		badSale := url.Values{
+			"idempotency_key": {badKey},
+			"client_id":       {strconv.FormatInt(clientID, 10)},
+			"professional_id": {strconv.FormatInt(profID, 10)},
+			"catalog_item_id": {strconv.FormatInt(svcID, 10)},
+		}
+		if w := webReq(h, "POST", "/sales", badSale, c, false); w.Code != 400 {
+			t.Fatalf("POST /sales with bad key %q: expected 400, got %d", badKey, w.Code)
+		}
+		if w := webReq(h, "POST", "/installments/"+strconv.FormatInt(instID, 10)+"/payments", url.Values{"idempotency_key": {badKey}, "amount": {"10,00"}, "method": {"pix"}}, c, false); w.Code != 400 {
+			t.Fatalf("POST payment with bad key %q: expected 400, got %d", badKey, w.Code)
+		}
+		if w := webReq(h, "POST", "/sales/"+strconv.FormatInt(saleID, 10)+"/adjustments", url.Values{"idempotency_key": {badKey}, "amount": {"10,00"}}, c, false); w.Code != 400 {
+			t.Fatalf("POST adjustment with bad key %q: expected 400, got %d", badKey, w.Code)
+		}
+		if w := webReq(h, "POST", "/packages/1/consume", url.Values{"idempotency_key": {badKey}}, c, false); w.Code != 400 {
+			t.Fatalf("POST package consume with bad key %q: expected 400, got %d", badKey, w.Code)
+		}
+	}
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM sales WHERE clinic_id=$1`, sum.ClinicID).Scan(&saleCount); err != nil || saleCount != 1 {
+		t.Fatalf("invalid keys must not create sales: count=%d err=%v", saleCount, err)
+	}
 }

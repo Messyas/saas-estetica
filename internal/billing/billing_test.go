@@ -535,3 +535,113 @@ func TestIdempotencyConflictAndConcurrentReplay(t *testing.T) {
 		t.Fatalf("expected package IDEMPOTENCY_CONFLICT, got %v", err)
 	}
 }
+
+func TestConcurrentFullPaymentReplaySameKey(t *testing.T) {
+	fx := openBillingFixture(t, "studio_billing_full_pay_race")
+	ctx := context.Background()
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+
+	saleID, err := fx.store.CreateAndConfirmSale(ctx, fx.clinicA, fx.actorA, CreateSaleInput{
+		ClientID: fx.clientA, ProfessionalID: fx.profA,
+		Items:        []SaleItemInput{{CatalogItemID: fx.svcA, Quantity: 1}},
+		Installments: 1, FirstDueOn: "2026-12-20", ConfirmedAt: now,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	det, err := fx.store.GetDetail(ctx, fx.clinicA, saleID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inst := det.Installments[0]
+	const fullKey = "0123456789abcdef0123456789abcdef"
+
+	// Repeat several rounds to expose the pre-lock check race reliably.
+	start := make(chan struct{})
+	type out struct {
+		id  int64
+		err error
+	}
+	res := make(chan out, 2)
+	var wg sync.WaitGroup
+	for range 2 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			pid, err := fx.store.RecordPayment(ctx, fx.clinicA, fx.actorA, inst.ID, inst.AmountCents, "pix", now, fullKey)
+			res <- out{id: pid, err: err}
+		}()
+	}
+	close(start)
+	wg.Wait()
+	close(res)
+
+	var firstID int64
+	for r := range res {
+		if r.err != nil {
+			t.Fatalf("concurrent full-payment replay with identical key failed: %v", r.err)
+		}
+		if firstID == 0 {
+			firstID = r.id
+		} else if firstID != r.id {
+			t.Fatalf("expected identical payment ID, got %d vs %d", firstID, r.id)
+		}
+	}
+
+	var payCount int
+	if err := fx.db.QueryRowContext(ctx, `SELECT count(*) FROM payments WHERE clinic_id=$1 AND installment_id=$2`, fx.clinicA, inst.ID).Scan(&payCount); err != nil || payCount != 1 {
+		t.Fatalf("expected 1 payment row, got %d err=%v", payCount, err)
+	}
+	after, err := fx.store.GetDetail(ctx, fx.clinicA, saleID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.Installments[0].PaidCents != inst.AmountCents || after.Installments[0].OpenCents() != 0 {
+		t.Fatalf("unexpected installment balance: %+v", after.Installments[0])
+	}
+
+	// Same key concurrently with DIFFERENT payload on a second installment -> 409 IDEMPOTENCY_CONFLICT.
+	sale2ID, err := fx.store.CreateAndConfirmSale(ctx, fx.clinicA, fx.actorA, CreateSaleInput{
+		ClientID: fx.clientA, ProfessionalID: fx.profA,
+		Items:        []SaleItemInput{{CatalogItemID: fx.svcA, Quantity: 1}},
+		Installments: 2, FirstDueOn: "2026-12-20", ConfirmedAt: now,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	det2, _ := fx.store.GetDetail(ctx, fx.clinicA, sale2ID)
+	const conflictKey = "abcdef0123456789abcdef0123456789"
+	start2 := make(chan struct{})
+	res2 := make(chan error, 2)
+	for i := range 2 {
+		wg.Add(1)
+		go func(idx int) {
+			defer wg.Done()
+			<-start2
+			instID := det2.Installments[idx].ID
+			amt := det2.Installments[idx].AmountCents
+			_, err := fx.store.RecordPayment(ctx, fx.clinicA, fx.actorA, instID, amt, "pix", now, conflictKey)
+			res2 <- err
+		}(i)
+	}
+	close(start2)
+	wg.Wait()
+	close(res2)
+	var okN, conflictN int
+	for err := range res2 {
+		if err == nil {
+			okN++
+			continue
+		}
+		var fe *fault.Error
+		if errors.As(err, &fe) && fe.Code == fault.CodeIdempotencyConflict && fe.Status == 409 {
+			conflictN++
+			continue
+		}
+		t.Fatalf("expected 1 success + 1 IDEMPOTENCY_CONFLICT (409), got %v", err)
+	}
+	if okN != 1 || conflictN != 1 {
+		t.Fatalf("expected ok=1 conflict=1, got ok=%d conflict=%d", okN, conflictN)
+	}
+}

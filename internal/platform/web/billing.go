@@ -26,6 +26,15 @@ func newIdempotencyKey() (string, error) {
 	return hex.EncodeToString(b), nil
 }
 
+func isValidIdempotencyKey(raw string) bool {
+	raw = strings.TrimSpace(raw)
+	if len(raw) != 32 {
+		return false
+	}
+	_, err := hex.DecodeString(raw)
+	return err == nil
+}
+
 func (a *app) billingPage(w http.ResponseWriter, r *http.Request) {
 	account, ok := a.requireClinicRole(w, r, "billing.view", identity.Roles.CanAccessFinance)
 	if !ok {
@@ -127,6 +136,11 @@ func (a *app) saleCreate(w http.ResponseWriter, r *http.Request) {
 		reject(w, fault.CodeInvalidForm, "billing.create_sale", http.StatusBadRequest)
 		return
 	}
+	idemKey := strings.TrimSpace(r.PostForm.Get("idempotency_key"))
+	if !isValidIdempotencyKey(idemKey) {
+		reject(w, fault.CodeInvalidForm, "billing.create_sale", http.StatusBadRequest)
+		return
+	}
 	clientID, err := strconv.ParseInt(r.PostForm.Get("client_id"), 10, 64)
 	if err != nil || clientID <= 0 {
 		reject(w, fault.CodeInactiveReference, "billing.create_sale", http.StatusBadRequest)
@@ -188,7 +202,7 @@ func (a *app) saleCreate(w http.ResponseWriter, r *http.Request) {
 		Installments:   installments,
 		FirstDueOn:     r.PostForm.Get("first_due_on"),
 		Notes:          r.PostForm.Get("notes"),
-		IdempotencyKey: r.PostForm.Get("idempotency_key"),
+		IdempotencyKey: idemKey,
 	})
 	if err != nil {
 		var fe *fault.Error
@@ -238,11 +252,23 @@ func (a *app) saleDetailView(w http.ResponseWriter, r *http.Request, fragment bo
 			payKeys[inst.ID] = k
 		}
 	}
+	pkgKeys := make(map[int64]string, len(det.Entitlements))
+	for _, ent := range det.Entitlements {
+		if ent.RemainingSessions > 0 {
+			k, err := newIdempotencyKey()
+			if err != nil {
+				unavailable(w, fault.CodeDatabaseQueryFailed, "billing.idempotency_key", err)
+				return
+			}
+			pkgKeys[ent.ID] = k
+		}
+	}
 	v := a.baseClinicView(account)
 	v.SaleDetail = true
 	v.Sale = det
 	v.AdjustIdempotencyKey = adjustKey
 	v.PaymentIdempotencyKeys = payKeys
+	v.PackageIdempotencyKeys = pkgKeys
 	if fragment {
 		renderFragment(w, http.StatusOK, "sale-detail-card", v)
 		return
@@ -273,6 +299,11 @@ func (a *app) installmentPay(w http.ResponseWriter, r *http.Request) {
 		reject(w, fault.CodeInvalidForm, "billing.record_payment", http.StatusBadRequest)
 		return
 	}
+	idemKey := strings.TrimSpace(r.PostForm.Get("idempotency_key"))
+	if !isValidIdempotencyKey(idemKey) {
+		reject(w, fault.CodeInvalidForm, "billing.record_payment", http.StatusBadRequest)
+		return
+	}
 	cents, err := catalog.ParseMoneyBRL(r.PostForm.Get("amount"))
 	if err != nil {
 		var fe *fault.Error
@@ -283,7 +314,7 @@ func (a *app) installmentPay(w http.ResponseWriter, r *http.Request) {
 		reject(w, fault.CodeInvalidMoney, "billing.record_payment", http.StatusBadRequest)
 		return
 	}
-	if _, err := a.billing.RecordPayment(r.Context(), account.ClinicID, account.AccountID, instID, cents, r.PostForm.Get("method"), time.Now(), r.PostForm.Get("idempotency_key")); err != nil {
+	if _, err := a.billing.RecordPayment(r.Context(), account.ClinicID, account.AccountID, instID, cents, r.PostForm.Get("method"), time.Now(), idemKey); err != nil {
 		var fe *fault.Error
 		if errors.As(err, &fe) {
 			respond(w, fe)
@@ -310,6 +341,11 @@ func (a *app) saleAdjust(w http.ResponseWriter, r *http.Request) {
 		reject(w, fault.CodeInvalidForm, "billing.record_return", http.StatusBadRequest)
 		return
 	}
+	idemKey := strings.TrimSpace(r.PostForm.Get("idempotency_key"))
+	if !isValidIdempotencyKey(idemKey) {
+		reject(w, fault.CodeInvalidForm, "billing.record_return", http.StatusBadRequest)
+		return
+	}
 	cents, err := catalog.ParseMoneyBRL(r.PostForm.Get("amount"))
 	if err != nil {
 		var fe *fault.Error
@@ -320,7 +356,7 @@ func (a *app) saleAdjust(w http.ResponseWriter, r *http.Request) {
 		reject(w, fault.CodeInvalidMoney, "billing.record_return", http.StatusBadRequest)
 		return
 	}
-	if err := a.billing.RecordReturn(r.Context(), account.ClinicID, account.AccountID, saleID, cents, time.Now(), r.PostForm.Get("reason"), r.PostForm.Get("idempotency_key")); err != nil {
+	if err := a.billing.RecordReturn(r.Context(), account.ClinicID, account.AccountID, saleID, cents, time.Now(), r.PostForm.Get("reason"), idemKey); err != nil {
 		var fe *fault.Error
 		if errors.As(err, &fe) {
 			respond(w, fe)
@@ -347,6 +383,11 @@ func (a *app) packageConsume(w http.ResponseWriter, r *http.Request) {
 		reject(w, fault.CodeInvalidForm, "billing.consume_package", http.StatusBadRequest)
 		return
 	}
+	idemKey := strings.TrimSpace(r.PostForm.Get("idempotency_key"))
+	if !isValidIdempotencyKey(idemKey) {
+		reject(w, fault.CodeInvalidForm, "billing.consume_package", http.StatusBadRequest)
+		return
+	}
 	var apptID int64
 	if raw := strings.TrimSpace(r.PostForm.Get("appointment_id")); raw != "" {
 		apptID, err = strconv.ParseInt(raw, 10, 64)
@@ -355,7 +396,7 @@ func (a *app) packageConsume(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if err := a.billing.ConsumePackageSession(r.Context(), account.ClinicID, account.AccountID, entID, apptID, time.Now(), r.PostForm.Get("idempotency_key")); err != nil {
+	if err := a.billing.ConsumePackageSession(r.Context(), account.ClinicID, account.AccountID, entID, apptID, time.Now(), idemKey); err != nil {
 		var fe *fault.Error
 		if errors.As(err, &fe) {
 			respond(w, fe)

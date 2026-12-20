@@ -532,8 +532,14 @@ func (s Store) isClientEligible(ctx context.Context, clinicID int64, c Campaign,
 	return ok, nil
 }
 
-// MaterializeTasks idempotently creates unique campaign tasks for ALL eligible clients in batches.
+// MaterializeTasks idempotently creates unique campaign tasks for ALL eligible clients in resumable set-based batches.
 func (s Store) MaterializeTasks(ctx context.Context, clinicID int64, tz string, now time.Time, campaignID, occurrenceID int64) (int, error) {
+	return s.MaterializeTasksWithLimit(ctx, clinicID, tz, now, campaignID, occurrenceID, 0)
+}
+
+// MaterializeTasksWithLimit processes up to maxBatches (0 = unlimited) resuming from campaign_occurrences.last_client_id.
+// It persists last_client_id atomically inside each batch transaction and sets materialized_at ONLY on final completion.
+func (s Store) MaterializeTasksWithLimit(ctx context.Context, clinicID int64, tz string, now time.Time, campaignID, occurrenceID int64, maxBatches int) (int, error) {
 	const op = "campaigns.materialize_tasks"
 	if now.IsZero() {
 		now = s.now()
@@ -545,28 +551,56 @@ func (s Store) MaterializeTasks(ctx context.Context, clinicID int64, tz string, 
 	if c.Status != StatusActive {
 		return 0, fault.New(fault.CodeInvalidCampaignState, op, 409, nil)
 	}
-	totalEligible := 0
-	inserted := 0
 	var lastID int64
+	var materialized sql.NullTime
+	if err := s.db.QueryRowContext(
+		ctx,
+		`SELECT last_client_id, materialized_at FROM campaign_occurrences WHERE clinic_id=$1 AND id=$2 AND campaign_id=$3`,
+		clinicID, occurrenceID, campaignID,
+	).Scan(&lastID, &materialized); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return 0, fault.New(fault.CodeResourceNotFound, op, 404, nil)
+		}
+		return 0, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+	}
+	if materialized.Valid {
+		return 0, nil
+	}
+
+	inserted := 0
+	batches := 0
 	for {
+		if maxBatches > 0 && batches >= maxBatches {
+			break
+		}
+		if err := ctx.Err(); err != nil {
+			return inserted, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+		}
 		batch, err := s.fetchEligibleBatch(ctx, clinicID, c, tz, now, lastID, materializationBatchLen)
 		if err != nil {
 			return inserted, err
 		}
-		if len(batch) == 0 {
-			break
-		}
+		done := len(batch) < materializationBatchLen
+
 		tx, err := s.db.BeginTx(ctx, nil)
 		if err != nil {
 			return inserted, fault.New(fault.CodeTransactionBeginFailed, op, 503, err)
 		}
-		for _, ec := range batch {
+		batchInserted := 0
+		newLastID := lastID
+		if len(batch) > 0 {
+			ids := make([]int64, len(batch))
+			for i, ec := range batch {
+				ids[i] = ec.ID
+			}
+			newLastID = ids[len(ids)-1]
 			res, err := tx.ExecContext(
 				ctx,
 				`INSERT INTO campaign_tasks(clinic_id, campaign_id, occurrence_id, client_id, channel, status)
-				 VALUES($1,$2,$3,$4,$5,'pending')
+				 SELECT $1, $2, $3, cid, $5, 'pending'
+				 FROM unnest($4::bigint[]) AS cid
 				 ON CONFLICT (clinic_id, occurrence_id, client_id, channel) DO NOTHING`,
-				clinicID, campaignID, occurrenceID, ec.ID, c.Channel,
+				clinicID, campaignID, occurrenceID, pq.Array(ids), c.Channel,
 			)
 			if err != nil {
 				_ = tx.Rollback()
@@ -577,19 +611,44 @@ func (s Store) MaterializeTasks(ctx context.Context, clinicID int64, tz string, 
 				_ = tx.Rollback()
 				return inserted, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
 			}
-			inserted += int(n)
+			batchInserted = int(n)
+		}
+
+		if done {
+			if _, err := tx.ExecContext(
+				ctx,
+				`UPDATE campaign_occurrences
+				 SET last_client_id = $4,
+				     eligible_snapshot = (SELECT COUNT(*)::int FROM campaign_tasks WHERE clinic_id=$1 AND occurrence_id=$2),
+				     materialized_at = $5
+				 WHERE clinic_id=$1 AND id=$2 AND campaign_id=$3`,
+				clinicID, occurrenceID, campaignID, newLastID, now.UTC(),
+			); err != nil {
+				_ = tx.Rollback()
+				return inserted, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+			}
+		} else {
+			if _, err := tx.ExecContext(
+				ctx,
+				`UPDATE campaign_occurrences
+				 SET last_client_id = $4,
+				     eligible_snapshot = (SELECT COUNT(*)::int FROM campaign_tasks WHERE clinic_id=$1 AND occurrence_id=$2)
+				 WHERE clinic_id=$1 AND id=$2 AND campaign_id=$3`,
+				clinicID, occurrenceID, campaignID, newLastID,
+			); err != nil {
+				_ = tx.Rollback()
+				return inserted, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+			}
 		}
 		if err := tx.Commit(); err != nil {
 			return inserted, fault.New(fault.CodeTransactionCommitFailed, op, 503, err)
 		}
-		totalEligible += len(batch)
-		lastID = batch[len(batch)-1].ID
-		if len(batch) < materializationBatchLen {
+		inserted += batchInserted
+		lastID = newLastID
+		batches++
+		if done {
 			break
 		}
-	}
-	if _, err := s.db.ExecContext(ctx, `UPDATE campaign_occurrences SET eligible_snapshot=$3, materialized_at=$5 WHERE clinic_id=$1 AND id=$2 AND campaign_id=$4`, clinicID, occurrenceID, totalEligible, campaignID, now.UTC()); err != nil {
-		return inserted, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
 	}
 	return inserted, nil
 }

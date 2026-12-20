@@ -64,6 +64,7 @@ func TestFinancialFormsRequireIdempotencyKey(t *testing.T) {
 		{"platform/web/templates/pages/billing.html", `action="/sales"`},
 		{"platform/web/templates/pages/sale_detail.html", `/payments"`},
 		{"platform/web/templates/pages/sale_detail.html", `/adjustments"`},
+		{"platform/web/templates/pages/sale_detail.html", `/consume"`},
 	}
 	for _, tc := range checks {
 		raw, err := os.ReadFile(tc.file)

@@ -75,6 +75,7 @@ func TestBillingHTTPFlowsRoleAndClinicIsolation(t *testing.T) {
 		"discount":        {"0,00"},
 		"installments":    {"3"},
 		"first_due_on":    {"2026-12-20"},
+		"idempotency_key": {"11111111111111111111111111111111"},
 	}
 	if w := webReq(h, "POST", "/sales", saleForm, cOp, false); w.Code != 403 {
 		t.Fatalf("operator expected 403 on POST /sales, got %d", w.Code)
@@ -95,7 +96,7 @@ func TestBillingHTTPFlowsRoleAndClinicIsolation(t *testing.T) {
 	}
 
 	// Record R$ 200 payment on 1st installment.
-	payForm := url.Values{"amount": {"200,00"}, "method": {"pix"}}
+	payForm := url.Values{"amount": {"200,00"}, "method": {"pix"}, "idempotency_key": {"22222222222222222222222222222222"}}
 	if w := webReq(h, "POST", "/installments/"+strconv.FormatInt(inst1ID, 10)+"/payments", payForm, cB, false); w.Code != 404 {
 		t.Fatalf("expected 404 cross-clinic payment, got %d", w.Code)
 	}
@@ -135,21 +136,21 @@ func TestBillingHTTPFlowsRoleAndClinicIsolation(t *testing.T) {
 
 	// Package consume: finance forbidden, foreign clinic 404, operator succeeds once then 409.
 	entStr := strconv.FormatInt(entID, 10)
-	if w := webReq(h, "POST", "/packages/"+entStr+"/consume", nil, cFin, false); w.Code != 403 {
+	if w := webReq(h, "POST", "/packages/"+entStr+"/consume", url.Values{"idempotency_key": {"33333333333333333333333333333333"}}, cFin, false); w.Code != 403 {
 		t.Fatalf("finance expected 403 consuming package, got %d", w.Code)
 	}
-	if w := webReq(h, "POST", "/packages/"+entStr+"/consume", nil, cB, false); w.Code != 404 {
+	if w := webReq(h, "POST", "/packages/"+entStr+"/consume", url.Values{"idempotency_key": {"33333333333333333333333333333333"}}, cB, false); w.Code != 404 {
 		t.Fatalf("clinic B expected 404 consuming foreign package, got %d", w.Code)
 	}
-	if w := webReq(h, "POST", "/packages/"+entStr+"/consume", nil, cOp, false); w.Code != 303 {
+	if w := webReq(h, "POST", "/packages/"+entStr+"/consume", url.Values{"idempotency_key": {"33333333333333333333333333333333"}}, cOp, false); w.Code != 303 {
 		t.Fatalf("operator expected 303 consuming package, got %d %s", w.Code, w.Header().Get("X-Error-Code"))
 	}
-	if w := webReq(h, "POST", "/packages/"+entStr+"/consume", nil, cA, false); w.Code != 409 || w.Header().Get("X-Error-Code") != string(fault.CodeInsufficientCredits) {
+	if w := webReq(h, "POST", "/packages/"+entStr+"/consume", url.Values{"idempotency_key": {"44444444444444444444444444444444"}}, cA, false); w.Code != 409 || w.Header().Get("X-Error-Code") != string(fault.CodeInsufficientCredits) {
 		t.Fatalf("expected 409 INSUFFICIENT_CREDITS on empty package, got %d %s", w.Code, w.Header().Get("X-Error-Code"))
 	}
 
 	// Cross-clinic adjustment rejected 404.
-	if w := webReq(h, "POST", "/sales/"+sIDStr+"/adjustments", url.Values{"amount": {"50,00"}, "reason": {"Teste"}}, cB, false); w.Code != 404 {
+	if w := webReq(h, "POST", "/sales/"+sIDStr+"/adjustments", url.Values{"amount": {"50,00"}, "reason": {"Teste"}, "idempotency_key": {"55555555555555555555555555555555"}}, cB, false); w.Code != 404 {
 		t.Fatalf("clinic B expected 404 on foreign sale adjustment, got %d", w.Code)
 	}
 }
