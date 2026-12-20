@@ -1,42 +1,50 @@
 {{define "pagination"}}
 <nav class="cluster" aria-label="Paginação">
-  <span role="status">{{len .ClientPage.Items}} registros nesta página{{if .ClientPage.HasNext}} · Mais resultados disponíveis{{end}}</span>
+  <span role="status">{{len .ClientTracking.Items}} registros nesta página{{if .ClientTracking.HasNext}} · Mais resultados disponíveis{{end}}</span>
   <div class="cluster">
     {{if .ClientSearchPOST}}
-      {{if .ClientPage.HasPrev}}
+      {{if .ClientTracking.HasPrev}}
         <form method="post" action="/clients/search">
-          <input type="hidden" name="q" value="{{.ClientFilter.Query}}">
-          <input type="hidden" name="status" value="{{.ClientFilter.Status}}">
-          <input type="hidden" name="sort" value="{{.ClientPage.Sort}}">
-          <input type="hidden" name="limit" value="{{.ClientPage.Limit}}">
-          <input type="hidden" name="professional_id" value="{{.ClientFilter.ProfessionalID}}">
-          <input type="hidden" name="before" value="{{.ClientPage.PrevCursor}}">
+          <input type="hidden" name="q" value="{{.ClientTrackingFilter.Query}}">
+          <input type="hidden" name="month" value="{{.ClientTracking.Month}}">
+          <input type="hidden" name="status" value="{{.ClientTrackingFilter.Status}}">
+          <input type="hidden" name="activity" value="{{.ClientTrackingFilter.Activity}}">
+          <input type="hidden" name="overdue" value="{{.ClientTrackingFilter.Overdue}}">
+          <input type="hidden" name="contact" value="{{.ClientTrackingFilter.Contact}}">
+          <input type="hidden" name="sort" value="{{.ClientTracking.Sort}}">
+          <input type="hidden" name="limit" value="{{.ClientTracking.Limit}}">
+          <input type="hidden" name="professional_id" value="{{.ClientTrackingFilter.ProfessionalID}}">
+          <input type="hidden" name="before" value="{{.ClientTracking.PrevCursor}}">
           <button class="button" type="submit">Anterior</button>
         </form>
       {{else}}
         <button class="button" type="button" disabled>Anterior</button>
       {{end}}
-      {{if .ClientPage.HasNext}}
+      {{if .ClientTracking.HasNext}}
         <form method="post" action="/clients/search">
-          <input type="hidden" name="q" value="{{.ClientFilter.Query}}">
-          <input type="hidden" name="status" value="{{.ClientFilter.Status}}">
-          <input type="hidden" name="sort" value="{{.ClientPage.Sort}}">
-          <input type="hidden" name="limit" value="{{.ClientPage.Limit}}">
-          <input type="hidden" name="professional_id" value="{{.ClientFilter.ProfessionalID}}">
-          <input type="hidden" name="after" value="{{.ClientPage.NextCursor}}">
+          <input type="hidden" name="q" value="{{.ClientTrackingFilter.Query}}">
+          <input type="hidden" name="month" value="{{.ClientTracking.Month}}">
+          <input type="hidden" name="status" value="{{.ClientTrackingFilter.Status}}">
+          <input type="hidden" name="activity" value="{{.ClientTrackingFilter.Activity}}">
+          <input type="hidden" name="overdue" value="{{.ClientTrackingFilter.Overdue}}">
+          <input type="hidden" name="contact" value="{{.ClientTrackingFilter.Contact}}">
+          <input type="hidden" name="sort" value="{{.ClientTracking.Sort}}">
+          <input type="hidden" name="limit" value="{{.ClientTracking.Limit}}">
+          <input type="hidden" name="professional_id" value="{{.ClientTrackingFilter.ProfessionalID}}">
+          <input type="hidden" name="after" value="{{.ClientTracking.NextCursor}}">
           <button class="button" type="submit">Próximo</button>
         </form>
       {{else}}
         <button class="button" type="button" disabled>Próximo</button>
       {{end}}
     {{else}}
-      {{if .ClientPage.HasPrev}}
-        <a class="button" href="/clients?limit={{.ClientPage.Limit}}&amp;sort={{.ClientPage.Sort}}&amp;status={{.ClientFilter.Status}}&amp;before={{.ClientPage.PrevCursor}}">Anterior</a>
+      {{if .ClientTracking.HasPrev}}
+        <a class="button" href="/clients?month={{.ClientTracking.Month}}&amp;limit={{.ClientTracking.Limit}}&amp;sort={{.ClientTracking.Sort}}&amp;status={{.ClientTrackingFilter.Status}}&amp;activity={{.ClientTrackingFilter.Activity}}&amp;overdue={{.ClientTrackingFilter.Overdue}}&amp;contact={{.ClientTrackingFilter.Contact}}&amp;professional_id={{.ClientTrackingFilter.ProfessionalID}}&amp;before={{.ClientTracking.PrevCursor}}">Anterior</a>
       {{else}}
         <span class="button" aria-disabled="true">Anterior</span>
       {{end}}
-      {{if .ClientPage.HasNext}}
-        <a class="button" href="/clients?limit={{.ClientPage.Limit}}&amp;sort={{.ClientPage.Sort}}&amp;status={{.ClientFilter.Status}}&amp;after={{.ClientPage.NextCursor}}">Próximo</a>
+      {{if .ClientTracking.HasNext}}
+        <a class="button" href="/clients?month={{.ClientTracking.Month}}&amp;limit={{.ClientTracking.Limit}}&amp;sort={{.ClientTracking.Sort}}&amp;status={{.ClientTrackingFilter.Status}}&amp;activity={{.ClientTrackingFilter.Activity}}&amp;overdue={{.ClientTrackingFilter.Overdue}}&amp;contact={{.ClientTrackingFilter.Contact}}&amp;professional_id={{.ClientTrackingFilter.ProfessionalID}}&amp;after={{.ClientTracking.NextCursor}}">Próximo</a>
       {{else}}
         <span class="button" aria-disabled="true">Próximo</span>
       {{end}}

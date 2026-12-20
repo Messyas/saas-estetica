@@ -780,6 +780,36 @@ func (s Store) ListPage(ctx context.Context, codec pagination.Codec, clinicID in
 	return page, nil
 }
 
+func (s Store) ListByClient(ctx context.Context, clinicID, clientID int64, limit int) ([]SaleSummary, error) {
+	if limit <= 0 || limit > 50 {
+		limit = 10
+	}
+	rows, err := s.db.QueryContext(
+		ctx,
+		`SELECT s.id, s.client_id, c.name, p.name, s.status, s.gross_cents, s.discount_cents, s.net_cents, s.confirmed_at
+		 FROM sales s
+		 JOIN clients c ON c.clinic_id = s.clinic_id AND c.id = s.client_id
+		 JOIN professionals p ON p.clinic_id = s.clinic_id AND p.id = s.professional_id
+		 WHERE s.clinic_id = $1 AND s.client_id = $2
+		 ORDER BY s.confirmed_at DESC, s.id DESC
+		 LIMIT $3`,
+		clinicID, clientID, limit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []SaleSummary
+	for rows.Next() {
+		var sm SaleSummary
+		if err := rows.Scan(&sm.ID, &sm.ClientID, &sm.ClientName, &sm.ProfessionalName, &sm.Status, &sm.GrossCents, &sm.DiscountCents, &sm.NetCents, &sm.ConfirmedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, sm)
+	}
+	return out, rows.Err()
+}
+
 // Indicators computes exact accrual (billed), cash (received), and as-of receivable balances.
 func (s Store) Indicators(ctx context.Context, clinicID int64, timezone, month string, asOf time.Time) (Indicators, error) {
 	loc := dashboard.LoadLocation(timezone)

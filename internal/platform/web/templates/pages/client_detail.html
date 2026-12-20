@@ -17,6 +17,47 @@
       {{end}}
     </div>
   {{end}}
+  {{if .ClientAppointments}}
+    <div class="stack">
+      <h3>Histórico recente de agendamentos</h3>
+      <table class="schedule">
+        <thead>
+          <tr><th scope="col">Data</th><th scope="col">Horário</th><th scope="col">Serviço</th><th scope="col">Profissional</th><th scope="col">Status</th></tr>
+        </thead>
+        <tbody>
+          {{range .ClientAppointments}}
+            <tr>
+              <td>{{.DateLabel}}</td>
+              <td>{{.TimeLabel}}</td>
+              <td><bdi>{{.ServiceName}}</bdi></td>
+              <td><bdi>{{.ProfessionalName}}</bdi></td>
+              <td><a href="/appointments/{{.ID}}">{{stateLabel .Status}}</a></td>
+            </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  {{end}}
+  {{if and (or .Roles.Owner .Roles.Finance) .ClientSales}}
+    <div class="stack">
+      <h3>Vendas recentes</h3>
+      <table class="schedule">
+        <thead>
+          <tr><th scope="col">Venda</th><th scope="col">Profissional</th><th scope="col">Líquido</th><th scope="col">Status</th></tr>
+        </thead>
+        <tbody>
+          {{range .ClientSales}}
+            <tr>
+              <td><a href="/sales/{{.ID}}">#{{.ID}}</a></td>
+              <td><bdi>{{.ProfessionalName}}</bdi></td>
+              <td>{{moneyBRL .NetCents}}</td>
+              <td>{{.Status}}</td>
+            </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  {{end}}
   {{if or .Roles.Owner .Roles.Operator}}
     <details class="disclosure">
       <summary>Editar cliente</summary>

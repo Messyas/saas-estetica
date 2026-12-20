@@ -5,12 +5,32 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"estetica/internal/clients"
+	"estetica/internal/dashboard"
 	"estetica/internal/identity"
 	"estetica/internal/platform/fault"
 	"estetica/internal/platform/pagination"
 )
+
+type ClientTrackingRowView struct {
+	ID               int64
+	Name             string
+	PhoneE164        string
+	Email            string
+	Active           bool
+	LastVisitLabel   string
+	NextApptLabel    string
+	CameInMonth      bool
+	NoShowInMonth    bool
+	BoughtInMonth    bool
+	PurchasedCents   int64
+	OpenBalanceCents int64
+	OverdueCents     int64
+	UpcomingCents    int64
+	LastContactLabel string
+}
 
 func roleScope(r identity.Roles) string {
 	switch {
@@ -47,13 +67,46 @@ func parseClientForm(r *http.Request) (clients.Input, error) {
 	}, nil
 }
 
-func (a *app) renderClientsPage(w http.ResponseWriter, r *http.Request, account identity.AccountSummary, filter clients.Filter, usePOST bool, statusCode int, notice string, issue *fault.Error) {
+func formatOptionalTime(t *time.Time, loc *time.Location) string {
+	if t == nil {
+		return "—"
+	}
+	return t.In(loc).Format("02/01/2006 15:04")
+}
+
+func toTrackingRows(items []clients.TrackingRow, tz string) []ClientTrackingRowView {
+	loc := dashboard.LoadLocation(tz)
+	out := make([]ClientTrackingRowView, 0, len(items))
+	for _, r := range items {
+		out = append(out, ClientTrackingRowView{
+			ID:               r.ID,
+			Name:             r.Name,
+			PhoneE164:        r.PhoneE164,
+			Email:            r.Email,
+			Active:           r.Active,
+			LastVisitLabel:   formatOptionalTime(r.LastVisitAt, loc),
+			NextApptLabel:    formatOptionalTime(r.NextAppointmentAt, loc),
+			CameInMonth:      r.CameInMonth,
+			NoShowInMonth:    r.NoShowInMonth,
+			BoughtInMonth:    r.BoughtInMonth,
+			PurchasedCents:   r.PurchasedCents,
+			OpenBalanceCents: r.OpenBalanceCents,
+			OverdueCents:     r.OverdueCents,
+			UpcomingCents:    r.UpcomingCents,
+			LastContactLabel: formatOptionalTime(r.LastContactAt, loc),
+		})
+	}
+	return out
+}
+
+func (a *app) renderClientsPage(w http.ResponseWriter, r *http.Request, account identity.AccountSummary, filter clients.TrackingFilter, usePOST bool, statusCode int, notice string, issue *fault.Error) {
 	profs, err := a.catalog.ListProfessionals(r.Context(), account.ClinicID, true)
 	if err != nil {
 		unavailable(w, fault.CodeDatabaseQueryFailed, "clients.list_professionals", err)
 		return
 	}
-	page, err := a.clients.ListPage(r.Context(), a.pager, account.ClinicID, roleScope(account.Roles), filter)
+	includeFinance := account.Roles.CanAccessFinance()
+	page, err := a.clients.TrackMonth(r.Context(), a.pager, account.ClinicID, account.Timezone, roleScope(account.Roles), time.Now(), includeFinance, filter)
 	if err != nil {
 		var fe *fault.Error
 		if errors.As(err, &fe) {
@@ -63,10 +116,15 @@ func (a *app) renderClientsPage(w http.ResponseWriter, r *http.Request, account 
 		unavailable(w, fault.CodeDatabaseQueryFailed, "clients.list", err)
 		return
 	}
+	filter.Month = page.Month
+	if filter.Status == "" {
+		filter.Status = "active"
+	}
 	v := a.baseClinicView(account)
 	v.Clients = true
-	v.ClientPage = page
-	v.ClientFilter = filter
+	v.ClientTracking = page
+	v.ClientTrackingFilter = filter
+	v.ClientTrackingRows = toTrackingRows(page.Items, account.Timezone)
 	v.ClientSearchPOST = usePOST
 	v.Professionals = profs
 	v.Notice = notice
@@ -75,6 +133,33 @@ func (a *app) renderClientsPage(w http.ResponseWriter, r *http.Request, account 
 		return
 	}
 	render(w, statusCode, v)
+}
+
+func parseTrackingFilter(get func(string) string, req pagination.Request) (clients.TrackingFilter, error) {
+	statusFilter := get("status")
+	if statusFilter == "" {
+		statusFilter = "active"
+	}
+	var profID int64
+	if raw := strings.TrimSpace(get("professional_id")); raw != "" {
+		id, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || id < 0 {
+			return clients.TrackingFilter{}, fault.New(fault.CodeInvalidForm, "clients.list", http.StatusBadRequest, err)
+		}
+		profID = id
+	}
+	return clients.TrackingFilter{
+		Month:          strings.TrimSpace(get("month")),
+		Status:         statusFilter,
+		Sort:           req.Sort,
+		Limit:          req.Limit,
+		Dir:            req.Dir,
+		Cursor:         req.Cursor,
+		ProfessionalID: profID,
+		Activity:       strings.TrimSpace(get("activity")),
+		Overdue:        strings.TrimSpace(get("overdue")),
+		Contact:        strings.TrimSpace(get("contact")),
+	}, nil
 }
 
 func (a *app) clientsList(w http.ResponseWriter, r *http.Request) {
@@ -93,25 +178,15 @@ func (a *app) clientsList(w http.ResponseWriter, r *http.Request) {
 		reject(w, fault.CodeInvalidForm, "clients.list", http.StatusBadRequest)
 		return
 	}
-	statusFilter := q.Get("status")
-	if statusFilter == "" {
-		statusFilter = "active"
-	}
-	var profID int64
-	if raw := strings.TrimSpace(q.Get("professional_id")); raw != "" {
-		profID, err = strconv.ParseInt(raw, 10, 64)
-		if err != nil || profID < 0 {
-			reject(w, fault.CodeInvalidForm, "clients.list", http.StatusBadRequest)
+	filter, err := parseTrackingFilter(q.Get, req)
+	if err != nil {
+		var fe *fault.Error
+		if errors.As(err, &fe) {
+			respond(w, fe)
 			return
 		}
-	}
-	filter := clients.Filter{
-		Status:         statusFilter,
-		Sort:           req.Sort,
-		Limit:          req.Limit,
-		Dir:            req.Dir,
-		Cursor:         req.Cursor,
-		ProfessionalID: profID,
+		reject(w, fault.CodeInvalidForm, "clients.list", http.StatusBadRequest)
+		return
 	}
 	a.renderClientsPage(w, r, account, filter, false, http.StatusOK, "", nil)
 }
@@ -136,27 +211,17 @@ func (a *app) clientsSearch(w http.ResponseWriter, r *http.Request) {
 		reject(w, fault.CodeInvalidForm, "clients.search", http.StatusBadRequest)
 		return
 	}
-	statusFilter := r.PostForm.Get("status")
-	if statusFilter == "" {
-		statusFilter = "active"
-	}
-	var profID int64
-	if raw := strings.TrimSpace(r.PostForm.Get("professional_id")); raw != "" {
-		profID, err = strconv.ParseInt(raw, 10, 64)
-		if err != nil || profID < 0 {
-			reject(w, fault.CodeInvalidForm, "clients.search", http.StatusBadRequest)
+	filter, err := parseTrackingFilter(r.PostForm.Get, req)
+	if err != nil {
+		var fe *fault.Error
+		if errors.As(err, &fe) {
+			respond(w, fe)
 			return
 		}
+		reject(w, fault.CodeInvalidForm, "clients.search", http.StatusBadRequest)
+		return
 	}
-	filter := clients.Filter{
-		Status:         statusFilter,
-		Sort:           req.Sort,
-		Limit:          req.Limit,
-		Dir:            req.Dir,
-		Cursor:         req.Cursor,
-		Query:          r.PostForm.Get("q"),
-		ProfessionalID: profID,
-	}
+	filter.Query = r.PostForm.Get("q")
 	a.renderClientsPage(w, r, account, filter, true, http.StatusOK, "", nil)
 }
 
@@ -174,7 +239,7 @@ func (a *app) clientsCreate(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		var fe *fault.Error
 		if errors.As(err, &fe) {
-			a.renderClientsPage(w, r, account, clients.Filter{Status: "active", Sort: "recent", Limit: pagination.DefaultLimit}, false, fe.Status, "", fe)
+			a.renderClientsPage(w, r, account, clients.TrackingFilter{Status: "active", Sort: "recent", Limit: pagination.DefaultLimit}, false, fe.Status, "", fe)
 			return
 		}
 		reject(w, fault.CodeInvalidForm, "clients.create", http.StatusBadRequest)
@@ -188,7 +253,7 @@ func (a *app) clientsCreate(w http.ResponseWriter, r *http.Request) {
 				respond(w, fe)
 				return
 			}
-			a.renderClientsPage(w, r, account, clients.Filter{Status: "active", Sort: "recent", Limit: pagination.DefaultLimit}, false, fe.Status, "", fe)
+			a.renderClientsPage(w, r, account, clients.TrackingFilter{Status: "active", Sort: "recent", Limit: pagination.DefaultLimit}, false, fe.Status, "", fe)
 			return
 		}
 		unavailable(w, fault.CodeDatabaseQueryFailed, "clients.create", err)
@@ -238,11 +303,32 @@ func (a *app) clientDetailView(w http.ResponseWriter, r *http.Request, fragment 
 		return
 	}
 	dups, _ := a.clients.FindPotentialDuplicates(r.Context(), account.ClinicID, detail.PhoneE164, detail.Email, id)
+	loc := dashboard.LoadLocation(account.Timezone)
+	var apRows []AgendaRow
+	if aps, apErr := a.appointments.ListByClient(r.Context(), account.ClinicID, id, 10); apErr == nil {
+		for _, ap := range aps {
+			apRows = append(apRows, AgendaRow{
+				ID:               ap.ID,
+				DateLabel:        ap.StartAt.In(loc).Format("02/01/2006"),
+				TimeLabel:        ap.StartAt.In(loc).Format("15:04") + "–" + ap.EndAt.In(loc).Format("15:04"),
+				ClientName:       ap.ClientName,
+				ServiceName:      ap.ServiceName,
+				ProfessionalName: ap.ProfessionalName,
+				Status:           ap.Status,
+			})
+		}
+	}
 	v := a.baseClinicView(account)
 	v.ClientDetail = true
 	v.Client = detail
 	v.Professionals = profs
 	v.Duplicates = dups
+	v.ClientAppointments = apRows
+	if account.Roles.CanAccessFinance() {
+		if sales, sErr := a.billing.ListByClient(r.Context(), account.ClinicID, id, 10); sErr == nil {
+			v.ClientSales = sales
+		}
+	}
 	if fragment {
 		renderFragment(w, http.StatusOK, "client-detail-card", v)
 		return

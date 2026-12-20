@@ -424,3 +424,43 @@ func (s Store) GetDetail(ctx context.Context, clinicID, id int64) (Appointment, 
 	}
 	return ap, events, rows.Err()
 }
+
+func (s Store) ListByClient(ctx context.Context, clinicID, clientID int64, limit int) ([]Appointment, error) {
+	if limit <= 0 || limit > 50 {
+		limit = 10
+	}
+	rows, err := s.db.QueryContext(
+		ctx,
+		`SELECT a.id, a.clinic_id, a.client_id, c.name, a.professional_id, p.name, a.service_id, i.name,
+		        COALESCE(a.previous_id, 0), a.start_at, a.end_at, a.status, a.came_at, a.notes
+		 FROM appointments a
+		 JOIN clients c ON c.clinic_id = a.clinic_id AND c.id = a.client_id
+		 JOIN professionals p ON p.clinic_id = a.clinic_id AND p.id = a.professional_id
+		 JOIN catalog_items i ON i.clinic_id = a.clinic_id AND i.id = a.service_id
+		 WHERE a.clinic_id = $1 AND a.client_id = $2
+		 ORDER BY a.start_at DESC, a.id DESC
+		 LIMIT $3`,
+		clinicID, clientID, limit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Appointment
+	for rows.Next() {
+		var ap Appointment
+		var came sql.NullTime
+		if err := rows.Scan(
+			&ap.ID, &ap.ClinicID, &ap.ClientID, &ap.ClientName, &ap.ProfessionalID, &ap.ProfessionalName,
+			&ap.ServiceID, &ap.ServiceName, &ap.PreviousID, &ap.StartAt, &ap.EndAt, &ap.Status, &came, &ap.Notes,
+		); err != nil {
+			return nil, err
+		}
+		if came.Valid {
+			t := came.Time
+			ap.CameAt = &t
+		}
+		out = append(out, ap)
+	}
+	return out, rows.Err()
+}

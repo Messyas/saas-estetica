@@ -43,7 +43,12 @@ type view struct {
 	CatalogItems                          []catalog.Item
 	ClientPage                            clients.Page
 	ClientFilter                          clients.Filter
+	ClientTracking                        clients.TrackingPage
+	ClientTrackingFilter                  clients.TrackingFilter
+	ClientTrackingRows                    []ClientTrackingRowView
 	Client                                clients.Detail
+	ClientAppointments                    []AgendaRow
+	ClientSales                           []billing.SaleSummary
 	Duplicates                            []clients.Summary
 	AgendaDate                            string
 	AgendaView                            string

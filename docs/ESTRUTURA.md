@@ -12,7 +12,7 @@ O projeto tem um executável web. Go renderiza HTML no servidor, Sass compila o 
 | [internal/appointments/](../internal/appointments/) | Agendamentos (`AG-01`/`AG-02`), máquina de estados, bloqueio concorrente por profissional, reagendamento transacional e histórico append-only. |
 | [internal/billing/](../internal/billing/) | Vendas, parcelas, baixas, devoluções, estornos, pacotes/créditos e indicadores financeiros exatos em centavos (`FIN-01`/`FIN-02`/`FIN-03`). |
 | [internal/catalog/](../internal/catalog/) | Profissionais, serviços, produtos, pacotes, conversão BRL em centavos inteiros (`int64`) e persistência escopada por clínica. |
-| [internal/clients/](../internal/clients/) | Cadastro/ficha de clientes, normalização de telefone internacional, detecção de duplicidade, paginação por cursor e detalhe sob demanda. |
+| [internal/clients/](../internal/clients/) | Cadastro/ficha de clientes, acompanhamento mensal (`CL-02`), normalização de telefone internacional, detecção de duplicidade, paginação por cursor e detalhe sob demanda. |
 | [internal/dashboard/](../internal/dashboard/) | Fila transacional `dashboard_dirty`, worker incremental com proteção de geração/lease e consolidação inicial de projeções (`PERF-01`). |
 | [internal/identity/](../internal/identity/) | Política de senha, criação de conta, clínicas, membros (`owner`, `operator`, `finance`), papéis globais (`platform_roles`), auditoria, Store/Tx e consultas tipadas de autenticação, MFA, OAuth e e-mail. Sem dependência HTTP/UI. |
 | [internal/platform/](../internal/platform/) | Infraestrutura compartilhada: database, pagination, web e fault. |
