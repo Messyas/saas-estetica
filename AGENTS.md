@@ -41,3 +41,9 @@ Leia [a estrutura](docs/ESTRUTURA.md), [o guia](docs/GUIA.md) e consulte [o cat�
 ## Escopo atual
 
 Priorizar desenvolvimento e testes locais. Manter deploy apenas em docs/DEPLOY.md. Não reintroduzir CI/CD ou scripts de publicação sem solicitação explícita.
+
+## Language and error handling
+
+- Use English for identifiers, comments, route paths, machine states, technical errors, diagnostic messages, logs and test names. Keep translated UI copy separate from technical values.
+- Follow [docs/ERROR_HANDLING.md](docs/ERROR_HANDLING.md). Use typed fault codes and contextual operations, preserve causes, distinguish business rejections from infrastructure failures and handle asynchronous errors. Never log raw private payloads or silently ignore fallible calls.
+- Do not use panic for expected failures. JavaScript catch blocks must either report and recover or propagate the error. Test negative cases and safe diagnostics.

@@ -15,21 +15,21 @@
     <small>{{if .Demo}}1 pagamento{{else}}Sem dados de caixa{{end}}</small>
   </article>
 </div>
-<section id="horarios" class="panel stack">
+<section id="schedule" class="panel stack">
   <div class="cluster">
     <h2>Horários</h2>
     {{if .Demo}}
       <label class="field field--inline" id="filter-label" hidden>Mostrar
         <select id="filter">
           <option value="">Todos</option>
-          <option>Confirmado</option>
-          <option>Aguardando</option>
-          <option>Finalizado</option>
-          <option>Agendado</option>
-          <option>Em atendimento</option>
-          <option>Cancelado</option>
-          <option>Não compareceu</option>
-          <option>Reagendado</option>
+          <option value="confirmed">{{stateLabel "confirmed"}}</option>
+          <option value="waiting">{{stateLabel "waiting"}}</option>
+          <option value="completed">{{stateLabel "completed"}}</option>
+          <option value="scheduled">{{stateLabel "scheduled"}}</option>
+          <option value="in_progress">{{stateLabel "in_progress"}}</option>
+          <option value="cancelled">{{stateLabel "cancelled"}}</option>
+          <option value="no_show">{{stateLabel "no_show"}}</option>
+          <option value="rescheduled">{{stateLabel "rescheduled"}}</option>
         </select>
       </label>
     {{end}}
@@ -40,7 +40,7 @@
     <div class="empty stack">
       <h3>Nenhum horário para exibir</h3>
       <p>A agenda ainda não está conectada. Confira os dados da sua conta antes de começar.</p>
-      <a href="/conta">Conferir minha conta →</a>
+      <a href="/account">Conferir minha conta →</a>
     </div>
   {{end}}
 </section>

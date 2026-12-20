@@ -6,56 +6,89 @@ import (
 	"crypto/tls"
 	"database/sql"
 	"encoding/hex"
-	"estetica/internal/platform/web"
-	_ "github.com/lib/pq"
+	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
+
+	"estetica/internal/platform/fault"
+	"estetica/internal/platform/web"
+
+	_ "github.com/lib/pq"
 )
 
 func transportTLS() *tls.Config { return &tls.Config{MinVersion: tls.VersionTLS13} }
+
 func main() {
-	l := slog.New(slog.NewJSONHandler(os.Stdout, nil))
-	stop := func(m string) { l.Error(m); os.Exit(1) }
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
+	if err := run(ctx, logger, os.Args[1:], os.Stdin); err != nil {
+		logger.LogAttrs(context.Background(), slog.LevelError, "application_failed", err.Attrs()...)
+		os.Exit(1)
+	}
+}
+
+func run(ctx context.Context, logger *slog.Logger, args []string, input io.Reader) *fault.Error {
 	dsn := os.Getenv("DATABASE_URL")
 	if dsn == "" {
-		stop("configure DATABASE_URL")
+		return fault.New(fault.CodeDatabaseURLRequired, "startup.config", 500, nil)
 	}
-	db, e := sql.Open("postgres", dsn)
-	if e != nil {
-		stop("configuração inválida")
+	db, err := sql.Open("postgres", dsn)
+	if err != nil {
+		return fault.New(fault.CodeDatabaseConfigurationInvalid, "startup.database", 500, err)
 	}
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			logger.LogAttrs(context.Background(), slog.LevelError, "database_close_failed", fault.New(fault.CodeDatabaseCloseFailed, "shutdown.database", 500, err).Attrs()...)
+		}
+	}()
 	db.SetMaxOpenConns(12)
-	if db.Ping() != nil || web.Migrate(db) != nil {
-		stop("falha ao preparar PostgreSQL")
+	pingCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	err = db.PingContext(pingCtx)
+	cancel()
+	if err != nil {
+		return fault.New(fault.CodeDatabaseUnavailable, "startup.database_ping", 503, err)
 	}
-	if len(os.Args) > 1 {
-		if os.Args[1] != "create-user" || len(os.Args) != 4 {
-			stop("create-user CLINICA EMAIL, senha via stdin")
+	if err = web.Migrate(db); err != nil {
+		var issue *fault.Error
+		if errors.As(err, &issue) {
+			return issue
 		}
-		s := bufio.NewScanner(os.Stdin)
-		if !s.Scan() || web.Create(db, os.Args[2], os.Args[3], s.Text()) != nil {
-			stop("confira os dados, a senha e se o e-mail já existe")
+		return fault.New(fault.CodeSchemaMigrationFailed, "startup.migrate", 500, err)
+	}
+	if len(args) > 0 {
+		if len(args) != 3 || args[0] != "create-user" {
+			return fault.New(fault.CodeInvalidCommandArguments, "cli.create_user", 400, nil)
 		}
-		l.Info("conta criada")
-		return
+		scanner := bufio.NewScanner(input)
+		if !scanner.Scan() {
+			return fault.New(fault.CodePasswordInputRequired, "cli.read_password", 400, scanner.Err())
+		}
+		if err = web.Create(db, args[1], args[2], scanner.Text()); err != nil {
+			var issue *fault.Error
+			if errors.As(err, &issue) {
+				return issue
+			}
+			return fault.New(fault.CodeAccountCreateFailed, "cli.create_user", 500, err)
+		}
+		logger.Info("account_created")
+		return nil
 	}
 	cert, key := os.Getenv("TLS_CERT_FILE"), os.Getenv("TLS_KEY_FILE")
 	if (cert == "") != (key == "") {
-		stop("configure certificado e chave TLS juntos")
+		return fault.New(fault.CodeTLSPairRequired, "startup.config", 500, nil)
 	}
 	if x := os.Getenv("MFA_KEY"); x != "" {
-		v, e := hex.DecodeString(x)
-		if e != nil || len(v) != 32 {
-			stop("MFA_KEY deve conter 64 dígitos hexadecimais")
+		value, err := hex.DecodeString(x)
+		if err != nil || len(value) != 32 {
+			return fault.New(fault.CodeMFAKeyInvalid, "startup.config", 500, err)
 		}
 	}
-	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer cancel()
 	addr := os.Getenv("HTTP_ADDR")
 	if addr == "" {
 		addr = "127.0.0.1:8080"
@@ -66,29 +99,47 @@ func main() {
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /metrics", web.Metrics)
-	servers := []*http.Server{{Addr: addr, TLSConfig: transportTLS(), Handler: web.New(db, l, cert != "" || os.Getenv("APP_ENV") != "local")}, {Addr: metrics, Handler: mux}}
+	servers := []*http.Server{
+		{Addr: addr, TLSConfig: transportTLS(), Handler: web.New(db, logger, cert != "" || os.Getenv("APP_ENV") != "local")},
+		{Addr: metrics, Handler: mux},
+	}
+	serverErrors := make(chan *fault.Error, len(servers))
 	for _, srv := range servers {
 		srv.ReadHeaderTimeout = 5 * time.Second
 		srv.ReadTimeout = 10 * time.Second
 		srv.WriteTimeout = 15 * time.Second
 		srv.IdleTimeout = time.Minute
 		go func() {
-			l.Info("iniciando", "addr", srv.Addr)
-			var e error
+			logger.Info("server_starting", "addr", srv.Addr)
+			var err error
 			if srv == servers[0] && cert != "" {
-				e = srv.ListenAndServeTLS(cert, key)
+				err = srv.ListenAndServeTLS(cert, key)
 			} else {
-				e = srv.ListenAndServe()
+				err = srv.ListenAndServe()
 			}
-			if e != http.ErrServerClosed {
-				stop("falha ao abrir porta")
+			if err != nil && !errors.Is(err, http.ErrServerClosed) {
+				serverErrors <- fault.New(fault.CodeServerListenFailed, "server.listen", 500, err)
 			}
 		}()
 	}
-	<-ctx.Done()
-	end, c := context.WithTimeout(context.Background(), 10*time.Second)
-	defer c()
-	for _, srv := range servers {
-		srv.Shutdown(end)
+	var result *fault.Error
+	select {
+	case <-ctx.Done():
+	case result = <-serverErrors:
 	}
+	end, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	for _, srv := range servers {
+		if err := srv.Shutdown(end); err != nil {
+			issue := fault.New(fault.CodeServerShutdownFailed, "shutdown.http", 500, err)
+			logger.LogAttrs(end, slog.LevelError, "server_shutdown_failed", issue.Attrs()...)
+			if closeErr := srv.Close(); closeErr != nil {
+				logger.LogAttrs(end, slog.LevelError, "server_close_failed", fault.New(fault.CodeServerCloseFailed, "shutdown.http", 500, closeErr).Attrs()...)
+			}
+			if result == nil {
+				result = issue
+			}
+		}
+	}
+	return result
 }

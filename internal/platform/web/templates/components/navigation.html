@@ -14,9 +14,9 @@
     Agenda
   </a>
   {{if .Demo}}
-    <a href="#horarios">Horários</a>
+    <a href="#schedule">Horários</a>
   {{else}}
-    <a href="/conta" {{if .Account}}aria-current="page"{{end}}>
+    <a href="/account" {{if .Account}}aria-current="page"{{end}}>
       <svg aria-hidden="true" viewBox="0 0 24 24">
         <circle cx="12" cy="8" r="4"/>
         <path d="M4 21a8 8 0 0 1 16 0"/>
@@ -40,6 +40,6 @@
   {{else}}
     {{template "brand"}}
   {{end}}
-  <button class="button button--quiet" type="button" id="theme" hidden>Tema</button>
+  <button class="button button--quiet" type="button" id="theme" data-light-label="☀ Claro" data-dark-label="☾ Escuro" hidden>Tema</button>
 </header>
 {{end}}

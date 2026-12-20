@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestPainelSemDadosFicticios(t *testing.T) {
+func TestDashboardWithoutDemoData(t *testing.T) {
 	w := httptest.NewRecorder()
 	render(w, 200, view{Clinic: "Clínica <A>", Email: "teste@exemplo.org"})
 	s := w.Body.String()
@@ -16,7 +16,7 @@ func TestPainelSemDadosFicticios(t *testing.T) {
 		}
 	}
 	if strings.Contains(s, "Clínica <A>") || strings.Contains(s, "Ana Lima") {
-		t.Fatal("conteúdo indevido")
+		t.Fatal("unexpected content")
 	}
 }
 
@@ -26,27 +26,27 @@ func TestLayoutContracts(t *testing.T) {
 		data view
 		want []string
 	}{
-		{"login", view{Google: true, Mail: true, Error: "<erro>"}, []string{"Acessar o painel", "&lt;erro&gt;", `href="/google"`, `href="/recuperar"`}},
-		{"conta", view{Clinic: "Teste", Account: true}, []string{"Minha conta", `action="/seguranca/senha"`}},
-		{"mfa", view{Clinic: "Teste", Account: true, Ready: true, MFA: true, Google: true}, []string{`action="/seguranca/desativar"`, `action="/seguranca/google"`, `name="code"`}},
-		{"codigo", view{Challenge: true}, []string{`action="/segundo-fator"`}},
-		{"recuperacao", view{Recover: true}, []string{`action="/recuperar/confirmar"`, `name="confirm"`}},
-		{"demo", view{Demo: true, Clinic: "Demo"}, []string{`href="#horarios"`, `id="horarios"`}},
+		{"login", view{Google: true, Mail: true, Error: "<erro>"}, []string{"Acessar o painel", "&lt;erro&gt;", `href="/google"`, `href="/recover"`}},
+		{"account", view{Clinic: "Teste", Account: true}, []string{"Minha conta", `action="/security/password"`}},
+		{"mfa", view{Clinic: "Teste", Account: true, Ready: true, MFA: true, Google: true}, []string{`action="/security/disable-mfa"`, `action="/security/link-google"`, `name="code"`}},
+		{"code", view{Challenge: true}, []string{`action="/second-factor"`}},
+		{"recovery", view{Recover: true}, []string{`action="/recover/confirm"`, `name="confirm"`}},
+		{"demo", view{Demo: true, Clinic: "Demo"}, []string{`href="#schedule"`, `id="schedule"`}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := httptest.NewRecorder()
 			render(w, 200, tc.data)
 			s := w.Body.String()
 			if w.Code != 200 || strings.Count(s, "<h1") != 1 || strings.Count(s, "<main") != 1 || strings.Count(s, `id="shell"`) != 1 {
-				t.Fatal("layout incompleto ou duplicado")
+				t.Fatal("layout incompleto ou duplicate account accepted")
 			}
 			for _, x := range tc.want {
 				if !strings.Contains(s, x) {
-					t.Errorf("ausente %s", x)
+					t.Errorf("missing %s", x)
 				}
 			}
-			if tc.name == "conta" && strings.Count(s, `name="password"`) != 1 {
-				t.Error("campo de senha sem ação disponível")
+			if tc.name == "account" && strings.Count(s, `name="password"`) != 1 {
+				t.Error("password input without an available action")
 			}
 		})
 	}

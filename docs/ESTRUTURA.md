@@ -9,7 +9,8 @@ O projeto tem um executável web. Go renderiza HTML no servidor, Sass compila o 
 | [cmd/](../cmd/) | Pontos de entrada dos executáveis. |
 | [cmd/web/](../cmd/web/) | Inicialização HTTP, TLS, conexão com PostgreSQL, criação de conta e teste de negociação TLS. |
 | [internal/](../internal/) | Código Go de uso interno. Novos módulos de negócio podem entrar aqui quando houver uma funcionalidade concreta. |
-| [internal/platform/](../internal/platform/) | Infraestrutura compartilhada. Atualmente contém o pacote web. |
+| [internal/platform/](../internal/platform/) | Infraestrutura compartilhada. Contém os pacotes web e fault. |
+| [internal/platform/fault/](../internal/platform/fault/) | Códigos de erro tipados, contexto de operação e registro seguro de causas. Veja [ERROR_HANDLING.md](ERROR_HANDLING.md). |
 | [internal/platform/web/](../internal/platform/web/) | Rotas, renderização, sessões, login, segundo fator, Google, e-mail e testes ao lado do código. |
 | [templates/](../internal/platform/web/templates/) | Documento HTML único em layout.html. Seleciona a tela, mantém #shell e carrega os arquivos estáticos. |
 | [templates/components/](../internal/platform/web/templates/components/) | Partes nomeadas de HTML. Reutilize navigation, topbar, credentials, otp, password-pair, schedule e badge. |

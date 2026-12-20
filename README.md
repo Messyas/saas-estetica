@@ -6,6 +6,10 @@ Aplicação Go com PostgreSQL, HTMX 2.0.8 local e HTML embutido. A demonstraçã
 
 Consulte o [mapa das pastas e wireframes](docs/ESTRUTURA.md) e o [catálogo de componentes](docs/COMPONENTES.md). Os templates são HTML do Go e os estilos usam Sass/SCSS. O CSS já vem compilado. Ao editar SCSS, execute `go generate ./internal/platform/web` com Dart Sass no PATH e reconstrua o aplicativo.
 
+## Convenções técnicas
+
+Código, identificadores, comentários, rotas, estados internos, mensagens de diagnóstico e logs seguem inglês. O texto da interface continua em português. Consulte [ERROR_HANDLING.md](docs/ERROR_HANDLING.md).
+
 ## Desenvolvimento com Docker Compose
 
 Na raiz do projeto, gere uma senha aleatória hexadecimal para o banco em .env. Exemplo para Bash com OpenSSL.

@@ -20,6 +20,6 @@ func TestHybridTLS(t *testing.T) {
 	}
 	defer r.Body.Close()
 	if r.TLS.Version != tls.VersionTLS13 || r.TLS.CurveID != tls.X25519MLKEM768 {
-		t.Fatal("negociação inesperada")
+		t.Fatal("unexpected TLS negotiation")
 	}
 }

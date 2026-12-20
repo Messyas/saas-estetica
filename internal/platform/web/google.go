@@ -4,13 +4,18 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
-	"github.com/coreos/go-oidc/v3/oidc"
-	"golang.org/x/oauth2"
+	"errors"
 	"net/http"
 	"net/url"
 	"os"
 	"strings"
 	"time"
+
+	"estetica/internal/platform/fault"
+
+	"github.com/coreos/go-oidc/v3/oidc"
+	"github.com/lib/pq"
+	"golang.org/x/oauth2"
 )
 
 func googleConfig() *oauth2.Config {
@@ -25,14 +30,17 @@ func googleConfig() *oauth2.Config {
 func (a *app) googleStart(w http.ResponseWriter, r *http.Request, link []byte) {
 	cfg := googleConfig()
 	if cfg == nil {
-		http.NotFound(w, r)
+		reject(w, fault.CodeOAuthNotConfigured, "oauth.start", 404)
 		return
 	}
 	state, binding, nonce, verifier := rand.Text(), rand.Text(), rand.Text(), oauth2.GenerateVerifier()
-	a.db.ExecContext(r.Context(), "DELETE FROM oauth_flow WHERE expires<=now()")
+	if _, err := a.db.ExecContext(r.Context(), "DELETE FROM oauth_flow WHERE expires<=now()"); err != nil {
+		unavailable(w, fault.CodeOAuthCleanupFailed, "oauth.start", err)
+		return
+	}
 	_, e := a.db.ExecContext(r.Context(), "INSERT INTO oauth_flow VALUES($1,$2,$3,$4,$5,now()+interval '5 minutes')", digest(state), digest(binding), verifier, nonce, link)
 	if e != nil {
-		fail(w)
+		unavailable(w, fault.CodeOAuthStateStoreFailed, "oauth.start", e)
 		return
 	}
 	http.SetCookie(w, &http.Cookie{Name: "studio_flow", Value: binding, Path: "/google/callback", Secure: a.secure, HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: 300})
@@ -48,7 +56,7 @@ func (a *app) googleFinish(w http.ResponseWriter, r *http.Request) {
 	cookie, e := r.Cookie("studio_flow")
 	q := r.URL.Query()
 	if cfg == nil || e != nil || q.Get("code") == "" {
-		http.Error(w, "Login interrompido.", 400)
+		reject(w, fault.CodeOAuthCallbackInvalid, "oauth.callback", 400)
 		return
 	}
 	var nonce, verifier string
@@ -57,23 +65,35 @@ func (a *app) googleFinish(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	e = a.db.QueryRowContext(ctx, "DELETE FROM oauth_flow WHERE state=$1 AND binding=$2 AND expires>now() RETURNING nonce,verifier,link", digest(q.Get("state")), digest(cookie.Value)).Scan(&nonce, &verifier, &link)
 	if e != nil {
-		http.Error(w, "Solicitação inválida ou expirada.", 400)
+		queryFailure(w, e, fault.CodeOAuthStateInvalid, "oauth.consume_state", 400)
 		return
 	}
 	t, e := cfg.Exchange(ctx, q.Get("code"), oauth2.VerifierOption(verifier))
 	if e != nil {
-		invalid(w)
+		unavailable(w, fault.CodeOAuthExchangeFailed, "oauth.exchange", e)
 		return
 	}
-	raw, _ := t.Extra("id_token").(string)
+	raw, ok := t.Extra("id_token").(string)
+	if !ok || raw == "" {
+		reject(w, fault.CodeOAuthIdentityInvalid, "oauth.token_missing", 401)
+		return
+	}
 	v := oidc.NewVerifier("https://accounts.google.com", oidc.NewRemoteKeySet(ctx, "https://www.googleapis.com/oauth2/v3/certs"), &oidc.Config{ClientID: cfg.ClientID, SupportedSigningAlgs: []string{oidc.RS256}})
 	id, e := v.Verify(ctx, raw)
 	var claims struct {
 		Email    string `json:"email"`
 		Verified bool   `json:"email_verified"`
 	}
-	if e != nil || id.Nonce != nonce || id.Subject == "" || id.Claims(&claims) != nil || !claims.Verified || claims.Email == "" {
-		invalid(w)
+	if e != nil {
+		reject(w, fault.CodeOAuthIdentityInvalid, "oauth.verify_token", 401)
+		return
+	}
+	if e = id.Claims(&claims); e != nil {
+		reject(w, fault.CodeOAuthIdentityInvalid, "oauth.decode_claims", 401)
+		return
+	}
+	if id.Nonce != nonce || id.Subject == "" || !claims.Verified || claims.Email == "" {
+		reject(w, fault.CodeOAuthIdentityInvalid, "oauth.validate_claims", 401)
 		return
 	}
 	a.googleIdentity(w, r, link, id.Subject, normalize(claims.Email))
@@ -82,24 +102,33 @@ func (a *app) googleIdentity(w http.ResponseWriter, r *http.Request, link []byte
 	var uid, rev int64
 	if link != nil {
 		if subtle.ConstantTimeCompare(token(r), link) != 1 {
-			invalid(w)
+			reject(w, fault.CodeOAuthLinkDenied, "oauth.check_binding", 401)
 			return
 		}
 		res, e := a.db.ExecContext(r.Context(), `UPDATE accounts SET google_sub=$1,email_verified=true WHERE email=$2 AND google_sub IS NULL AND id IN (SELECT account FROM sessions WHERE token=$3 AND NOT pending AND expires>now())`, sub, email, link)
 		if e != nil {
-			invalid(w)
+			var pg *pq.Error
+			if errors.As(e, &pg) && pg.Code == "23505" {
+				reject(w, fault.CodeOAuthLinkDenied, "oauth.link_unique", 401)
+				return
+			}
+			unavailable(w, fault.CodeOAuthLinkFailed, "oauth.link", e)
 			return
 		}
-		n, _ := res.RowsAffected()
+		n, err := res.RowsAffected()
+		if err != nil {
+			unavailable(w, fault.CodeOAuthLinkFailed, "oauth.link_result", err)
+			return
+		}
 		if n != 1 {
-			invalid(w)
+			reject(w, fault.CodeOAuthLinkDenied, "oauth.link", 401)
 			return
 		}
-		http.Redirect(w, r, "/conta", 303)
+		http.Redirect(w, r, "/account", 303)
 		return
 	}
-	if a.db.QueryRowContext(r.Context(), "SELECT id,revision FROM accounts WHERE google_sub=$1 AND email=$2", sub, email).Scan(&uid, &rev) != nil {
-		invalid(w)
+	if err := a.db.QueryRowContext(r.Context(), "SELECT id,revision FROM accounts WHERE google_sub=$1 AND email=$2", sub, email).Scan(&uid, &rev); err != nil {
+		queryFailure(w, err, fault.CodeOAuthAccountNotLinked, "oauth.lookup_account", 401)
 		return
 	}
 	a.issue(w, r, uid, rev)

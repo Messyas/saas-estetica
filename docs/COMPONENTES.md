@@ -7,10 +7,10 @@ Os caminhos abaixo partem de [internal/platform/web](../internal/platform/web/).
 | Componente e variantes | HTML | SCSS | Testes |
 |---|---|---|---|
 | Layout de acesso e painel | templates/layout.html | layout/_shell.scss e layout/_primitives.scss | TestLayoutContracts |
-| Barra lateral, marca e topo | templates/components/navigation.html | components/_navigation.scss | TestPainelSemDadosFicticios |
+| Barra lateral, marca e topo | templates/components/navigation.html | components/_navigation.scss | TestDashboardWithoutDemoData |
 | Botão padrão, primário e discreto | button.button ou a.button | components/_button.scss | TestLayoutContracts |
 | E-mail, senha, OTP, aviso e confirmação | templates/components/fields.html | components/_forms.scss | TestLayoutContracts e TestFactors |
-| Painel, estado vazio e indicadores | templates/pages/agenda.html | components/_panel.scss e components/_metric.scss | TestPainelSemDadosFicticios e TestDemo |
+| Painel, estado vazio e indicadores | templates/pages/agenda.html | components/_panel.scss e components/_metric.scss | TestDashboardWithoutDemoData e TestDemo |
 | Horários e selo de situação | templates/components/schedule.html | components/_schedule.scss e components/_badge.scss | TestDemo |
 
 ## Referências externas

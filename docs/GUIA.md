@@ -29,7 +29,7 @@ O componente de status recebe um texto e o exibe com escape contextual. A regra 
 
 ```html
 {{define "badge"}}
-<span class="badge" data-state="{{.}}">{{.}}</span>
+<span class="badge" data-state="{{.}}">{{stateLabel .}}</span>
 {{end}}
 ```
 

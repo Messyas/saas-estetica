@@ -1,4 +1,4 @@
-// Único ponto de entrada. Cada módulo controla uma parte da interface.
+// Single entry point. Each module owns a part of the interface.
 @use "base/tokens";
 @use "base/reset";
 @use "layout/primitives";

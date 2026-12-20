@@ -1,0 +1,69 @@
+package web
+
+import (
+	"net/http"
+
+	"estetica/internal/platform/fault"
+)
+
+// Portuguese presentation strings. Technical codes and operations remain in English.
+var publicMessages = map[fault.Code]string{
+	fault.CodeInvalidForm:             "Dados do formulário inválidos.",
+	fault.CodeInvalidCredentials:      "E-mail ou senha inválidos.",
+	fault.CodeRateLimitExceeded:       "Muitas tentativas. Aguarde dez minutos.",
+	fault.CodeInvalidSession:          "Sessão inválida ou expirada. Entre novamente.",
+	fault.CodeInvalidFactor:           "Código inválido, expirado ou já utilizado.",
+	fault.CodeMFAAlreadyEnabled:       "O segundo fator já está ativo.",
+	fault.CodeMFANotEnabled:           "O segundo fator não está ativo.",
+	fault.CodeMFAKeyUnavailable:       "O autenticador está temporariamente indisponível.",
+	fault.CodePasswordPolicyViolation: "Confira a nova senha e a confirmação. Evite senhas comuns.",
+	fault.CodeOAuthNotConfigured:      "Login com Google indisponível.",
+	fault.CodeOAuthCallbackInvalid:    "Login interrompido.",
+	fault.CodeOAuthStateInvalid:       "Solicitação inválida ou expirada.",
+	fault.CodeOAuthIdentityInvalid:    "Não foi possível confirmar a identidade do Google.",
+	fault.CodeOAuthLinkDenied:         "Não foi possível vincular a conta do Google.",
+	fault.CodeOAuthAccountNotLinked:   "Entre com senha e vincule sua conta do Google.",
+	fault.CodeMailNotConfigured:       "E-mail local indisponível.",
+	fault.CodeMailCodeInvalid:         "Código inválido ou expirado.",
+	fault.CodeCrossOriginDenied:       "Solicitação de origem não permitida.",
+	fault.CodeResourceNotFound:        "Página não encontrada.",
+	fault.CodeMethodNotAllowed:        "Método não permitido.",
+}
+
+func publicMessage(code fault.Code, status int) string {
+	if message, ok := publicMessages[code]; ok {
+		return message
+	}
+	if status >= 500 {
+		return "Não foi possível concluir a operação. Tente novamente."
+	}
+	return http.StatusText(status)
+}
+
+const mailRequestMessage = "Se o e-mail estiver confirmado, consulte a caixa de testes. O código vale 15 minutos."
+const mailVerifySubject = "Confirmar e-mail"
+const mailResetSubject = "Alterar senha"
+const mailCodePrefix = "Codigo valido por 15 minutos: "
+
+func stateLabel(state string) string {
+	switch state {
+	case "scheduled":
+		return "Agendado"
+	case "confirmed":
+		return "Confirmado"
+	case "waiting":
+		return "Aguardando"
+	case "in_progress":
+		return "Em atendimento"
+	case "completed":
+		return "Finalizado"
+	case "cancelled":
+		return "Cancelado"
+	case "no_show":
+		return "Não compareceu"
+	case "rescheduled":
+		return "Reagendado"
+	default:
+		return state
+	}
+}

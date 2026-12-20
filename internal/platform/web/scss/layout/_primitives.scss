@@ -1,4 +1,4 @@
-// Pilha vertical e grupo horizontal com quebra automática.
+// Vertical stack and wrapping horizontal cluster.
 .stack {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

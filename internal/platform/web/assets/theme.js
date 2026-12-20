@@ -4,13 +4,24 @@
   let selected;
   try {
     selected = localStorage.getItem('studio-theme');
-  } catch { /* A preferência é temporária se o armazenamento estiver bloqueado. */ }
+  } catch (error) {
+    reportStorageFailure('theme.read_preference', error);
+  }
+
+  function reportStorageFailure(operation, error) {
+    // Storage restrictions are recoverable. Keep the theme in memory for this page.
+    console.warn('theme_storage_unavailable', {
+      error_code: 'THEME_STORAGE_UNAVAILABLE',
+      operation,
+      cause_type: error instanceof Error ? error.name : typeof error
+    });
+  }
 
   function syncLayout() {
-    root.dataset.theme = selected || (preference.matches ? 'dark' : 'light');
+    root.dataset.theme = (selected === 'light' || selected === 'dark' ? selected : null) || (preference.matches ? 'dark' : 'light');
     const theme = document.getElementById('theme');
     if (!theme) return;
-    theme.textContent = root.dataset.theme === 'dark' ? '☀ Claro' : '☾ Escuro';
+    theme.textContent = root.dataset.theme === 'dark' ? theme.dataset.lightLabel : theme.dataset.darkLabel;
     for (const id of ['theme', 'toggle', 'filter-label']) {
       const control = document.getElementById(id);
       if (control) control.hidden = false;
@@ -37,7 +48,11 @@
     if (button.id === 'theme') {
       selected = root.dataset.theme === 'dark' ? 'light' : 'dark';
       syncLayout();
-      try { localStorage.setItem('studio-theme', selected); } catch { /* Apenas nesta página. */ }
+      try {
+        localStorage.setItem('studio-theme', selected);
+      } catch (error) {
+        reportStorageFailure('theme.write_preference', error);
+      }
     }
     if (button.id === 'toggle') {
       const side = document.getElementById('side');

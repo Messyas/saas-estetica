@@ -5,12 +5,12 @@
   border-radius: var(--sm);
   font-size: var(--caption);
 
-  &[data-state="Confirmado"], &[data-state="Finalizado"] {
+  &[data-state="confirmed"], &[data-state="completed"] {
     background: var(--positive-bg);
     color: var(--positive);
   }
 
-  &[data-state="Aguardando"] {
+  &[data-state="waiting"] {
     background: var(--waiting-bg);
     color: var(--waiting);
   }

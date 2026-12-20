@@ -10,21 +10,27 @@ import (
 func TestDemo(t *testing.T) {
 	w := httptest.NewRecorder()
 	render(w, 200, view{Clinic: "Estúdio Aurora", Demo: true, Rows: [][4]string{
-		{"09:00", "Ana Lima", "Limpeza de pele", "Finalizado"},
-		{"10:00", "Júlia Reis", "Massagem relaxante", "Em atendimento"},
-		{"11:30", "Maria Luz", "Design de sobrancelhas", "Aguardando"},
-		{"14:00", "Lia Mendes", "Drenagem linfática", "Confirmado"},
-		{"15:30", "Rosa Souza", "Hidratação facial", "Agendado"},
+		{"09:00", "Ana Lima", "Limpeza de pele", "completed"},
+		{"10:00", "Júlia Reis", "Massagem relaxante", "in_progress"},
+		{"11:30", "Maria Luz", "Design de sobrancelhas", "waiting"},
+		{"14:00", "Lia Mendes", "Drenagem linfática", "confirmed"},
+		{"15:30", "Rosa Souza", "Hidratação facial", "scheduled"},
 	}})
 	s := w.Body.String()
 	if strings.Count(s, "data-state=") != 5 {
-		t.Fatal("agenda incompleta")
+		t.Fatal("incomplete schedule")
 	}
 	if os.Getenv("EXPORT_DEMO") != "1" {
 		return
 	}
-	css, _ := files.ReadFile("assets/ui.css")
-	js, _ := files.ReadFile("assets/theme.js")
+	css, err := files.ReadFile("assets/ui.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	js, err := files.ReadFile("assets/theme.js")
+	if err != nil {
+		t.Fatal(err)
+	}
 	s = strings.NewReplacer(`<link rel="stylesheet" href="/assets/ui.css">`, "<style>"+string(css)+"</style>", `<script src="/assets/theme.js"></script>`, "<script>"+string(js)+"</script>").Replace(s)
 	lines := strings.Split(s, "\n")
 	for i, line := range lines {
