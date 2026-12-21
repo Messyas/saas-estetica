@@ -16,7 +16,7 @@
     {{if .Admin}}{{template "admin-navigation" .}}{{else if or .Clinic .DevComponents .DevProposal}}{{template "navigation" .}}{{end}}
     <main class="workspace" id="agenda">
       {{template "topbar" .}}
-      <div class="workspace__body stack"{{if or .TeamNew .TeamRolesPage .ClientNew .AppointmentNew .SaleNew}} hx-disable{{end}}>
+      <div class="workspace__body stack"{{if or .TeamNew .TeamRolesPage .ClientNew .AppointmentNew .SaleNew .CampaignNew .TemplateNew .CatalogProfNew .CatalogItemNew .NotificationRuleNew}} hx-disable{{end}}>
         {{if .CarePhotos}}{{template "care-gallery-page" .}}{{else if .Care}}{{template "care" .Care}}{{else if .AdminClinics}}{{template "admin-clinics" .}}
         {{else if .Admin}}{{template "admin" .}}
         {{else if .DevProposal}}{{template "dev-proposals" .}}
@@ -25,6 +25,8 @@
         {{else if .TeamNew}}{{template "team-new-page" .}}
         {{else if .TeamRolesPage}}{{template "team-roles-page" .}}
         {{else if .Team}}{{template "team" .}}
+        {{else if .CatalogProfNew}}{{template "catalog-professional-new-page" .}}
+        {{else if .CatalogItemNew}}{{template "catalog-item-new-page" .}}
         {{else if .Catalog}}{{template "catalog" .}}
         {{else if .ClientNew}}{{template "client-new-page" .}}
         {{else if .ClientDetail}}{{template "client-detail" .}}
@@ -34,10 +36,13 @@
         {{else if .SaleNew}}{{template "sale-new-page" .}}
         {{else if .SaleDetail}}{{template "sale-detail" .}}
         {{else if .Billing}}{{template "billing" .}}
+        {{else if .CampaignNew}}{{template "campaign-new-page" .}}
         {{else if .CampaignDetail}}{{template "campaign-detail" .}}
         {{else if .Campaigns}}{{template "campaigns" .}}
+        {{else if .TemplateNew}}{{template "template-new-page" .}}
         {{else if .Templates}}{{template "templates" .}}
         {{else if .Alerts}}{{template "alerts" .}}
+        {{else if .NotificationRuleNew}}{{template "notification-rule-new-page" .}}
         {{else if .Notifications}}{{template "notifications" .}}
         {{else if .Account}}{{template "account" .}}
         {{else if .Clinic}}{{template "agenda" .}}

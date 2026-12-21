@@ -271,6 +271,23 @@ document.addEventListener('click', event => {
     return;
   }
 
+  const insertBtn = target.closest('[data-insert-token]');
+  if (insertBtn) {
+    const token = insertBtn.dataset.insertToken || '';
+    const sel = insertBtn.dataset.insertTarget || '';
+    const field = sel ? document.querySelector(sel) : null;
+    if (field instanceof HTMLTextAreaElement && token) {
+      const start = field.selectionStart ?? field.value.length;
+      const end = field.selectionEnd ?? field.value.length;
+      field.value = field.value.slice(0, start) + token + field.value.slice(end);
+      const caret = start + token.length;
+      field.focus();
+      field.setSelectionRange(caret, caret);
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    return;
+  }
+
   const ddToggle = target.closest('[data-dropdown-toggle]');
   if (ddToggle) {
     const menu = ddToggle.closest('[data-dropdown]')?.querySelector('.dropdown__menu');

@@ -107,6 +107,32 @@ func parseCampaignForm(r *http.Request) (campaigns.CampaignInput, error) {
 	}, nil
 }
 
+func (a *app) campaignNewPage(w http.ResponseWriter, r *http.Request) {
+	account, ok := a.requireClinicRole(w, r, "campaigns.new", identity.Roles.CanOperate)
+	if !ok {
+		return
+	}
+	profs, err := a.catalog.ListProfessionals(r.Context(), account.ClinicID, true)
+	if err != nil {
+		unavailable(w, fault.CodeDatabaseQueryFailed, "campaigns.list_professionals", err)
+		return
+	}
+	tpls, err := a.messaging.ListTemplates(r.Context(), account.ClinicID, "")
+	if err != nil {
+		unavailable(w, fault.CodeDatabaseQueryFailed, "campaigns.list_templates", err)
+		return
+	}
+	v := a.baseClinicView(account)
+	v.CampaignNew = true
+	v.Professionals = profs
+	v.MessageTemplates = tpls
+	if r.Header.Get("HX-Request") == "true" {
+		renderFragment(w, http.StatusOK, "campaign-create-form", v)
+		return
+	}
+	render(w, http.StatusOK, v)
+}
+
 func (a *app) campaignCreate(w http.ResponseWriter, r *http.Request) {
 	account, ok := a.requireClinicRole(w, r, "campaigns.create", identity.Roles.CanOperate)
 	if !ok {
@@ -375,6 +401,20 @@ func (a *app) templatesPage(w http.ResponseWriter, r *http.Request) {
 	v := a.baseClinicView(account)
 	v.Templates = true
 	v.MessageTemplates = tpls
+	render(w, http.StatusOK, v)
+}
+
+func (a *app) templateNewPage(w http.ResponseWriter, r *http.Request) {
+	account, ok := a.requireClinicRole(w, r, "templates.new", identity.Roles.CanOperate)
+	if !ok {
+		return
+	}
+	v := a.baseClinicView(account)
+	v.TemplateNew = true
+	if r.Header.Get("HX-Request") == "true" {
+		renderFragment(w, http.StatusOK, "template-create-form", v)
+		return
+	}
 	render(w, http.StatusOK, v)
 }
 

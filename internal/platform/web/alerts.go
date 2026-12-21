@@ -193,6 +193,26 @@ func (a *app) notificationsPage(w http.ResponseWriter, r *http.Request) {
 	render(w, http.StatusOK, v)
 }
 
+func (a *app) notificationRuleNewPage(w http.ResponseWriter, r *http.Request) {
+	account, ok := a.requireClinicRole(w, r, "notifications.rule_new", identity.Roles.CanOperate)
+	if !ok {
+		return
+	}
+	tpls, err := a.messaging.ListTemplates(r.Context(), account.ClinicID, messaging.ChannelEmail)
+	if err != nil {
+		unavailable(w, fault.CodeDatabaseQueryFailed, "notifications.templates", err)
+		return
+	}
+	v := a.baseClinicView(account)
+	v.NotificationRuleNew = true
+	v.MessageTemplates = tpls
+	if r.Header.Get("HX-Request") == "true" {
+		renderFragment(w, http.StatusOK, "notification-rule-form", v)
+		return
+	}
+	render(w, http.StatusOK, v)
+}
+
 func (a *app) notificationRuleUpsert(w http.ResponseWriter, r *http.Request) {
 	account, ok := a.requireClinicRole(w, r, "notifications.rule", identity.Roles.CanOperate)
 	if !ok {

@@ -40,6 +40,34 @@ func (a *app) catalogPage(w http.ResponseWriter, r *http.Request) {
 	a.catalogView(w, r, account, http.StatusOK, nil)
 }
 
+func (a *app) catalogProfessionalNewPage(w http.ResponseWriter, r *http.Request) {
+	account, ok := a.requireClinicRole(w, r, "catalog.new_professional", identity.Roles.CanManageTeam)
+	if !ok {
+		return
+	}
+	v := a.baseClinicView(account)
+	v.CatalogProfNew = true
+	if r.Header.Get("HX-Request") == "true" {
+		renderFragment(w, http.StatusOK, "catalog-professional-form", v)
+		return
+	}
+	render(w, http.StatusOK, v)
+}
+
+func (a *app) catalogItemNewPage(w http.ResponseWriter, r *http.Request) {
+	account, ok := a.requireClinicRole(w, r, "catalog.new_item", identity.Roles.CanManageTeam)
+	if !ok {
+		return
+	}
+	v := a.baseClinicView(account)
+	v.CatalogItemNew = true
+	if r.Header.Get("HX-Request") == "true" {
+		renderFragment(w, http.StatusOK, "catalog-item-form", v)
+		return
+	}
+	render(w, http.StatusOK, v)
+}
+
 func (a *app) catalogCreateProfessional(w http.ResponseWriter, r *http.Request) {
 	account, ok := a.requireClinicRole(w, r, "catalog.create_professional", identity.Roles.CanManageTeam)
 	if !ok {

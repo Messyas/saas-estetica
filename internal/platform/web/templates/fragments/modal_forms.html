@@ -1,0 +1,270 @@
+{{define "campaign-create-form"}}
+<div data-dialog-title="Nova campanha" class="stack">
+  {{if .Error}}<p role="alert" class="notice notice--danger">{{.Error}}</p>{{end}}
+  <form class="form form--wide" method="post" action="/campaigns">
+    <label class="field">Nome da campanha
+      <input name="name" required maxlength="160" placeholder="Ex.: Retorno de clientes — Janeiro" autofocus>
+    </label>
+    <div class="form-grid">
+      <label class="field">Objetivo
+        <select name="objective">
+          <option value="recover_clients">Recuperar clientes</option>
+          <option value="fill_slots">Preencher horários livres</option>
+          <option value="repurchase">Estimular recompra</option>
+        </select>
+      </label>
+      <label class="field">Canal
+        <select name="channel">
+          <option value="whatsapp">WhatsApp</option>
+          <option value="email">E-mail</option>
+        </select>
+      </label>
+    </div>
+    <div class="form-grid">
+      <label class="field">Data de início
+        <input type="date" name="starts_on" required>
+      </label>
+      <label class="field">Data de término
+        <input type="date" name="ends_on" required>
+      </label>
+    </div>
+    <div class="form-grid">
+      <label class="field">Frequência
+        <select name="recurrence">
+          <option value="once">Única</option>
+          <option value="monthly">Mensal</option>
+          <option value="yearly">Anual</option>
+        </select>
+      </label>
+      <label class="field">Dia do mês (se mensal)
+        <input type="number" name="recurrence_day" min="1" max="31" placeholder="Ex.: 5">
+      </label>
+    </div>
+    <div class="form-grid">
+      <label class="field">Encerrar repetição em
+        <input type="date" name="series_ends_on">
+      </label>
+      <label class="field">Dias sem visita
+        <input type="number" name="inactive_days" value="60" min="0" max="3650">
+      </label>
+    </div>
+    <label class="checkbox-row"><input type="checkbox" name="include_never_visited"> Incluir clientes que ainda não visitaram</label>
+    {{if or .MessageTemplates .Professionals}}
+      <div class="form-grid">
+        {{if .MessageTemplates}}
+          <label class="field">Modelo de mensagem
+            <select name="template_id">
+              <option value="0">Sem modelo</option>
+              {{range .MessageTemplates}}
+                <option value="{{.ID}}">{{.Title}} (v{{.Version}})</option>
+              {{end}}
+            </select>
+          </label>
+        {{end}}
+        {{if .Professionals}}
+          <label class="field">Responsável
+            <select name="owner_professional_id">
+              <option value="0">Clínica</option>
+              {{range .Professionals}}
+                <option value="{{.ID}}">{{.Name}}</option>
+              {{end}}
+            </select>
+          </label>
+        {{end}}
+      </div>
+    {{end}}
+    <div class="dialog__footer">
+      {{if .Standalone}}<a class="button button--quiet" href="/campaigns">Cancelar</a>{{else}}<button type="button" class="button button--quiet" data-dialog-close>Cancelar</button>{{end}}
+      <button type="submit" class="button button--primary">Criar campanha</button>
+    </div>
+  </form>
+</div>
+{{end}}
+
+{{define "campaign-new-page"}}
+<div class="page-header">
+  <div class="page-header__titles">
+    <small><a href="/campaigns">← Voltar para campanhas</a></small>
+    <h1>Nova campanha</h1>
+  </div>
+</div>
+<section class="panel stack">
+  {{template "campaign-create-form" .}}
+</section>
+{{end}}
+
+{{define "template-create-form"}}
+<div data-dialog-title="Novo modelo de mensagem" class="stack" data-template-form>
+  {{if .Error}}<p role="alert" class="notice notice--danger">{{.Error}}</p>{{end}}
+  <form class="form form--wide" method="post" action="/templates">
+    <div class="form-grid">
+      <label class="field">Título
+        <input name="title" required maxlength="120" placeholder="Ex.: Lembrete de retorno" autofocus>
+      </label>
+      <label class="field">Canal
+        <select name="channel">
+          <option value="whatsapp">WhatsApp</option>
+          <option value="email">E-mail</option>
+        </select>
+      </label>
+    </div>
+    <label class="field">Finalidade
+      <input name="purpose" maxlength="120" placeholder="Confirmação, retorno, recompra...">
+    </label>
+    <div class="field">
+      <label for="tpl-body-input">Mensagem</label>
+      <div class="cluster" role="group" aria-label="Inserir dados automáticos na mensagem">
+        <button type="button" class="filter-chip" data-insert-token="{nome}" data-insert-target="#tpl-body-input">+ Nome da cliente</button>
+        <button type="button" class="filter-chip" data-insert-token="{profissional}" data-insert-target="#tpl-body-input">+ Profissional</button>
+        <button type="button" class="filter-chip" data-insert-token="{data}" data-insert-target="#tpl-body-input">+ Data</button>
+        <button type="button" class="filter-chip" data-insert-token="{hora}" data-insert-target="#tpl-body-input">+ Horário</button>
+      </div>
+      <textarea id="tpl-body-input" name="body" required maxlength="2000" rows="4" placeholder="Escreva a mensagem como gostaria de enviá-la."></textarea>
+      <span class="field__help">Use os botões acima para preencher automaticamente cada envio com os dados do atendimento.</span>
+    </div>
+    <div class="dialog__footer">
+      {{if .Standalone}}<a class="button button--quiet" href="/templates">Cancelar</a>{{else}}<button type="button" class="button button--quiet" data-dialog-close>Cancelar</button>{{end}}
+      <button type="submit" class="button button--primary">Salvar modelo</button>
+    </div>
+  </form>
+</div>
+{{end}}
+
+{{define "template-new-page"}}
+<div class="page-header">
+  <div class="page-header__titles">
+    <small><a href="/templates">← Voltar para modelos</a></small>
+    <h1>Novo modelo</h1>
+  </div>
+</div>
+<section class="panel stack">
+  {{template "template-create-form" .}}
+</section>
+{{end}}
+
+{{define "catalog-professional-form"}}
+<div data-dialog-title="Nova profissional" class="stack">
+  {{if .Error}}<p role="alert" class="notice notice--danger">{{.Error}}</p>{{end}}
+  <form class="form form--wide" method="post" action="/catalog/professionals">
+    <label class="field">Nome completo
+      <input name="name" required maxlength="160" placeholder="Ex.: Dra. Carolina Mendes" autofocus>
+    </label>
+    <div class="dialog__footer">
+      {{if .Standalone}}<a class="button button--quiet" href="/catalog">Cancelar</a>{{else}}<button type="button" class="button button--quiet" data-dialog-close>Cancelar</button>{{end}}
+      <button type="submit" class="button button--primary">Salvar profissional</button>
+    </div>
+  </form>
+</div>
+{{end}}
+
+{{define "catalog-professional-new-page"}}
+<div class="page-header">
+  <div class="page-header__titles">
+    <small><a href="/catalog">← Voltar para catálogo</a></small>
+    <h1>Nova profissional</h1>
+  </div>
+</div>
+<section class="panel stack">
+  {{template "catalog-professional-form" .}}
+</section>
+{{end}}
+
+{{define "catalog-item-form"}}
+<div data-dialog-title="Novo item no catálogo" class="stack">
+  {{if .Error}}<p role="alert" class="notice notice--danger">{{.Error}}</p>{{end}}
+  <form class="form form--wide" method="post" action="/catalog/items">
+    <div class="form-grid">
+      <label class="field">Tipo
+        <select name="kind">
+          <option value="service">Serviço</option>
+          <option value="product">Produto</option>
+          <option value="package">Pacote</option>
+        </select>
+      </label>
+      <label class="field">Nome
+        <input name="name" required maxlength="160" placeholder="Ex.: Limpeza de pele profunda" autofocus>
+      </label>
+      <label class="field">Preço (R$)
+        <input name="price" placeholder="180,00" required>
+      </label>
+    </div>
+    <div class="form-grid">
+      <label class="field">Duração (minutos, para serviço)
+        <input type="number" name="duration_minutes" min="0" value="0">
+      </label>
+      <label class="field">Sessões (para pacote)
+        <input type="number" name="session_count" min="0" value="0">
+      </label>
+    </div>
+    <div class="dialog__footer">
+      {{if .Standalone}}<a class="button button--quiet" href="/catalog">Cancelar</a>{{else}}<button type="button" class="button button--quiet" data-dialog-close>Cancelar</button>{{end}}
+      <button type="submit" class="button button--primary">Salvar item</button>
+    </div>
+  </form>
+</div>
+{{end}}
+
+{{define "catalog-item-new-page"}}
+<div class="page-header">
+  <div class="page-header__titles">
+    <small><a href="/catalog">← Voltar para catálogo</a></small>
+    <h1>Novo item</h1>
+  </div>
+</div>
+<section class="panel stack">
+  {{template "catalog-item-form" .}}
+</section>
+{{end}}
+
+{{define "notification-rule-form"}}
+<div data-dialog-title="Regra de notificação" class="stack">
+  {{if .Error}}<p role="alert" class="notice notice--danger">{{.Error}}</p>{{end}}
+  <form class="form form--wide" method="post" action="/notifications/rules">
+    <label class="field">Evento
+      <select name="trigger_kind">
+        <option value="appointment_confirm">Confirmação de agendamento</option>
+        <option value="appointment_reminder">Lembrete de agendamento</option>
+        <option value="appointment_change">Alteração de agendamento</option>
+        <option value="appointment_cancel">Cancelamento</option>
+        <option value="daily_summary">Resumo diário</option>
+        <option value="campaign_email">Campanha por e-mail</option>
+      </select>
+    </label>
+    <div class="form-grid">
+      <label class="field">Antecedência (minutos)
+        <input type="number" name="lead_minutes" value="1440" min="0" max="43200">
+      </label>
+      <label class="field">Limite diário
+        <input type="number" name="daily_quota" value="100" min="0" max="10000">
+      </label>
+    </div>
+    {{if .MessageTemplates}}
+      <label class="field">Modelo de e-mail
+        <select name="template_id">
+          <option value="0">Padrão do sistema</option>
+          {{range .MessageTemplates}}
+            <option value="{{.ID}}">{{.Title}}</option>
+          {{end}}
+        </select>
+      </label>
+    {{end}}
+    <label class="checkbox-row"><input type="checkbox" name="enabled" checked> Regra ativa</label>
+    <div class="dialog__footer">
+      {{if .Standalone}}<a class="button button--quiet" href="/notifications">Cancelar</a>{{else}}<button type="button" class="button button--quiet" data-dialog-close>Cancelar</button>{{end}}
+      <button type="submit" class="button button--primary">Salvar regra</button>
+    </div>
+  </form>
+</div>
+{{end}}
+
+{{define "notification-rule-new-page"}}
+<div class="page-header">
+  <div class="page-header__titles">
+    <small><a href="/notifications">← Voltar para e-mails</a></small>
+    <h1>Nova regra de notificação</h1>
+  </div>
+</div>
+<section class="panel stack">
+  {{template "notification-rule-form" .}}
+</section>
+{{end}}

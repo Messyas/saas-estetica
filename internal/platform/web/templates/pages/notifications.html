@@ -4,21 +4,32 @@
     <small><a href="/alerts">← Voltar para alertas</a></small>
     <h1>E-mails e regras</h1>
   </div>
+  <div class="page-header__actions">
+    <a class="button button--primary button--sm"
+       href="/notifications/rules/new"
+       data-focus-key="notifications-rule-add-btn"
+       hx-get="/notifications/rules/new"
+       hx-target="#modal-dialog [data-dialog-body]"
+       hx-swap="innerHTML">Nova regra</a>
+  </div>
 </div>
 {{template "feedback" .}}
 <section class="panel stack" aria-labelledby="rules-heading">
-  <h2 id="rules-heading">Regras de notificação</h2>
+  <div class="table-toolbar">
+    <h2 id="rules-heading">Regras de notificação</h2>
+    <span class="badge badge--count">{{len .NotificationRules}}</span>
+  </div>
   {{if .NotificationRules}}
     <div class="data-table-wrap">
       <table class="data-table">
         <caption>Regras configuradas de notificação</caption>
-        <thead><tr><th scope="col">Gatilho</th><th scope="col" class="data-table__num">Antecedência (min)</th><th scope="col" class="data-table__num">Cota diária</th><th scope="col">Situação</th></tr></thead>
+        <thead><tr><th scope="col">Evento</th><th scope="col" class="data-table__num">Antecedência (min)</th><th scope="col" class="data-table__num">Limite diário</th><th scope="col">Situação</th></tr></thead>
         <tbody>
           {{range .NotificationRules}}
             <tr>
-              <td data-label="Gatilho">{{.TriggerKind}}</td>
+              <td data-label="Evento">{{.TriggerKind}}</td>
               <td data-label="Antecedência" class="data-table__num">{{.LeadMinutes}}</td>
-              <td data-label="Cota diária" class="data-table__num">{{.DailyQuota}}</td>
+              <td data-label="Limite diário" class="data-table__num">{{.DailyQuota}}</td>
               <td data-label="Situação"><span class="badge" data-state="{{if .Enabled}}confirmed{{else}}cancelled{{end}}">{{if .Enabled}}Ativa{{else}}Inativa{{end}}</span></td>
             </tr>
           {{end}}
@@ -26,43 +37,10 @@
       </table>
     </div>
   {{else}}
-    <div class="empty"><p>Nenhuma regra configurada.</p></div>
+    <div class="empty">
+      <p>Nenhuma regra configurada.</p>
+    </div>
   {{end}}
-  <details class="disclosure">
-    <summary>Salvar regra</summary>
-    <form class="form" method="post" action="/notifications/rules">
-      <label class="field">Gatilho
-        <select name="trigger_kind">
-          <option value="appointment_confirm">Confirmação de agendamento</option>
-          <option value="appointment_reminder">Lembrete de agendamento</option>
-          <option value="appointment_change">Alteração de agendamento</option>
-          <option value="appointment_cancel">Cancelamento</option>
-          <option value="daily_summary">Resumo diário</option>
-          <option value="campaign_email">Campanha por e-mail</option>
-        </select>
-      </label>
-      <div class="form-grid">
-        <label class="field">Antecedência (minutos)
-          <input type="number" name="lead_minutes" value="1440" min="0" max="43200">
-        </label>
-        <label class="field">Cota diária
-          <input type="number" name="daily_quota" value="100" min="0" max="10000">
-        </label>
-      </div>
-      {{if .MessageTemplates}}
-        <label class="field">Modelo
-          <select name="template_id">
-            <option value="0">Padrão</option>
-            {{range .MessageTemplates}}
-              <option value="{{.ID}}">{{.Title}}</option>
-            {{end}}
-          </select>
-        </label>
-      {{end}}
-      <label class="checkbox-row"><input type="checkbox" name="enabled" checked> Ativar regra</label>
-      <div><button class="button button--primary" type="submit">Salvar regra</button></div>
-    </form>
-  </details>
 </section>
 <section class="panel stack" aria-labelledby="outbox-heading">
   <h2 id="outbox-heading">Fila persistente de e-mails</h2>

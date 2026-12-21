@@ -4,14 +4,19 @@
     <h1>Modelos de mensagem</h1>
   </div>
   <div class="page-header__actions">
-    <a class="button button--primary button--sm" href="#novo-modelo">Novo modelo</a>
+    <a class="button button--primary button--sm"
+       href="/templates/new"
+       data-focus-key="templates-add-btn"
+       hx-get="/templates/new"
+       hx-target="#modal-dialog [data-dialog-body]"
+       hx-swap="innerHTML">Novo modelo</a>
   </div>
 </div>
 {{template "feedback" .}}
 <section class="panel stack" aria-labelledby="templates-list-heading">
   <div class="table-toolbar">
     <h2 id="templates-list-heading">Modelos cadastrados</h2>
-    <p class="field__help">Variáveis permitidas: <code>{nome}</code>, <code>{profissional}</code>, <code>{data}</code>, <code>{hora}</code>.</p>
+    <span class="badge badge--count">{{len .MessageTemplates}}</span>
   </div>
   {{if .MessageTemplates}}
     <div class="data-table-wrap">
@@ -22,7 +27,7 @@
             <th scope="col">Título</th>
             <th scope="col">Canal</th>
             <th scope="col">Versão</th>
-            <th scope="col">Texto</th>
+            <th scope="col">Mensagem</th>
           </tr>
         </thead>
         <tbody>
@@ -31,37 +36,22 @@
               <td data-label="Título"><span class="data-table__primary"><bdi>{{.Title}}</bdi></span></td>
               <td data-label="Canal"><span class="badge badge--plain">{{if eq .Channel "whatsapp"}}WhatsApp{{else if eq .Channel "email"}}E-mail{{else}}{{.Channel}}{{end}}</span></td>
               <td data-label="Versão" class="tnum">v{{.Version}}</td>
-              <td data-label="Texto"><bdi>{{.Body}}</bdi></td>
+              <td data-label="Mensagem"><bdi>{{.Body}}</bdi></td>
             </tr>
           {{end}}
         </tbody>
       </table>
     </div>
   {{else}}
-    <div class="empty"><p>Nenhum modelo cadastrado ainda.</p></div>
+    <div class="empty">
+      <h3>Nenhum modelo cadastrado ainda</h3>
+      <p>Salve mensagens prontas para agilizar confirmações e retornos.</p>
+      <a class="button button--primary button--sm"
+         href="/templates/new"
+         hx-get="/templates/new"
+         hx-target="#modal-dialog [data-dialog-body]"
+         hx-swap="innerHTML">Novo modelo</a>
+    </div>
   {{end}}
-</section>
-<section id="novo-modelo" class="panel stack" aria-labelledby="new-template-heading">
-  <details class="disclosure"{{if not .MessageTemplates}} open{{end}}>
-    <summary id="new-template-heading">Novo modelo</summary>
-    <form class="form" method="post" action="/templates">
-      <label class="field">Título
-        <input name="title" required maxlength="120">
-      </label>
-      <label class="field">Canal
-        <select name="channel">
-          <option value="whatsapp">WhatsApp</option>
-          <option value="email">E-mail</option>
-        </select>
-      </label>
-      <label class="field">Finalidade
-        <input name="purpose" maxlength="120" placeholder="Confirmação, retorno, recompra...">
-      </label>
-      <label class="field">Texto (simples, sem HTML)
-        <textarea name="body" required maxlength="2000" rows="4"></textarea>
-      </label>
-      <div><button class="button button--primary" type="submit">Salvar modelo</button></div>
-    </form>
-  </details>
 </section>
 {{end}}

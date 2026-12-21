@@ -51,126 +51,128 @@ var tmpl = template.Must(template.New("layout.html").Funcs(template.FuncMap{
 }).ParseFS(files, "templates/layout.html", "templates/components/*.html", "templates/pages/*.html", "templates/fragments/*.html"))
 
 type view struct {
-	CarePhotos                                bool
-	Care                                      *care.Page
-	CareEnabled                               bool
-	Signing                                   care.Document
-	Mail, Verified, Recover                   bool
-	Google, MFA, Linked, Ready, Challenge     bool
-	Secret                                    string
-	Continue                                  string
-	Codes                                     []string
-	ClinicID                                  int64
-	Clinic, Email, Error, Notice              string
-	Account, Team, TeamNew, TeamRolesPage     bool
-	Admin, AdminFinance                       bool
-	TeamCount                                 int
-	TeamFilteredCount                         int
-	TeamHasFilter                             bool
-	TeamQuery, TeamRole, TeamStatus           string
-	Standalone                                bool
-	TeamFormRoles                             identity.Roles
-	TeamFormEmail                             string
-	TeamEmailError                            string
-	TeamPasswordError                         string
-	TeamRolesError                            string
-	TeamTarget                                identity.Member
-	AdminClinics, ClinicDashboard             bool
-	Catalog, Clients, ClientNew, ClientDetail bool
-	AppointmentNew, AppointmentDetail         bool
-	Billing, SaleNew, SaleDetail              bool
-	Campaigns, CampaignDetail, Templates      bool
-	Alerts, Notifications                     bool
-	ClientSearchPOST                          bool
-	HasClinic                                 bool
-	Roles                                     identity.Roles
-	Clinics                                   []identity.ClinicMembership
-	Members                                   []identity.Member
-	Professionals                             []catalog.Professional
-	CatalogItems                              []catalog.Item
-	ClientPage                                clients.Page
-	ClientFilter                              clients.Filter
-	ClientTracking                            clients.TrackingPage
-	ClientTrackingFilter                      clients.TrackingFilter
-	ClientTrackingRows                        []ClientTrackingRowView
-	Client                                    clients.Detail
-	ClientForm                                clients.Input
-	ClientNameError                           string
-	ClientSection                             string
-	ClientSections                            []clientSection
-	ClientTimeline                            timelineView
-	ClientSheet                               bool
-	ClientPackages                            []billing.Entitlement
-	NextVisit                                 AgendaRow
-	ClientOverview                            billing.ClientOverview
-	ReturnPending                             bool
-	ClientAppointments                        []AgendaRow
-	ClientSales                               []billing.SaleSummary
-	Duplicates                                []clients.Summary
-	AgendaDate                                string
-	AgendaToday                               string
-	AgendaPrevDate                            string
-	AgendaNextDate                            string
-	AgendaHeading                             string
-	AgendaView                                string
-	AgendaProfID                              int64
-	AgendaItems                               []AgendaRow
-	AgendaTotal                               int
-	AgendaAttended                            int
-	AgendaCompleted                           int
-	AgendaDay                                 AgendaDayTimeline
-	AgendaWeek                                AgendaWeekTimeline
-	AgendaCanOperate                          bool
-	ClientPicker                              clients.Page
-	ClientSearch                              string
-	AgendaClients                             []clients.Summary
-	Appointment                               AppointmentView
-	AppointmentForm                           AppointmentFormView
-	AppointmentEvents                         []EventRow
-	AllowedTransitions                        []string
-	BillingIndicators                         billing.Indicators
-	SalePage                                  billing.Page
-	SaleFilter                                billing.Filter
-	Sale                                      billing.SaleDetail
-	SaleForm                                  SaleFormView
-	SaleIdempotencyKey                        string
-	AdjustIdempotencyKey                      string
-	PaymentIdempotencyKeys                    map[int64]string
-	PackageIdempotencyKeys                    map[int64]string
-	CampaignYear                              int
-	CampaignList                              []campaigns.Campaign
-	Campaign                                  campaigns.Campaign
-	CampaignOccurrences                       []campaigns.Occurrence
-	CampaignEligible                          []campaigns.EligibleClient
-	CampaignEligibleTotal                     int
-	CampaignTasks                             []campaigns.Task
-	CampaignTaskPage                          campaigns.TaskPage
-	CampaignResults                           campaigns.Results
-	CampaignTransitions                       []string
-	MessageTemplates                          []messaging.Template
-	WhatsAppPreview                           *WhatsAppPreview
-	OpenAlertCount                            int
-	OpenAlertCountUnknown                     bool
-	AlertPage                                 alerts.Page
-	AlertStatus                               string
-	AlertRule                                 string
-	NotificationRules                         []messaging.NotificationRule
-	OutboxJobs                                []messaging.OutboxJob
-	DashboardSnap                             dashboard.ClinicDashboard
-	DashboardFreshText                        string
-	DashboardUpcoming                         []UpcomingRowView
-	DashboardPoll                             bool
-	DashboardRefreshURL                       string
-	DashboardRetryURL                         string
-	DashboardPollAttempt                      int
-	DashboardTimedOut                         bool
-	AdminSnap                                 dashboard.AdminDashboard
-	AdminClinicPage                           dashboard.AdminClinicPage
-	AdminClinicMonth                          string
-	Demo                                      bool
-	DevComponents                             bool
-	DevProposal                               string
-	Rows                                      [][4]string
+	CarePhotos                                 bool
+	Care                                       *care.Page
+	CareEnabled                                bool
+	Signing                                    care.Document
+	Mail, Verified, Recover                    bool
+	Google, MFA, Linked, Ready, Challenge      bool
+	Secret                                     string
+	Continue                                   string
+	Codes                                      []string
+	ClinicID                                   int64
+	Clinic, Email, Error, Notice               string
+	Account, Team, TeamNew, TeamRolesPage      bool
+	Admin, AdminFinance                        bool
+	TeamCount                                  int
+	TeamFilteredCount                          int
+	TeamHasFilter                              bool
+	TeamQuery, TeamRole, TeamStatus            string
+	Standalone                                 bool
+	TeamFormRoles                              identity.Roles
+	TeamFormEmail                              string
+	TeamEmailError                             string
+	TeamPasswordError                          string
+	TeamRolesError                             string
+	TeamTarget                                 identity.Member
+	AdminClinics, ClinicDashboard              bool
+	Catalog, CatalogProfNew, CatalogItemNew    bool
+	Clients, ClientNew, ClientDetail           bool
+	AppointmentNew, AppointmentDetail          bool
+	Billing, SaleNew, SaleDetail               bool
+	Campaigns, CampaignNew, CampaignDetail     bool
+	Templates, TemplateNew                     bool
+	Alerts, Notifications, NotificationRuleNew bool
+	ClientSearchPOST                           bool
+	HasClinic                                  bool
+	Roles                                      identity.Roles
+	Clinics                                    []identity.ClinicMembership
+	Members                                    []identity.Member
+	Professionals                              []catalog.Professional
+	CatalogItems                               []catalog.Item
+	ClientPage                                 clients.Page
+	ClientFilter                               clients.Filter
+	ClientTracking                             clients.TrackingPage
+	ClientTrackingFilter                       clients.TrackingFilter
+	ClientTrackingRows                         []ClientTrackingRowView
+	Client                                     clients.Detail
+	ClientForm                                 clients.Input
+	ClientNameError                            string
+	ClientSection                              string
+	ClientSections                             []clientSection
+	ClientTimeline                             timelineView
+	ClientSheet                                bool
+	ClientPackages                             []billing.Entitlement
+	NextVisit                                  AgendaRow
+	ClientOverview                             billing.ClientOverview
+	ReturnPending                              bool
+	ClientAppointments                         []AgendaRow
+	ClientSales                                []billing.SaleSummary
+	Duplicates                                 []clients.Summary
+	AgendaDate                                 string
+	AgendaToday                                string
+	AgendaPrevDate                             string
+	AgendaNextDate                             string
+	AgendaHeading                              string
+	AgendaView                                 string
+	AgendaProfID                               int64
+	AgendaItems                                []AgendaRow
+	AgendaTotal                                int
+	AgendaAttended                             int
+	AgendaCompleted                            int
+	AgendaDay                                  AgendaDayTimeline
+	AgendaWeek                                 AgendaWeekTimeline
+	AgendaCanOperate                           bool
+	ClientPicker                               clients.Page
+	ClientSearch                               string
+	AgendaClients                              []clients.Summary
+	Appointment                                AppointmentView
+	AppointmentForm                            AppointmentFormView
+	AppointmentEvents                          []EventRow
+	AllowedTransitions                         []string
+	BillingIndicators                          billing.Indicators
+	SalePage                                   billing.Page
+	SaleFilter                                 billing.Filter
+	Sale                                       billing.SaleDetail
+	SaleForm                                   SaleFormView
+	SaleIdempotencyKey                         string
+	AdjustIdempotencyKey                       string
+	PaymentIdempotencyKeys                     map[int64]string
+	PackageIdempotencyKeys                     map[int64]string
+	CampaignYear                               int
+	CampaignList                               []campaigns.Campaign
+	Campaign                                   campaigns.Campaign
+	CampaignOccurrences                        []campaigns.Occurrence
+	CampaignEligible                           []campaigns.EligibleClient
+	CampaignEligibleTotal                      int
+	CampaignTasks                              []campaigns.Task
+	CampaignTaskPage                           campaigns.TaskPage
+	CampaignResults                            campaigns.Results
+	CampaignTransitions                        []string
+	MessageTemplates                           []messaging.Template
+	WhatsAppPreview                            *WhatsAppPreview
+	OpenAlertCount                             int
+	OpenAlertCountUnknown                      bool
+	AlertPage                                  alerts.Page
+	AlertStatus                                string
+	AlertRule                                  string
+	NotificationRules                          []messaging.NotificationRule
+	OutboxJobs                                 []messaging.OutboxJob
+	DashboardSnap                              dashboard.ClinicDashboard
+	DashboardFreshText                         string
+	DashboardUpcoming                          []UpcomingRowView
+	DashboardPoll                              bool
+	DashboardRefreshURL                        string
+	DashboardRetryURL                          string
+	DashboardPollAttempt                       int
+	DashboardTimedOut                          bool
+	AdminSnap                                  dashboard.AdminDashboard
+	AdminClinicPage                            dashboard.AdminClinicPage
+	AdminClinicMonth                           string
+	Demo                                       bool
+	DevComponents                              bool
+	DevProposal                                string
+	Rows                                       [][4]string
 }
 
 // PageTitle resolves the localized page title without fragile chained conditionals in templates.
@@ -195,6 +197,10 @@ func (v view) PageTitle() string {
 		return "Editar permissões"
 	case v.Team:
 		return "Equipe"
+	case v.CatalogProfNew:
+		return "Nova profissional"
+	case v.CatalogItemNew:
+		return "Novo item"
 	case v.Catalog:
 		return "Catálogo"
 	case v.ClientNew:
@@ -213,14 +219,20 @@ func (v view) PageTitle() string {
 		return "Detalhe da venda"
 	case v.Billing:
 		return "Financeiro"
+	case v.CampaignNew:
+		return "Nova campanha"
 	case v.CampaignDetail:
 		return "Campanha"
 	case v.Campaigns:
 		return "Campanhas"
+	case v.TemplateNew:
+		return "Novo modelo"
 	case v.Templates:
 		return "Modelos"
 	case v.Alerts:
 		return "Alertas"
+	case v.NotificationRuleNew:
+		return "Nova regra"
 	case v.Notifications:
 		return "E-mails"
 	case v.Account:
@@ -248,17 +260,17 @@ func (v view) ActiveSection() string {
 		return "dashboard"
 	case v.Team || v.TeamNew || v.TeamRolesPage:
 		return "team"
-	case v.Catalog:
+	case v.Catalog || v.CatalogProfNew || v.CatalogItemNew:
 		return "catalog"
 	case v.Clients || v.ClientNew || v.ClientDetail:
 		return "clients"
 	case v.Billing || v.SaleNew || v.SaleDetail:
 		return "billing"
-	case v.Campaigns || v.CampaignDetail:
+	case v.Campaigns || v.CampaignNew || v.CampaignDetail:
 		return "campaigns"
-	case v.Templates:
+	case v.Templates || v.TemplateNew:
 		return "templates"
-	case v.Alerts || v.Notifications:
+	case v.Alerts || v.Notifications || v.NotificationRuleNew:
 		return "alerts"
 	case v.Account:
 		return "account"
