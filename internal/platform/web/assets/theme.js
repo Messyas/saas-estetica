@@ -46,6 +46,7 @@
   preference.addEventListener('change', syncLayout);
   document.addEventListener('DOMContentLoaded', syncLayout);
   document.addEventListener('htmx:afterSwap', syncLayout);
+  document.addEventListener('htmx:historyRestore', syncLayout);
   document.addEventListener('click', event => {
     const button = event.target.closest('button');
     if (!button) return;

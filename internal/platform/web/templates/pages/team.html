@@ -40,7 +40,7 @@
           <option value="inactive" {{if eq .TeamStatus "inactive"}}selected{{end}}>Inativos</option>
         </select>
       </label>
-      <button class="button button--sm button--quiet" type="submit">Filtrar</button>
+      <button class="button button--sm button--quiet filter-submit" type="submit">Filtrar</button>
     </form>
   </div>
   {{template "team-table" .}}

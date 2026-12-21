@@ -4,10 +4,6 @@
   display: none;
 
   @media (max-width: tokens.$compact) {
-    position: fixed;
-    inset-block-end: 0;
-    inset-inline: 0;
-    z-index: var(--z-nav);
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     background: var(--surface);

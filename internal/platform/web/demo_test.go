@@ -34,7 +34,7 @@ func TestDemo(t *testing.T) {
 	s = strings.NewReplacer(`<link rel="stylesheet" href="/assets/ui.css">`, "<style>"+string(css)+"</style>", `<script src="/assets/theme.js"></script>`, "<script>"+string(js)+"</script>").Replace(s)
 	lines := strings.Split(s, "\n")
 	for i, line := range lines {
-		lines[i] = strings.TrimRight(line, " \t")
+		lines[i] = strings.TrimRight(line, " \t\r")
 	}
 	s = strings.Join(lines, "\n")
 	if err := os.WriteFile("../../../docs/amostra.html", []byte(s), 0644); err != nil {

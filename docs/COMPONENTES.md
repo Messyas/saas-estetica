@@ -10,12 +10,18 @@ Os caminhos abaixo partem de [internal/platform/web](../internal/platform/web/).
 
 | Componente e variantes | HTML | SCSS | Testes |
 |---|---|---|---|
-| Layout de acesso e painel | templates/layout.html | layout/_shell.scss e layout/_primitives.scss | TestLayoutContracts |
-| Barra lateral, marca e topo | templates/components/navigation.html | components/_navigation.scss | TestDashboardWithoutDemoData |
+| Acesso e painel com área de trabalho fixa | templates/layout.html | layout/_shell.scss e layout/_primitives.scss | TestLayoutContracts, TestWorkspaceShell e TestBrowserAcceptance |
+| Barra lateral expandida, recolhida e móvel, marca e topo | templates/components/navigation.html | components/_navigation.scss e components/_mobile_nav.scss | TestBrowserAcceptance |
 | Botão padrão, primário e discreto | button.button ou a.button | components/_button.scss | TestLayoutContracts |
 | E-mail, senha, OTP, aviso e confirmação | templates/components/fields.html | components/_forms.scss | TestLayoutContracts e TestFactors |
 | Painel, estado vazio e indicadores | templates/pages/agenda.html | components/_panel.scss e components/_metric.scss | TestDashboardWithoutDemoData e TestDemo |
 | Horários e selo de situação | templates/components/schedule.html | components/_schedule.scss e components/_badge.scss | TestDemo |
+
+O painel autenticado usa o creme e o carvão do Hanal como referência para os tokens neutros. O cabeçalho e a navegação ficam visíveis enquanto a área de trabalho rola. A margem interna é de 24 px e passa a 16 px em telas estreitas. Em telas compactas sem JavaScript, a navegação fica disponível na faixa horizontal e o documento volta a rolar.
+
+Os ícones de links da barra lateral usam formas SVG com `pathLength="1"` para o desenho sequencial do contorno no hover ou no foco por teclado. A animação respeita a preferência por movimento reduzido.
+
+Na barra recolhida, o controle de expansão fica abaixo da marca e os destinos usam alvos quadrados com cantos arredondados. Conta e saída usam ações discretas no rodapé.
 
 ## Referências externas
 

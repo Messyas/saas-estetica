@@ -103,6 +103,8 @@
   }
 }
 
+:root[data-shell-ready] .filter-submit { display: none; }
+
 .disclosure {
   border-top: 1px solid var(--line);
   summary {

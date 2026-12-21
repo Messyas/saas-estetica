@@ -12,18 +12,6 @@
   line-height: 1.35;
   white-space: nowrap;
 
-  &::before {
-    content: "";
-    width: .375rem;
-    height: .375rem;
-    border-radius: 999px;
-    background: currentColor;
-    opacity: .8;
-    flex: none;
-  }
-
-  &--plain::before, &--count::before { content: none; }
-
   &[data-state="confirmed"], &[data-state="completed"], &[data-state="active"], &[data-state="ready"], &[data-state="fresh"], &[data-state="sent"], &[data-state="accepted"], &[data-state="resolved"] {
     background: var(--positive-bg);
     border-color: var(--positive-line);

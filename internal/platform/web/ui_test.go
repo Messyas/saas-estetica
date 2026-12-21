@@ -29,6 +29,33 @@ func TestDashboardWithoutDemoData(t *testing.T) {
 	}
 }
 
+func TestWorkspaceShell(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		data view
+		app  bool
+	}{
+		{"clinic", view{Clinic: "Studio", Team: true}, true},
+		{"platform", view{Admin: true}, true},
+		{"demo", view{Clinic: "Demo", Demo: true}, false},
+		{"login", view{Error: "Invalid credentials"}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := httptest.NewRecorder()
+			render(w, 200, tc.data)
+			html := w.Body.String()
+			for _, marker := range []string{`class="shell shell--app"`, `class="workspace__canvas" tabindex="0"`} {
+				if strings.Contains(html, marker) != tc.app {
+					t.Errorf("unexpected presence of %s", marker)
+				}
+			}
+			if tc.app && !strings.Contains(html, `pathLength="1"`) {
+				t.Error("sidebar icons need normalized outlines for drawing animations")
+			}
+		})
+	}
+}
+
 func TestLayoutContracts(t *testing.T) {
 	for _, tc := range []struct {
 		name string

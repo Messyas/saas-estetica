@@ -73,6 +73,87 @@ def check_axe(page: Page, label: str) -> None:
     print(f"axe passed: {label}", flush=True)
 
 
+def check_workspace_shell(page: Page, base: str) -> None:
+    canvas = page.get_by_role("region", name="Conteúdo da página")
+    topbar = page.locator(".topbar")
+    body = canvas.locator(".workspace__body")
+    page.set_viewport_size({"width": 2560, "height": 900})
+    page.goto(f"{base}/team")
+    assert abs(body.bounding_box()["width"] - canvas.evaluate("el => el.clientWidth")) <= 1, "workspace content should fill the canvas"
+    for width, padding in [(360, "16px"), (768, "24px"), (1440, "24px")]:
+        page.set_viewport_size({"width": width, "height": 640})
+        page.goto(f"{base}/clients")
+        expect(body).to_have_css("padding-inline-start", padding)
+        top = topbar.bounding_box()["y"]
+        canvas.focus()
+        page.keyboard.press("End")
+        page.wait_for_function(
+            "() => document.querySelector('.workspace__canvas').scrollTop > 0"
+        )
+        assert page.evaluate("window.scrollY") == 0, f"document scrolled at {width}px"
+        assert topbar.bounding_box()["y"] == top
+        if width <= 768:
+            panel = canvas.bounding_box()
+            nav = page.locator(".mobile-nav").bounding_box()
+            assert panel["y"] + panel["height"] <= nav["y"] + 1
+
+    agenda = page.locator('#side a[href="/"]')
+    icon = agenda.locator("svg [pathLength]").first
+    agenda.hover()
+    expect(icon).to_have_css("animation-name", "sidebar-icon-draw")
+    page.mouse.move(400, 5)
+    page.keyboard.press("Tab")
+    agenda.focus()
+    expect(icon).to_have_css("animation-name", "sidebar-icon-draw")
+    page.emulate_media(reduced_motion="reduce")
+    expect(icon).to_have_css("animation-name", "none")
+    page.emulate_media(reduced_motion="no-preference")
+
+    page.locator("#toggle").click()
+    expect(page.get_by_role("navigation", name="Principal").get_by_role("link", name="Agenda")).to_be_visible()
+    page.evaluate("""() => {
+        window.sidebarWidths = [];
+        document.body.addEventListener('htmx:beforeProcessNode', event => {
+            if (event.detail.elt.id === 'shell') {
+                window.sidebarWidths.push(getComputedStyle(event.detail.elt).gridTemplateColumns);
+            }
+        });
+    }""")
+    page.evaluate("window.shellNavigationProbe = true")
+    agenda.click()
+    expect(page.locator("h1")).to_be_focused()
+    widths = page.evaluate("window.sidebarWidths")
+    assert widths and all(float(width.split()[0].replace("px", "")) < 90 for width in widths), widths
+    assert page.evaluate("window.shellNavigationProbe === true")
+    assert canvas.evaluate("el => el.scrollTop") == 0
+    page.go_back()
+    expect(page.locator('.sidebar a[href="/clients"]')).to_have_attribute("aria-current", "page")
+    expect(page.locator("#toggle")).to_have_attribute("aria-expanded", "false")
+    expect(page.locator("#theme")).to_be_visible()
+    page.reload()
+    expect(page.locator("#toggle")).to_have_attribute("aria-expanded", "false")
+    page.locator("#toggle").click()
+
+    page.set_viewport_size({"width": 360, "height": 640})
+    mobile = page.get_by_role("navigation", name="Navegação rápida")
+    page.evaluate("window.shellNavigationProbe = true")
+    mobile.get_by_role("link", name="Agenda").click()
+    expect(mobile.get_by_role("link", name="Agenda")).to_have_attribute("aria-current", "page")
+    assert page.evaluate("window.shellNavigationProbe === true")
+
+    page.set_viewport_size({"width": 1440, "height": 900})
+    page.evaluate("""() => Object.defineProperty(window, 'localStorage', {
+        configurable: true, get() { throw new DOMException('Restricted', 'SecurityError'); }
+    })""")
+    page.locator("#toggle").click()
+    expect(page.locator("#shell.shell--collapsed")).to_be_visible()
+    page.locator('#side a[href="/clients"]').click()
+    expect(page.locator("h1")).to_have_text("Clientes")
+    expect(page.locator("#shell.shell--collapsed")).to_be_visible()
+    page.evaluate("delete window.localStorage")
+    page.locator("#toggle").click()
+
+
 def run_suite(args: argparse.Namespace) -> None:
     out_dir = Path(args.screenshots)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -104,6 +185,25 @@ def run_suite(args: argparse.Namespace) -> None:
         page.wait_for_url(f"{base}/**", timeout=10000)
         page.wait_for_load_state("networkidle")
 
+        check_workspace_shell(page, base)
+        page.set_viewport_size({"width": 1440, "height": 900})
+
+        nojs_ctx = browser.new_context(viewport={"width": 360, "height": 640}, java_script_enabled=False)
+        nojs_page = nojs_ctx.new_page()
+        nojs_page.goto(f"{base}/login")
+        nojs_page.fill('input[name="email"]', args.email)
+        nojs_page.fill('input[name="password"]', args.password)
+        nojs_page.click('form[action="/login"] button')
+        nojs_page.locator('#side a[href="/clients"]').click()
+        expect(nojs_page.locator("h1")).to_have_text("Clientes")
+        expect(nojs_page.locator('#clients-filters button[type="submit"]')).to_be_visible()
+        nojs_page.locator('#clients-filters input[name="q"]').fill("Cliente 0140")
+        nojs_page.locator('#clients-filters button[type="submit"]').click()
+        expect(nojs_page.locator("#clients-results")).to_contain_text("Cliente 0140")
+        nojs_page.goto(f"{base}/clients")
+        nojs_page.get_by_role("link", name="Ver ficha").last.scroll_into_view_if_needed()
+        assert nojs_page.evaluate("window.scrollY") > 0, "expected document scrolling without JavaScript"
+
         # --- Visual & Responsive Matrix (Light + Dark + 320/390/768/1440 + reflow) ---
         for path, name in [
             ("/dashboard", "dashboard"),
@@ -117,7 +217,12 @@ def run_suite(args: argparse.Namespace) -> None:
             ("/templates", "templates"),
         ]:
             page.goto(f"{base}{path}", wait_until="networkidle")
+            if name in ("dashboard", "team", "clients", "agenda", "billing"):
+                expect(page.locator('form[hx-trigger*="change"] button[type="submit"]').first).to_be_hidden()
             check_a11y_and_overflow(page, f"{name}-1440-light")
+            assert page.locator(".badge").evaluate_all("""badges =>
+                badges.every(badge => ['none', 'normal'].includes(getComputedStyle(badge, '::before').content))
+            """), f"{name}: badge has a decorative dot"
             check_axe(page, name)
             if name in ("dashboard", "team", "clients", "agenda", "billing"):
                 page.screenshot(path=str(out_dir / f"{name}_1440_light.png"), full_page=False)
@@ -168,6 +273,8 @@ def run_suite(args: argparse.Namespace) -> None:
         more = page.locator("#mobile-more")
         more.click()
         expect(page.locator("#side [data-close-nav]")).to_be_focused()
+        expect(page.locator("main[inert]")).to_have_count(1)
+        expect(page.locator(".mobile-nav[inert]")).to_have_count(1)
         page.keyboard.press("Escape")
         expect(more).to_be_focused()
         expect(page.locator("#side")).to_be_hidden()
@@ -179,10 +286,24 @@ def run_suite(args: argparse.Namespace) -> None:
 
         # --- Journey 0: Desktop sidebar collapse & Command Palette (Ctrl+K) ---
         page.goto(f"{base}/dashboard", wait_until="networkidle")
+        expanded_toggle = page.locator("#toggle").bounding_box()
+        brand = page.locator("#side .brand").bounding_box()
+        sidebar = page.locator("#side").bounding_box()
+        assert expanded_toggle["x"] >= brand["x"] + brand["width"]
+        assert expanded_toggle["x"] + expanded_toggle["width"] <= sidebar["x"] + sidebar["width"]
         page.locator("#toggle").click()
         expect(page.locator("#shell.shell--collapsed")).to_be_visible()
         expect(page.locator("#side")).to_be_visible()
+        toggle_box = page.locator("#toggle").bounding_box()
+        logo_box = page.locator("#side .brand__mark").bounding_box()
+        assert toggle_box["y"] >= logo_box["y"] + logo_box["height"] + 12, "expand control needs space below the logo"
+        page.wait_for_function("""() => {
+            const box = document.querySelector('#side a[href="/dashboard"]').getBoundingClientRect();
+            return Math.abs(box.width - box.height) <= 1;
+        }""")
+        page.locator("#toggle").focus()
         page.locator("#toggle").click()
+        expect(page.locator("#toggle")).to_be_focused()
         expect(page.locator("#shell:not(.shell--collapsed)")).to_be_visible()
 
         page.keyboard.press("Control+k")
@@ -342,7 +463,7 @@ def run_suite(args: argparse.Namespace) -> None:
         # --- Journey 3: Clients modal (out-of-filter notice) + Sheet detail/edit ---
         page.goto(f"{base}/clients", wait_until="networkidle")
         page.locator('#clients-filters input[name="q"]').fill("zzz-filtro-inexistente")
-        page.locator('#clients-filters button[type="submit"]').click()
+        page.locator('#clients-filters input[name="q"]').press("Enter")
         page.wait_for_load_state("networkidle")
         page.locator('a[data-focus-key="clients-add-btn"]').click()
         expect(dlg).to_be_visible()
@@ -353,7 +474,7 @@ def run_suite(args: argparse.Namespace) -> None:
         expect(page.locator("#toast-region")).to_contain_text("fora dos filtros")
 
         page.locator('#clients-filters input[name="q"]').fill("Camila Playwright")
-        page.locator('#clients-filters button[type="submit"]').click()
+        page.locator('#clients-filters input[name="q"]').press("Enter")
         page.wait_for_load_state("networkidle")
         sheet = page.locator("#sheet-dialog")
         page.locator("#clients-results").get_by_role("link", name="Ver ficha").first.click()
@@ -539,6 +660,9 @@ def run_suite(args: argparse.Namespace) -> None:
             # Wait for next 5s poll to transition to ready (data-poll removed)
             expect(page.locator('#dashboard-summary:not([data-poll="true"])')).to_be_visible(timeout=12000)
             expect(page.locator('#dashboard-summary [data-metric="billed"]')).to_have_text("R$ 150,00")
+            assert page.locator("#dashboard-summary *").evaluate_all("""elements =>
+                elements.every(element => !getComputedStyle(element).backgroundImage.includes('gradient'))
+            """), "dashboard contains a gradient"
             assert poll_hits > 0
             check_axe(page, "dashboard-ready")
             page.screenshot(path=str(out_dir / "dashboard_ready.png"))
@@ -557,13 +681,7 @@ def run_suite(args: argparse.Namespace) -> None:
         context.close()
 
         # --- Journey 8: No-JS COMPLETE booking AND sale ---
-        nojs_ctx = browser.new_context(viewport={"width": 1280, "height": 800}, java_script_enabled=False)
-        nojs_page = nojs_ctx.new_page()
-        nojs_page.goto(f"{base}/login")
-        nojs_page.fill('input[name="email"]', args.email)
-        nojs_page.fill('input[name="password"]', args.password)
-        nojs_page.click('form[action="/login"] button')
-        nojs_page.wait_for_load_state("load")
+        nojs_page.set_viewport_size({"width": 1280, "height": 800})
 
         # Complete appointment booking without JS
         nojs_page.goto(f"{base}/appointments/new")

@@ -36,26 +36,35 @@
 .sidebar {
   display: flex;
   flex-direction: column;
-  gap: var(--md);
-  padding: var(--md) var(--xs);
+  gap: var(--sm);
+  padding: var(--sm) var(--lg) 0;
   min-width: 0;
-  overflow-x: hidden;
-  position: sticky;
-  top: 0;
-  max-height: 100dvh;
-  overflow-y: auto;
 
   &__header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding-inline: var(--sm);
-    min-height: 2.5rem;
+    gap: var(--sm);
+    padding-inline: var(--md);
+    min-height: var(--space-12);
+    flex: none;
+  }
+
+  &__links {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    gap: var(--md);
+    min-height: 0;
+    overflow: hidden auto;
+    overscroll-behavior-y: contain;
   }
 
   &__group {
     display: grid;
-    gap: 2px;
+    flex: none;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--xs);
   }
 
   &__group-label {
@@ -64,30 +73,45 @@
     letter-spacing: .06em;
     text-transform: uppercase;
     color: var(--muted);
-    padding: 0 var(--md) .2rem;
+    padding: var(--xs) var(--md);
   }
 
   &__footer {
-    margin-block-start: auto;
     display: grid;
+    flex: none;
     gap: var(--xs);
     padding-top: var(--sm);
     border-top: 1px solid var(--line);
+
+    a, .button {
+      justify-content: flex-start;
+      width: 100%;
+      min-height: var(--space-10);
+      padding: var(--xs) var(--md);
+      border-color: transparent;
+      background: transparent;
+      color: var(--muted);
+      box-shadow: none;
+      font-size: var(--caption);
+      font-weight: 500;
+    }
   }
 
   a {
     display: flex;
     align-items: center;
-    gap: .55rem;
-    border-radius: var(--radius);
-    padding: .425rem var(--md);
-    min-height: 2.25rem;
+    gap: var(--md);
+    border-radius: var(--md);
+    padding: var(--xs) var(--md);
+    min-height: var(--space-10);
     text-decoration: none;
     font-size: var(--caption);
     font-weight: 500;
     color: var(--muted);
     white-space: nowrap;
-    transition: background var(--dur-hover) var(--ease), color var(--dur-hover) var(--ease);
+    width: 100%;
+    overflow: hidden;
+    transition: width var(--dur-sidebar) var(--ease), background var(--dur-hover) var(--ease), color var(--dur-hover) var(--ease);
 
     &:hover {
       background: var(--surface-hover);
@@ -95,9 +119,15 @@
     }
 
     &[aria-current="page"] {
-      background: var(--tint);
-      color: var(--accent);
+      background: var(--primary);
+      color: var(--on-primary);
       font-weight: 600;
+
+      .badge--count {
+        background: var(--on-primary);
+        border-color: transparent;
+        color: var(--primary);
+      }
     }
 
     &:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
@@ -106,6 +136,10 @@
   &__text {
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  &__group-label, &__text, &__logout-text, .badge--count {
+    transition: opacity var(--dur-hover) var(--ease) var(--dur-hover);
   }
 
   svg {
@@ -121,16 +155,48 @@
 
   .badge--count { margin-inline-start: auto; }
 
-  @media (min-width: calc(#{tokens.$compact} + 0.01rem)) {
-    .shell--collapsed & {
-      align-items: center;
-      padding-inline: var(--xs);
+  @media (prefers-reduced-motion: no-preference) {
+    a svg > [pathLength] { stroke-dasharray: 1 1; }
 
-      .brand__text, &__group-label, &__text, .badge--count, &__logout-text { display: none; }
-      a { justify-content: center; padding-inline: 0; width: 2.5rem; }
-      &__header { justify-content: center; padding-inline: 0; }
-      &__footer .button { padding-inline: var(--xs); font-size: var(--micro); }
+    a:is(:hover, :focus-visible) svg > [pathLength] {
+      animation: sidebar-icon-draw var(--dur-nav-icon) var(--ease) both;
+
+      &:nth-child(2) { animation-delay: 60ms; }
+      &:nth-child(3) { animation-delay: 120ms; }
+      &:nth-child(4) { animation-delay: 180ms; }
     }
+  }
+
+  @media (min-width: calc(#{tokens.$compact} + 0.01rem)) {
+    :is(.shell--collapsed, :root[data-sidebar-collapsed] .shell--app) & {
+      padding-inline: var(--sm);
+
+      .brand__text, &__group-label, .badge--count { opacity: 0; }
+      &__group-label { height: 0; padding: 0; overflow: hidden; }
+      &__text, &__logout-text, .brand__text, .badge--count {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        opacity: 0;
+        transition-delay: 0ms;
+      }
+      a, &__footer .button {
+        justify-content: center;
+        width: var(--space-10);
+        height: var(--space-10);
+        padding: 0;
+        margin-inline: auto;
+      }
+      &__header {
+        justify-content: center;
+        padding-inline: 0;
+        margin-bottom: var(--space-12);
+      }
+      &__footer form { display: flex; }
+    }
+
   }
 
   @media (max-width: tokens.$compact) {
@@ -144,7 +210,6 @@
     border-inline-end: 1px solid var(--line);
     box-shadow: var(--shadow-overlay);
     padding: var(--md) var(--sm);
-    overflow-y: auto;
     transform: translateX(-105%);
     visibility: hidden;
     [data-close-nav] { display: inline-flex; }
@@ -155,6 +220,25 @@
       transition: transform var(--dur-sheet) var(--ease-out);
     }
   }
+}
+
+@media (min-width: calc(#{tokens.$compact} + 0.01rem)) {
+  .shell--app .topbar #toggle {
+    position: absolute;
+    z-index: var(--z-sticky);
+    inset-block-start: calc(var(--md) + var(--sm) + (var(--space-12) - var(--control-sm)) / 2);
+    inset-inline-start: calc(16.5rem - var(--lg) - var(--md) - var(--control-sm));
+  }
+
+  :is(.shell--collapsed, :root[data-sidebar-collapsed] .shell--app) .topbar #toggle {
+    inset-block-start: calc(var(--md) + var(--sm) + var(--space-12) + var(--md));
+    inset-inline-start: calc((4.5rem - var(--control-sm)) / 2);
+  }
+}
+
+@keyframes sidebar-icon-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
 }
 
 .topbar {
@@ -198,6 +282,14 @@
     }
   }
 
+  .shell--app & {
+    flex: none;
+    min-height: var(--space-12);
+    padding-inline: var(--workspace-padding);
+    border: 0;
+    background: transparent;
+  }
+
   @media (max-width: tokens.$compact) {
     border-radius: 0;
     &__path { display: none; }
@@ -217,7 +309,9 @@
       gap: var(--sm);
       padding: var(--xs);
       box-shadow: none;
+      &__links { display: flex; flex: none; flex-direction: row; overflow: visible; }
       &__group, &__footer { display: flex; flex: none; align-items: center; }
+      &__footer { padding: 0; border: 0; }
       &__header, &__group-label { display: none; }
     }
     #toggle, #cmd-trigger, .mobile-nav { display: none; }

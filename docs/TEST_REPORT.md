@@ -189,3 +189,11 @@ go test -tags nodynamic -race -count=1 -shuffle=on ./...
 CGO_ENABLED=0 go build -tags nodynamic -trimpath -o /tmp/studio ./cmd/web
 RUN_BROWSER=1 go test -tags nodynamic -count=1 -timeout=6m -v ./internal/platform/web -run '^(TestBrowserAcceptance|TestCareBrowser)$'
 ```
+
+## Estrutura visual do painel
+
+21/12/2026 · Base `0677abc`. Go 1.27.5, Dart Sass 2.2.0, Chromium e PostgreSQL 17 descartável, com dados sintéticos.
+
+- No RED, `TestWorkspaceShell` falhou nos painéis da clínica e da plataforma pela ausência da área de rolagem focável e dos contornos SVG normalizados. O teste passou após a alteração do layout.
+- `TestBrowserAcceptance` verificou rolagem interna com cabeçalho fixo a 360, 768 e 1440 px, animação no hover e no foco, movimento reduzido, menu recolhido após Voltar e F5, navegação HTMX no celular e rolagem do documento no modo HTML. `TestDenseCalendar` e `TestCareBrowser` também passaram. A rodada com detector de corrida executou 24 verificações do axe nos estados percorridos.
+- A suíte normal e a suíte com detector de corrida passaram nos 16 pacotes. Os dois benchmarks de escala passaram na rodada normal e ficaram desativados na rodada com detector de corrida. O benchmark HTTP mediu 9,79 KiB de CSS e 28,53 KiB de JavaScript inicial em gzip. `go vet ./...`, `go mod verify` e `go build ./...` passaram.

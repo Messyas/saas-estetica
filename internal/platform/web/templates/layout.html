@@ -12,53 +12,54 @@
   {{if .DevComponents}}<script type="module" src="/assets/js/playground.js"></script>{{end}}
 </head>
 <body hx-history="false">
-  <div id="shell" class="shell{{if and (not .Clinic) (not .Admin) (not .Account) (not .DevComponents) (not .DevProposal)}} shell--auth{{end}}">
+  {{$app := and (not .Demo) (or .Clinic .Admin .DevComponents .DevProposal)}}
+  <div id="shell" class="shell{{if $app}} shell--app{{else if and (not .Clinic) (not .Account)}} shell--auth{{end}}">
     {{if .Admin}}{{template "admin-navigation" .}}{{else if or .Clinic .DevComponents .DevProposal}}{{template "navigation" .}}{{end}}
     <main class="workspace" id="agenda">
       {{template "topbar" .}}
-      <div class="workspace__body stack"{{if or .TeamNew .TeamRolesPage .ClientNew .AppointmentNew .SaleNew .CampaignNew .TemplateNew .CatalogProfNew .CatalogItemNew .NotificationRuleNew}} hx-disable{{end}}>
-        {{if .CarePhotos}}{{template "care-gallery-page" .}}{{else if .Care}}{{template "care" .Care}}{{else if .AdminClinics}}{{template "admin-clinics" .}}
-        {{else if .Admin}}{{template "admin" .}}
-        {{else if .DevProposal}}{{template "dev-proposals" .}}
-        {{else if .DevComponents}}{{template "dev-components" .}}
-        {{else if .ClinicDashboard}}{{template "dashboard" .}}
-        {{else if .TeamNew}}{{template "team-new-page" .}}
-        {{else if .TeamRolesPage}}{{template "team-roles-page" .}}
-        {{else if .Team}}{{template "team" .}}
-        {{else if .CatalogProfNew}}{{template "catalog-professional-new-page" .}}
-        {{else if .CatalogItemNew}}{{template "catalog-item-new-page" .}}
-        {{else if .Catalog}}{{template "catalog" .}}
-        {{else if .ClientNew}}{{template "client-new-page" .}}
-        {{else if .ClientDetail}}{{template "client-detail" .}}
-        {{else if .Clients}}{{template "clients" .}}
-        {{else if .AppointmentNew}}{{template "appointment-new-page" .}}
-        {{else if .AppointmentDetail}}{{template "appointment-detail" .}}
-        {{else if .SaleNew}}{{template "sale-new-page" .}}
-        {{else if .SaleDetail}}{{template "sale-detail" .}}
-        {{else if .Billing}}{{template "billing" .}}
-        {{else if .CampaignNew}}{{template "campaign-new-page" .}}
-        {{else if .CampaignDetail}}{{template "campaign-detail" .}}
-        {{else if .Campaigns}}{{template "campaigns" .}}
-        {{else if .TemplateNew}}{{template "template-new-page" .}}
-        {{else if .Templates}}{{template "templates" .}}
-        {{else if .Alerts}}{{template "alerts" .}}
-        {{else if .NotificationRuleNew}}{{template "notification-rule-new-page" .}}
-        {{else if .Notifications}}{{template "notifications" .}}
-        {{else if .Account}}{{template "account" .}}
-        {{else if .Clinic}}{{template "agenda" .}}
-        {{else if .Recover}}{{template "recover" .}}
-        {{else if .Continue}}{{template "link-google" .}}
-        {{else if .Codes}}{{template "backup" .}}
-        {{else if .Secret}}{{template "setup" .}}
-        {{else if .Challenge}}{{template "challenge" .}}
-        {{else}}{{template "login" .}}{{end}}
+      <div class="workspace__canvas"{{if $app}} tabindex="0" role="region" aria-label="Conteúdo da página"{{end}}>
+        <div class="workspace__body stack"{{if or .TeamNew .TeamRolesPage .ClientNew .AppointmentNew .SaleNew .CampaignNew .TemplateNew .CatalogProfNew .CatalogItemNew .NotificationRuleNew}} hx-disable{{end}}>
+          {{if .CarePhotos}}{{template "care-gallery-page" .}}{{else if .Care}}{{template "care" .Care}}{{else if .AdminClinics}}{{template "admin-clinics" .}}
+          {{else if .Admin}}{{template "admin" .}}
+          {{else if .DevProposal}}{{template "dev-proposals" .}}
+          {{else if .DevComponents}}{{template "dev-components" .}}
+          {{else if .ClinicDashboard}}{{template "dashboard" .}}
+          {{else if .TeamNew}}{{template "team-new-page" .}}
+          {{else if .TeamRolesPage}}{{template "team-roles-page" .}}
+          {{else if .Team}}{{template "team" .}}
+          {{else if .CatalogProfNew}}{{template "catalog-professional-new-page" .}}
+          {{else if .CatalogItemNew}}{{template "catalog-item-new-page" .}}
+          {{else if .Catalog}}{{template "catalog" .}}
+          {{else if .ClientNew}}{{template "client-new-page" .}}
+          {{else if .ClientDetail}}{{template "client-detail" .}}
+          {{else if .Clients}}{{template "clients" .}}
+          {{else if .AppointmentNew}}{{template "appointment-new-page" .}}
+          {{else if .AppointmentDetail}}{{template "appointment-detail" .}}
+          {{else if .SaleNew}}{{template "sale-new-page" .}}
+          {{else if .SaleDetail}}{{template "sale-detail" .}}
+          {{else if .Billing}}{{template "billing" .}}
+          {{else if .CampaignNew}}{{template "campaign-new-page" .}}
+          {{else if .CampaignDetail}}{{template "campaign-detail" .}}
+          {{else if .Campaigns}}{{template "campaigns" .}}
+          {{else if .TemplateNew}}{{template "template-new-page" .}}
+          {{else if .Templates}}{{template "templates" .}}
+          {{else if .Alerts}}{{template "alerts" .}}
+          {{else if .NotificationRuleNew}}{{template "notification-rule-new-page" .}}
+          {{else if .Notifications}}{{template "notifications" .}}
+          {{else if .Account}}{{template "account" .}}
+          {{else if .Clinic}}{{template "agenda" .}}
+          {{else if .Recover}}{{template "recover" .}}
+          {{else if .Continue}}{{template "link-google" .}}
+          {{else if .Codes}}{{template "backup" .}}
+          {{else if .Secret}}{{template "setup" .}}
+          {{else if .Challenge}}{{template "challenge" .}}
+          {{else}}{{template "login" .}}{{end}}
+        </div>
       </div>
     </main>
+    {{if and .Clinic (not .Admin) (not .Demo)}}{{template "mobile-nav" .}}{{end}}
+    {{if $app}}<div id="drawer-backdrop" class="drawer-backdrop" hidden></div>{{end}}
   </div>
-  {{if or .Clinic .Admin}}
-    <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
-    {{if .Clinic}}{{template "mobile-nav" .}}{{end}}
-  {{end}}
   <dialog id="modal-dialog" class="dialog" aria-labelledby="modal-dialog-title">
     <div class="dialog__header">
       <h2 id="modal-dialog-title">Estúdio</h2>

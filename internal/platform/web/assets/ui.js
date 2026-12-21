@@ -22,6 +22,7 @@ import { bindCommandPalette } from '/assets/js/command.js';
 const compact = window.matchMedia('(max-width: 54rem)');
 let drawerTrigger;
 const SIDEBAR_KEY = 'studio-sidebar-collapsed';
+let sidebarCollapsed = readCollapsed();
 
 function isMobile() {
   return compact.matches;
@@ -36,6 +37,7 @@ function readCollapsed() {
 }
 
 function writeCollapsed(val) {
+  sidebarCollapsed = val;
   try {
     localStorage.setItem(SIDEBAR_KEY, val ? '1' : '0');
   } catch {
@@ -47,7 +49,8 @@ function syncShell() {
   const shell = document.getElementById('shell');
   const toggle = document.getElementById('toggle');
   if (shell && !shell.classList.contains('shell--auth')) {
-    const collapsed = !isMobile() && readCollapsed();
+    const collapsed = !isMobile() && sidebarCollapsed;
+    document.documentElement.toggleAttribute('data-sidebar-collapsed', collapsed);
     shell.classList.toggle('shell--collapsed', collapsed);
     if (toggle) {
       toggle.hidden = false;
@@ -142,7 +145,12 @@ document.addEventListener('htmx:beforeCleanupElement', event => {
   cleanupComboboxesIn(event.detail?.elt);
 });
 
+document.addEventListener('htmx:beforeProcessNode', event => {
+  if (event.detail?.elt?.id === 'shell') syncShell();
+});
+
 document.addEventListener('htmx:afterSwap', event => {
+  if (event.detail?.elt?.id === 'shell') closeDrawer(false);
   syncShell();
   const target = event.detail?.target;
   if (target) initAllComboboxes(target);
@@ -187,8 +195,20 @@ document.addEventListener('htmx:beforeSwap', event => {
 });
 
 document.addEventListener('htmx:afterSettle', event => {
+  if (event.detail?.elt?.id === 'shell') {
+    const heading = event.detail.elt.querySelector('.workspace__body h1');
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+    }
+  }
   const dlg = event.detail?.target?.closest?.('dialog');
   if (dlg && dlg.open) focusDialogContent(dlg);
+});
+
+document.addEventListener('htmx:historyRestore', () => {
+  closeDrawer(false);
+  syncShell();
 });
 
 document.addEventListener('htmx:sendError', () => {
@@ -256,8 +276,9 @@ document.addEventListener('click', event => {
     } else {
       const shell = document.getElementById('shell');
       if (!shell) return;
-      const next = !shell.classList.contains('shell--collapsed');
+      const next = !sidebarCollapsed;
       shell.classList.toggle('shell--collapsed', next);
+      document.documentElement.toggleAttribute('data-sidebar-collapsed', next);
       writeCollapsed(next);
       document.getElementById('toggle')?.setAttribute('aria-expanded', String(!next));
     }
@@ -304,7 +325,7 @@ document.addEventListener('click', event => {
 
   closeComboboxesOutside(target);
 
-  if (isMobile() && target.closest('#side a')) closeDrawer(false);
+  if (isMobile() && target.closest('#side a')) closeDrawer();
 });
 
 document.addEventListener('keydown', event => {
