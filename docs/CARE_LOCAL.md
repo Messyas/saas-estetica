@@ -29,7 +29,7 @@ A restrição é validada no servidor. Uma pessoa sem atribuição não recupera
 
 ## Jornada de verificação
 
-- Registrar duas queixas e selecionar tratamento prévio em uma delas. Com JavaScript, adicionar até 12 queixas e até 12 tratamentos por queixa. Sem JavaScript, o formulário oferece três blocos e um tratamento por bloco. Datas e duração relatadas são livres. Registrar dor zero ou deixar sem avaliação.
+- Registrar duas queixas e selecionar tratamento prévio em uma delas. Com JavaScript, adicionar até 12 queixas e até 12 tratamentos por queixa. Sem JavaScript, adicionar até duas queixas por vez e salvar para abrir novos blocos até o mesmo limite. Registrar dor zero ou deixar sem avaliação.
 - Selecionar o caso, atualizar o plano, abrir Prontuário e incluir evolução com satisfação de 1 a 5 e registrar adendo. Notas anteriores permanecem no histórico. O plano tem controle de versão. Alterar o plano invalida termo pendente. O acompanhamento do mesmo caso usa novas evoluções.
 - Em Equipe do caso, a responsável pode conceder leitura ou colaboração e depois revogar. Abrir outra sessão para testar. A pessoa convidada precisa estar na lista local e na clínica. A leitora não recebe fotos ou termos. A colaboradora lê imagens e adiciona evolução. A responsável administra fotos, documentos e acesso. O botão Somente leitura é uma visualização adicional.
 - Incluir fotos fictícias em Antes, Durante ou Depois. Enviar até 32 JPEG ou PNG, 16 MiB e 32 MP por foto, 128 MiB por requisição. Aguardar a conversão ou clicar em Atualizar. A galeria mostra 12 itens por página e permite comparar dois na mesma página. O AVIF é uma cópia com perdas e o original é descartado após processamento. Consulte [formatos, fila e benchmark](CARE_MEDIA.md).
@@ -67,7 +67,7 @@ Para testar, vincule uma reserva concluída e outra em espera ao mesmo caso. Def
 
 Cada evolução salva é definitiva. A correção exige motivo e complemento em um adendo vinculado. Abra o plano em duas abas e salve versões diferentes. A segunda resposta deve devolver HTTP 409, exibir a versão atual e manter a proposta editável para revisão explícita. A nova gravação exige a versão atual. O termo de demonstração incorpora as previsões vigentes. Os termos já decididos continuam imutáveis.
 
-Não usar dados reais. A decisão de ativação clínica, os questionários versionados, os rascunhos e a transferência formal de responsabilidade seguem no [checklist](ROADMAP.md).
+Não usar dados reais. A decisão de ativação clínica e a transferência formal de responsabilidade seguem no [checklist](ROADMAP.md).
 
 ## Questionários por procedimento · R02.1
 
@@ -83,4 +83,19 @@ A migração [0016](../internal/platform/database/migrations/0016_questionnaires
 
 Cada definição inclui de uma a doze perguntas. Use uma chave estável por pergunta, rótulo, opções com valores únicos e `when` apontando para a opção que exige detalhes. Cada detalhe admite até 500 caracteres. Não renomeie uma revisão gravada. As respostas referenciam o modelo imutável e preservam o nome do serviço. A lista de opções e a condição continuam na definição. Cada registro exibe somente a opção escolhida e o detalhe aplicável.
 
-A autorização e os vínculos são verificados novamente no envio. Um formulário desatualizado ou já respondido em outra aba recebe 409. Reabra a visita para conferir antes de prosseguir. Em erro de preenchimento com a mesma versão, o servidor reapresenta as opções e os detalhes ativos. Essa recuperação dura somente a requisição. Rascunhos persistentes são escopo de R02.2. Não salvar respostas no armazenamento do navegador, nas URLs, na ficha comercial ou em campanhas.
+A autorização e os vínculos são verificados novamente no envio. Um formulário desatualizado ou já respondido em outra aba recebe 409. Reabra a visita para conferir antes de prosseguir. Em erro de preenchimento com a mesma versão, o servidor reapresenta as opções e os detalhes ativos. Essa recuperação dura somente a requisição. Os rascunhos persistentes de R02.2 cobrem apenas a anamnese livre. Não salvar respostas no armazenamento do navegador, nas URLs, na ficha comercial ou em campanhas.
+
+## Rascunhos privados de anamnese · R02.2
+
+Abra Atendimento pela cliente ou pela reserva após a chegada. Em Nova anamnese, preencha uma parte da entrevista e clique em **Salvar rascunho** antes de sair. A data e a hora do salvamento aparecem no horário da clínica. Para retomar, entre com a mesma conta e abra a mesma origem. A reserva e o atendimento avulso têm espaços independentes. A gravação é manual e exige conexão. O navegador não guarda uma cópia para recuperação offline.
+
+- A precisão pode ficar sem informação. Selecione início aproximado para preservar o relato em texto. Com data exata use AAAA-MM-DD. Para início desconhecido deixe a descrição vazia. Dor zero é uma avaliação válida. A satisfação continua na evolução.
+- Para testar sem JavaScript, abra Adicionar outras queixas, preencha uma segunda queixa e salve. Ao retomar, acrescente tratamentos em Outro tratamento anterior. Marque Sim na pergunta de tratamento prévio quando houver itens. Salve novamente para criar mais linhas.
+- Em duas abas, salve uma alteração em cada uma. A segunda deve receber 409. Compare o envio recusado com a ficha atual. Transcreva somente as mudanças desejadas e salve. Se o rascunho já foi descartado ou finalizado, reabra o atendimento antes de iniciar outro.
+- **Salvar anamnese** finaliza a entrevista. A gravação de cada caso, dos tratamentos, dos vínculos e da auditoria ocorre na mesma transação que exclui o rascunho. Uma falha deixa a última versão salva disponível. Para abandonar sem criar casos, abra Descartar rascunho e confirme.
+
+### Decisões técnicas
+
+A [migração 0017](../internal/platform/database/migrations/0017_intake_drafts.sql) usa unicidade com NULLS NOT DISTINCT para garantir uma única ficha avulsa por autora e cliente na clínica. A revisão vem de uma sequência que não reinicia após exclusão. Assim, uma aba antiga não pode editar um novo rascunho que ocupe o mesmo espaço. O servidor revalida a sessão, o escopo da reserva e a cliente sob a trava por cliente. A chave de repetição protege reenvios. A revisão protege contra escritas concorrentes com chaves diferentes.
+
+Os dados ficam no PostgreSQL local até finalização ou descarte. Arquivar a cliente ou revogar acesso bloqueia a retomada. Não há rotina de expurgo automático ou recuperação de rascunhos de reservas canceladas. Definir retenção, descarte e tratamento de reservas interrompidas antes do uso real. Os questionários vinculados, evoluções, fotos e assinaturas não entram no conteúdo do rascunho.

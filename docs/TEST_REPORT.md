@@ -172,3 +172,20 @@ RUN_BROWSER=1 go test -tags nodynamic -count=1 -timeout=6m -v ./internal/platfor
 ```
 
 TestBrowserAcceptance e TestCareBrowser passaram em Chromium, com 19 verificações do axe. A 390 px a jornada de questionários funcionou com JavaScript e em HTML puro. O contador caiu de seis para cinco ao apagar um detalhe obrigatório. O teste com JavaScript também cobriu a reativação do detalhe anterior. Verificações automáticas cobrem apenas os estados percorridos.
+
+## R02.2
+
+20/12/2026 · [Código, migração e testes](https://github.com/Messyas/saas-estetica/commit/aba8c3bc4bdba2e534ae3219f3e93532e3fb5133) · Go 1.27.5, PostgreSQL 17.12 descartável e Chromium. Apenas dados fictícios.
+
+- TestPrivateIntakeDraft confirmou duas queixas e dois tratamentos, isolamento por clínica e autora, nova sessão, modo de leitura, falha de finalização sem perder a versão salva, ausência de casos antes da conclusão e reenvio sem duplicação. Duas escritas concorrentes produziram um 303 e um 409. A revisão mostra o envio recusado e os dados atuais. Dor zero permaneceu diferente de ausência.
+- TestDraftVisitLifecycle confirmou isolamento entre atendimento avulso e duas reservas, recusa de data impossível, reserva cancelada e cliente divergente, descarte com repetição, revisão antiga após recriação, arquivamento e revogação.
+- TestCareBrowser detectou campos duplicados durante a integração da alternativa HTML. A correção evita elementos noscript aninhados. O teste final verificou retomada após recarregar com duas queixas e tratamentos, precisão aproximada, dor zero, salvamento incompleto sem JavaScript a 390 px e conclusão posterior.
+- Baseline e suíte com detector de corrida passaram nos 16 pacotes. Análise estática e compilação sem CGO passaram. TestBrowserAcceptance e TestCareBrowser passaram com 20 verificações do axe nos estados percorridos. Sem validação de produção, operação offline ou expurgo por prazo. Consulte [o roteiro e as limitações](CARE_LOCAL.md).
+
+```sh
+go test -tags nodynamic -count=1 ./...
+go vet ./...
+go test -tags nodynamic -race -count=1 -shuffle=on ./...
+CGO_ENABLED=0 go build -tags nodynamic -trimpath -o /tmp/studio ./cmd/web
+RUN_BROWSER=1 go test -tags nodynamic -count=1 -timeout=6m -v ./internal/platform/web -run '^(TestBrowserAcceptance|TestCareBrowser)$'
+```
