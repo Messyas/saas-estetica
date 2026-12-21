@@ -40,13 +40,16 @@ func number(s string) int64 {
 }
 func parseCare(w http.ResponseWriter, r *http.Request) (care.Command, error) {
 	var c care.Command
-	r.Body = http.MaxBytesReader(w, r.Body, 65536)
+	r.Body = http.MaxBytesReader(w, r.Body, 2<<20)
 	if err := r.ParseForm(); err != nil {
 		return c, careInvalid()
 	}
 	f := r.PostForm
 	g := f.Get
 	c = care.Command{Action: g("action"), Case: g("case_id"), Key: g("key"), Appointment: number(g("appointment")), Target: number(g("target")), Role: g("role"), Version: number(g("version")), Plan: g("plan"), Sessions: g("sessions"), Frequency: g("frequency"), NextVisit: g("next_visit"), Document: g("document"), Parent: number(g("parent"))}
+	if c.Action != "open" && c.Action != "draft" && len(f.Encode()) > 65536 {
+		return c, careInvalid()
+	}
 	if c.Action == "answer" {
 		fields := make(map[string]string)
 		for name, values := range f {
@@ -59,7 +62,13 @@ func parseCare(w http.ResponseWriter, r *http.Request) (care.Command, error) {
 		}
 		c.Submission = &care.Submission{Service: number(g("service")), Model: number(g("model")), Fields: fields}
 	}
-	if c.Action == "open" {
+	if c.Action == "open" || c.Action == "draft" || c.Action == "discard" {
+		c.DraftVersion = number(g("draft_version"))
+		if len(f["action"]) != 1 || len(f["draft_version"]) > 1 || len(f["title"]) > 12 {
+			return c, careInvalid()
+		}
+	}
+	if c.Action == "open" || c.Action == "draft" {
 		for i, title := range f["title"] {
 			value := func(k string) string {
 				if len(f[k]) > i {
@@ -79,10 +88,10 @@ func parseCare(w http.ResponseWriter, r *http.Request) (care.Command, error) {
 				}
 				prior = append(prior, care.PriorTreatment{Treatment: strings.TrimSpace(name), Period: periods[j], Result: results[j]})
 			}
-			if len(prior) == 0 && value("prior_status") == "" && strings.TrimSpace(title) == "" && value("report")+value("category")+value("pain")+value("history")+value("onset") == "" {
+			if len(prior) == 0 && value("prior_status") == "" && strings.TrimSpace(title) == "" && value("report")+value("category")+value("pain")+value("history")+value("onset")+value("onset_kind") == "" {
 				continue
 			}
-			c.Concerns = append(c.Concerns, care.Intake{PriorStatus: value("prior_status"), Prior: prior, Title: strings.TrimSpace(title), Category: value("category"), Onset: value("onset"), History: value("history"), Report: value("report"), Pain: value("pain")})
+			c.Concerns = append(c.Concerns, care.Intake{OnsetKind: value("onset_kind"), PriorStatus: value("prior_status"), Prior: prior, Title: strings.TrimSpace(title), Category: value("category"), Onset: value("onset"), History: value("history"), Report: value("report"), Pain: value("pain")})
 		}
 	}
 	if c.Action == "entry" {
@@ -119,8 +128,29 @@ func (a *app) carePage(w http.ResponseWriter, r *http.Request) {
 		secret, err := a.care.Apply(ctx, actor, cmd)
 		if err != nil {
 			var issue *fault.Error
+			if (cmd.Action == "open" || cmd.Action == "draft") && errors.As(err, &issue) && (issue.Code == "CARE_DRAFT_CONFLICT" || issue.Code == "CARE_INVALID_INPUT") {
+				page, readErr := a.care.Read(ctx, actor, "", "intake", time.Time{}, "", 0, cmd.Appointment, false)
+				if readErr != nil {
+					careFailure(w, readErr)
+					return
+				}
+				if page.Active && !page.ReadOnly {
+					if issue.Code == "CARE_DRAFT_CONFLICT" || cmd.DraftVersion != page.Draft.Revision {
+						page.DraftConflict = true
+						page.Submitted = cmd.Concerns
+					} else {
+						page.DraftInvalid = true
+						page.Draft.Concerns = cmd.Concerns
+					}
+					v := a.baseClinicView(user)
+					v.Care = &page
+					w.Header().Set("X-Error-Code", string(issue.Code))
+					render(w, issue.Status, v)
+					return
+				}
+			}
 			if cmd.Action == "answer" && errors.As(err, &issue) && issue.Code == "CARE_INVALID_INPUT" {
-				page, readErr := a.care.Read(ctx, actor, cmd.Case, "questions", time.Time{}, "", 0, cmd.Appointment)
+				page, readErr := a.care.Read(ctx, actor, cmd.Case, "questions", time.Time{}, "", 0, cmd.Appointment, false)
 				if readErr != nil {
 					careFailure(w, readErr)
 					return
@@ -142,7 +172,7 @@ func (a *app) carePage(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			if cmd.Action == "plan" && errors.As(err, &issue) && issue.Code == "CARE_VERSION_CONFLICT" {
-				page, readErr := a.care.Read(ctx, actor, cmd.Case, "intake", time.Time{}, "", 0, cmd.Appointment)
+				page, readErr := a.care.Read(ctx, actor, cmd.Case, "intake", time.Time{}, "", 0, cmd.Appointment, false)
 				if readErr != nil {
 					careFailure(w, readErr)
 					return
@@ -251,7 +281,7 @@ func (a *app) carePage(w http.ResponseWriter, r *http.Request) {
 		} else if entry.ID != 0 && section != "questions" {
 			section = "entries"
 		}
-		p, err = a.care.Read(ctx, actor, id, section, cursor.Time, cursor.Text, entry.ID, number(f.Get("appointment")))
+		p, err = a.care.Read(ctx, actor, id, section, cursor.Time, cursor.Text, entry.ID, number(f.Get("appointment")), f.Get("mode") == "read")
 	}
 	if err != nil {
 		careFailure(w, err)

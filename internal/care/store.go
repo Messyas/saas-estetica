@@ -92,6 +92,7 @@ const accessSQL = `SELECT CASE WHEN c.owner_id=$3 THEN 'owner' ELSE a.access END
 
 type PriorTreatment struct{ Treatment, Period, Result string }
 type Intake struct {
+	OnsetKind                                                  string `json:",omitempty"`
 	Title, Category, Onset, History, Report, Pain, PriorStatus string
 	Prior                                                      []PriorTreatment
 }
@@ -102,6 +103,7 @@ type Note struct {
 	Visit                                                                                       int64  `json:",omitempty"`
 }
 type Command struct {
+	DraftVersion                            int64       `json:",omitempty"`
 	Submission                              *Submission `json:",omitempty"`
 	Sessions, Frequency, NextVisit          string      `json:",omitempty"`
 	Action, Key, Case, Role, Plan, Document string
@@ -149,7 +151,7 @@ func (s Store) Apply(ctx context.Context, a Actor, c Command) (string, error) {
 		if !q.Active && !(c.Action == "share" && c.Role == "revoke") {
 			return denied()
 		}
-		if c.Action != "open" {
+		if c.Action != "open" && c.Action != "draft" && c.Action != "discard" {
 			var role string
 			if err := q.QueryRowContext(ctx, accessSQL, q.Clinic, q.Client, q.Account, c.Case).Scan(&role); err != nil {
 				return err
@@ -168,8 +170,8 @@ func (s Store) Apply(ctx context.Context, a Actor, c Command) (string, error) {
 		}
 		var err error
 		switch c.Action {
-		case "open":
-			err = q.open(c)
+		case "open", "draft", "discard":
+			err = q.intake(c)
 		case "answer":
 			err = q.answer(c)
 		case "link":
@@ -217,35 +219,17 @@ func (s Store) Apply(ctx context.Context, a Actor, c Command) (string, error) {
 	return secret, err
 }
 func (q scope) open(c Command) error {
-	if len(c.Concerns) < 1 || len(c.Concerns) > 12 || c.Appointment < 0 {
-		return invalid()
-	}
 	actual, err := q.encounter(c.Appointment)
 	if err != nil {
 		return err
 	}
 	for _, i := range c.Concerns {
-		if strings.TrimSpace(i.Title) == "" || len(i.Title) > 240 || strings.TrimSpace(i.Category) == "" || !rating(i.Pain, 0, 10) {
-			return invalid()
-		}
 		if i.PriorStatus == "" {
 			i.PriorStatus = "unknown"
 		}
-		switch i.PriorStatus {
-		case "yes":
-			if len(i.Prior) > 12 {
-				return invalid()
-			}
-		case "no", "unknown", "declined":
-			if len(i.Prior) > 0 {
-				return invalid()
-			}
-		default:
-			return invalid()
-		}
 		caseID := rand.Text()
-		_, err = q.ExecContext(q.ctx, `INSERT INTO care_cases(id,clinic_id,client_id,encounter_id,owner_id,title,category,onset,history,report,pain,prior_status)
-   VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,nullif($11,'')::smallint,$12)`, caseID, q.Clinic, q.Client, actual, q.Account, i.Title, i.Category, i.Onset, i.History, i.Report, i.Pain, i.PriorStatus)
+		_, err = q.ExecContext(q.ctx, `INSERT INTO care_cases(id,clinic_id,client_id,encounter_id,owner_id,title,category,onset,history,report,pain,prior_status,onset_kind)
+   VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,nullif($11,'')::smallint,$12,$13)`, caseID, q.Clinic, q.Client, actual, q.Account, i.Title, i.Category, i.Onset, i.History, i.Report, i.Pain, i.PriorStatus, i.OnsetKind)
 		if err != nil {
 			return err
 		}
@@ -255,9 +239,6 @@ func (q scope) open(c Command) error {
 			}
 		}
 		for pos, t := range i.Prior {
-			if t.Treatment == "" || len(t.Treatment) > 400 || len(t.Period) > 400 || len(t.Result) > 1500 {
-				return invalid()
-			}
 			if _, err = q.ExecContext(q.ctx, `INSERT INTO care_prior_treatments(clinic_id,client_id,case_id,position,treatment,period,result) VALUES($1,$2,$3,$4,$5,$6,$7)`, q.Clinic, q.Client, caseID, pos+1, t.Treatment, t.Period, t.Result); err != nil {
 				return err
 			}

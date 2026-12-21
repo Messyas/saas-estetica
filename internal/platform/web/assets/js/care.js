@@ -10,6 +10,7 @@ function bindPrior(block) {
     for (const input of list.querySelectorAll('input')) input.disabled = list.hidden;
   }
   refresh();
+  button.disabled = list.childElementCount >= 12;
   status.addEventListener('change', refresh);
   button.addEventListener('click', () => {
     const row = list.querySelector('[data-prior-row]').cloneNode(true);
@@ -21,39 +22,43 @@ function bindPrior(block) {
 }
 
 if (add) {
-  bindPrior(document.querySelector('.care-fields'));
-  add.hidden = false;
   const list = document.querySelector('[data-concerns]');
   const template = document.querySelector('[data-concern]');
   function update() {
-    list.querySelectorAll('legend').forEach((legend, i) => {
-      legend.textContent = 'Queixa ' + (i + 2);
-      for (const input of legend.parentElement.querySelectorAll('[data-prior-row] input')) {
-        input.name = input.name.replace(/_\d+$/, '_' + (i + 2));
+    [...list.children].forEach((block, i) => {
+      block.querySelector('legend').textContent = 'Queixa ' + (i + 1);
+      for (const input of block.querySelectorAll('[data-prior-row] input')) {
+        input.name = input.name.replace(/_\d+$/, '_' + (i + 1));
       }
     });
-    add.disabled = list.childElementCount >= 11;
+    add.disabled = list.childElementCount >= 12;
   }
-  add.addEventListener('click', () => {
-    const block = template.content.firstElementChild.cloneNode(true);
-    const title = block.querySelector('[name=title]');
-    title.required = true;
+  function prepare(block) {
+    bindPrior(block);
+    if (block === list.firstElementChild) return;
+    block.querySelector('[name=title]').required = true;
     block.querySelector('[name=category]').required = true;
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.className = 'button button--quiet';
     remove.textContent = 'Remover queixa';
     remove.addEventListener('click', () => {
-      if (!window.confirm('Remover esta queixa ainda não salva?')) return;
+      if (!window.confirm('Remover a queixa deste formulário? Salve para confirmar a alteração.')) return;
       block.remove();
       update();
       add.focus();
     });
     block.append(remove);
-    bindPrior(block);
+  }
+  for (const block of list.children) prepare(block);
+  update();
+  add.hidden = false;
+  add.addEventListener('click', () => {
+    const block = template.content.firstElementChild.cloneNode(true);
     list.append(block);
+    prepare(block);
     update();
-    title.focus();
+    block.querySelector('[name=title]').focus();
   });
 }
 

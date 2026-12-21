@@ -1,27 +1,36 @@
 {{define "prior-row"}}
 <div class="form-grid" data-prior-row>
-  <label class="field">Tratamento anterior<input name="treatment_{{.}}" maxlength="100"></label>
-  <label class="field">Período e duração<input name="period_{{.}}" maxlength="100"></label>
-  <label class="field">Resposta relatada<input name="result_{{.}}" maxlength="300"></label>
+  <label class="field">Tratamento anterior<input name="treatment_{{.Position}}" value="{{.Treatment}}" maxlength="100"></label>
+  <label class="field">Período e duração<input name="period_{{.Position}}" value="{{.Period}}" maxlength="100"></label>
+  <label class="field">Resposta relatada<input name="result_{{.Position}}" value="{{.Result}}" maxlength="300"></label>
 </div>
 {{end}}
 {{define "concern"}}
 <fieldset class="care-fields stack stack--sm">
-  <legend>Queixa {{.}}</legend>
+  <legend>Queixa {{.Position}}</legend>
   <div class="form-grid">
-    <label class="field">Queixa e região<input name="title" maxlength="80" {{if eq . 1}}required{{end}}></label>
-    <label class="field">Categoria assistencial<input name="category" maxlength="80" {{if eq . 1}}required{{end}}></label>
-    <label class="field">Início ou duração<input name="onset" placeholder="Ex. há seis meses" maxlength="120"></label>
-    <label class="field">Dor de 0 a 10<input type="number" min="0" max="10" name="pain" placeholder="Não avaliada"></label>
+    <label class="field">Queixa e região<input name="title" value="{{.Title}}" maxlength="80" {{if eq .Position 1}}required{{end}}></label>
+    <label class="field">Categoria assistencial<input name="category" value="{{.Category}}" maxlength="80" {{if eq .Position 1}}required{{end}}></label>
+    <label class="field">Precisão do início
+      <select name="onset_kind">
+        <option value="">Não informada</option>
+        <option value="exact" {{if eq .OnsetKind "exact"}}selected{{end}}>Data exata</option>
+        <option value="approximate" {{if eq .OnsetKind "approximate"}}selected{{end}}>Aproximado</option>
+        <option value="unknown" {{if eq .OnsetKind "unknown"}}selected{{end}}>Desconhecido</option>
+      </select>
+    </label>
+    <label class="field">Início ou duração<input name="onset" value="{{.Onset}}" placeholder="Ex. há seis meses" maxlength="120"><small>Para data exata, use AAAA-MM-DD. Se desconhecido, deixe em branco.</small></label>
+    <label class="field">Dor de 0 a 10<input type="number" min="0" max="10" name="pain" value="{{.Pain}}" placeholder="Não avaliada"></label>
   </div>
   <div class="form-grid">
-    <label class="field">Relato e objetivo<textarea rows="3" name="report" maxlength="2000"></textarea></label>
-    <label class="field">Histórico complementar<textarea rows="3" name="history" maxlength="2000"></textarea></label>
+    <label class="field">Relato e objetivo<textarea rows="3" name="report" maxlength="2000">{{.Report}}</textarea></label>
+    <label class="field">Histórico complementar<textarea rows="3" name="history" maxlength="2000">{{.History}}</textarea></label>
   </div>
   <label class="field">Já realizou tratamento para esta queixa?
-    <select name="prior_status"><option value="">Não informado</option><option value="yes">Sim</option><option value="no">Não</option><option value="declined">Preferiu não responder</option></select>
+    <select name="prior_status"><option value="">Não informado</option><option value="yes" {{if eq .PriorStatus "yes"}}selected{{end}}>Sim</option><option value="no" {{if eq .PriorStatus "no"}}selected{{end}}>Não</option><option value="unknown" {{if eq .PriorStatus "unknown"}}selected{{end}}>Não sabe</option><option value="declined" {{if eq .PriorStatus "declined"}}selected{{end}}>Preferiu não responder</option></select>
   </label>
-  <div data-prior-list class="stack stack--sm">{{template "prior-row" .}}</div>
+  <div data-prior-list class="stack stack--sm">{{range .Prior}}{{template "prior-row" (dict "Position" $.Position "Treatment" .Treatment "Period" .Period "Result" .Result)}}{{else}}{{template "prior-row" (dict "Position" .Position)}}{{end}}</div>
+  {{if and (not .Blank) (lt (len .Prior) 12)}}<noscript><details><summary>Outro tratamento anterior</summary>{{template "prior-row" (dict "Position" .Position)}}</details></noscript>{{end}}
   <button type="button" hidden class="button button--quiet" data-add-prior>Adicionar tratamento anterior</button>
 </fieldset>
 {{end}}
@@ -35,19 +44,53 @@
   </header>
   <p class="notice">Use somente informações fictícias. Sem validade clínica ou jurídica.</p>
   {{if and (eq .Section "intake") .Active (not .ReadOnly)}}
-    <details class="panel" {{if not .Cards}}open{{end}}>
-      <summary>Nova anamnese {{if .Appointment}}· Reserva #{{.Appointment}}{{end}}</summary>
+    {{if .DraftConflict}}
+    <section class="panel stack">
+      <p class="notice notice--danger" role="alert">Outra aba alterou ou encerrou o rascunho. Seu envio não foi gravado. Compare os dados antes de continuar.</p>
+      <details open><summary>Seu envio nesta aba</summary>
+        {{range .Submitted}}
+          <article class="care-item"><strong>{{.Title}} · {{.Category}}</strong>
+            <p>{{if eq .OnsetKind "exact"}}Data exata{{else if eq .OnsetKind "approximate"}}Início aproximado{{else if eq .OnsetKind "unknown"}}Início desconhecido{{else}}Início{{end}} · {{.Onset}} · Dor {{or .Pain "não avaliada"}}</p>
+            <p class="care-text">{{.Report}}</p><p class="care-text">{{.History}}</p>
+            <p>Tratamento anterior · {{if eq .PriorStatus "yes"}}Sim{{else if eq .PriorStatus "no"}}Não{{else if eq .PriorStatus "unknown"}}Não sabe{{else if eq .PriorStatus "declined"}}Preferiu não responder{{else}}Não informado{{end}}</p>{{range .Prior}}<p>{{.Treatment}} · {{.Period}} · {{.Result}}</p>{{end}}
+          </article>
+        {{end}}
+      </details>
+    </section>
+    {{end}}
+    {{if or .Draft.Revision (not .DraftConflict)}}
+    <details class="panel" id="intake-form" {{if or (not .Cards) .Draft.Revision .DraftInvalid}}open{{end}}>
+      <summary>{{if .Draft.Revision}}Rascunho privado · {{.Draft.Updated}}{{else}}Nova anamnese{{end}}{{if .Appointment}} · Reserva #{{.Appointment}}{{end}}</summary>
+      {{if .DraftInvalid}}<p role="alert" class="notice notice--danger">Revise os campos. Para finalizar, indique queixa, categoria e o nome de cada tratamento. Confira a precisão do início.</p>{{end}}
       <form class="form form--wide" action="{{$base}}" method="post" autocomplete="off">
-        <input type="hidden" name="action" value="open"><input type="hidden" name="key" value="{{.Key}}">
+        <input type="hidden" name="key" value="{{.Key}}">
+        <input type="hidden" name="draft_version" value="{{.Draft.Revision}}">
         <input type="hidden" name="appointment" value="{{.Appointment}}">
-        {{template "concern" 1}}
-        <div data-concerns></div>
-        <template data-concern>{{template "concern" 2}}</template>
+        <small>Somente você pode retomar este rascunho. Salve antes de sair. Cada queixa cria um caso ao finalizar.</small>
+        {{$rows := intakeRows .Draft.Concerns}}
+        <div data-concerns class="stack">{{range $rows}}{{template "concern" .}}{{end}}</div>
+        <template data-concern>{{template "concern" (blankIntake 2)}}</template>
         <button hidden type="button" class="button" data-add-concern>Adicionar queixa</button>
-        <noscript><details><summary>Adicionar outras queixas</summary>{{template "concern" 2}}{{template "concern" 3}}</details></noscript>
-        <div class="cluster"><button class="button button--primary">Salvar anamnese</button><small>Cada queixa cria um caso independente.</small></div>
+        {{if lt (len $rows) 12}}<noscript><details><summary>Adicionar outras queixas</summary>
+          {{$next := nextPosition (len $rows)}}{{template "concern" (blankIntake $next)}}
+          {{if lt $next 12}}{{template "concern" (blankIntake (nextPosition $next))}}{{end}}
+        </details></noscript>{{end}}
+        <div class="cluster">
+          <button class="button" name="action" value="draft" formnovalidate>Salvar rascunho</button>
+          <button class="button button--primary" name="action" value="open">Salvar anamnese</button>
+        </div>
       </form>
+      {{if .Draft.Revision}}<details><summary>Descartar rascunho</summary>
+        <form method="post" action="{{$base}}" class="stack">
+          <input type="hidden" name="key" value="{{.Key}}">
+          <input type="hidden" name="draft_version" value="{{.Draft.Revision}}">
+          <input type="hidden" name="appointment" value="{{.Appointment}}">
+          <small>O rascunho será excluído sem criar casos.</small>
+          <button class="button" name="action" value="discard">Confirmar descarte</button>
+        </form>
+      </details>{{end}}
     </details>
+    {{end}}
   {{end}}
   {{if .ID}}
   <div class="care-layout">
@@ -85,7 +128,7 @@
         </nav>
         {{if eq .Section "intake"}}
         <div class="form-grid">
-          <div><small>Início ou duração</small><p>{{or .Onset "Não informado"}}</p></div>
+          <div><small>Início ou duração</small><p>{{if eq .OnsetKind "unknown"}}Desconhecido{{else}}{{if eq .OnsetKind "approximate"}}Aproximado · {{else if eq .OnsetKind "exact"}}Data exata · {{end}}{{or .Onset "Não informado"}}{{end}}</p></div>
           <div><small>Dor inicial</small><p>{{if .Pain}}{{.Pain}} / 10{{else}}Não avaliada{{end}}</p></div>
         </div>
         <div><small>Relato</small><p class="care-text">{{or .Report "Não informado"}}</p></div>

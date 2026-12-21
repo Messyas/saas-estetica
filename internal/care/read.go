@@ -28,9 +28,13 @@ type Asset struct {
 type Document struct{ ID, Body, Status, Signer, When string }
 type PlanReview struct{ Plan, Sessions, Frequency, NextVisit string }
 type Page struct {
-	Survey    *Survey
-	Responses []Survey
-	Review    *PlanReview
+	Draft         Draft
+	DraftConflict bool
+	DraftInvalid  bool
+	Submitted     []Intake
+	Survey        *Survey
+	Responses     []Survey
+	Review        *PlanReview
 	Access
 	Progress
 	Client, Appointment int64
@@ -62,13 +66,13 @@ func rowsOf[T any](rows *sql.Rows, scan func(*T) error) ([]T, error) {
 	}
 	return items, rows.Err()
 }
-func (s Store) Read(ctx context.Context, a Actor, id, section string, after time.Time, last string, before, visit int64) (Page, error) {
+func (s Store) Read(ctx context.Context, a Actor, id, section string, after time.Time, last string, before, visit int64, readOnly bool) (Page, error) {
 	switch section {
 	case "questions", "intake", "entries", "documents", "gallery", "team":
 	default:
 		return Page{}, invalid()
 	}
-	p := Page{Client: a.Client, Key: rand.Text(), Section: section}
+	p := Page{Client: a.Client, Key: rand.Text(), Section: section, ReadOnly: readOnly}
 	err := s.scoped(ctx, a, false, func(q scope) error {
 		p.Access = q.Access
 		if visit != 0 {
@@ -111,7 +115,7 @@ func (s Store) Read(ctx context.Context, a Actor, id, section string, after time
 					return err
 				}
 			}
-			p.ReadOnly = p.Role == "viewer" || !p.Active
+			p.ReadOnly = readOnly || p.Role == "viewer" || !p.Active
 			if (section == "documents" || section == "team") && p.Role != "owner" || section == "gallery" && p.Role == "viewer" {
 				return denied()
 			}
@@ -122,7 +126,7 @@ func (s Store) Read(ctx context.Context, a Actor, id, section string, after time
 			}
 			switch section {
 			case "intake":
-				if err = q.QueryRowContext(ctx, `SELECT prior_status,title,category,onset,history,report,coalesce(pain::text,''),plan,version FROM care_cases WHERE clinic_id=$1 AND client_id=$2 AND id=$3`, a.Clinic, a.Client, id).Scan(&p.PriorStatus, &p.Card.Title, &p.Card.Category, &p.Onset, &p.History, &p.Report, &p.Pain, &p.Plan, &p.Version); err != nil {
+				if err = q.QueryRowContext(ctx, `SELECT prior_status,title,category,onset,onset_kind,history,report,coalesce(pain::text,''),plan,version FROM care_cases WHERE clinic_id=$1 AND client_id=$2 AND id=$3`, a.Clinic, a.Client, id).Scan(&p.PriorStatus, &p.Card.Title, &p.Card.Category, &p.Onset, &p.OnsetKind, &p.History, &p.Report, &p.Pain, &p.Plan, &p.Version); err != nil {
 					return err
 				}
 				if p.PriorStatus == "yes" {
@@ -161,6 +165,11 @@ func (s Store) Read(ctx context.Context, a Actor, id, section string, after time
 			}
 		} else if section != "intake" {
 			return missing()
+		}
+		if section == "intake" && p.Active && !p.ReadOnly {
+			if err := q.loadDraft(&p); err != nil {
+				return err
+			}
 		}
 		return q.audit("read", id, 0)
 	})

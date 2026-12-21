@@ -24,6 +24,9 @@ import (
 var files embed.FS
 var tmpl = template.Must(template.New("layout.html").Funcs(template.FuncMap{
 	"nameInitials": nameInitials,
+	"intakeRows":   intakeRows,
+	"blankIntake":  func(n int) intakeRow { return intakeRow{Position: n, Blank: true} },
+	"nextPosition": func(n int) int { return n + 1 },
 	"stateLabel":   stateLabel,
 	"moneyBRL":     catalog.FormatMoneyBRL,
 	"pct": func(part, total int64) int {
@@ -284,4 +287,21 @@ func renderFragment(w http.ResponseWriter, status int, name string, v view) {
 	if _, err := w.Write(b.Bytes()); err != nil {
 		report(w, fault.New(fault.CodeResponseWriteFailed, "html.write", 503, err))
 	}
+}
+
+type intakeRow struct {
+	Position int
+	Blank    bool
+	care.Intake
+}
+
+func intakeRows(items []care.Intake) []intakeRow {
+	rows := make([]intakeRow, max(1, len(items)))
+	for i := range rows {
+		rows[i].Position = i + 1
+		if i < len(items) {
+			rows[i].Intake = items[i]
+		}
+	}
+	return rows
 }
