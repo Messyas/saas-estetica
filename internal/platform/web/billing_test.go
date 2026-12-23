@@ -160,3 +160,205 @@ func TestBillingHTTPFlowsRoleAndClinicIsolation(t *testing.T) {
 		t.Fatalf("clinic B expected 404 on foreign sale adjustment, got %d", w.Code)
 	}
 }
+
+func TestSaleCreateFormPaidNowFiadoPercentAndStatusBadge(t *testing.T) {
+	db, store, h, _ := openWebTestDBWithLogs(t, "studio_web_billing_paidnow")
+	ctx := context.Background()
+	const pass = "uma-frase-longa-unica"
+
+	if err := store.Create(ctx, "Clínica Venda", "owner@example.test", pass); err != nil {
+		t.Fatal(err)
+	}
+	cOwner := loginCookie(t, h, "owner@example.test", pass)
+	sum, _ := store.Account(ctx, identity.Digest(cOwner.Value))
+
+	catStore := catalog.NewStore(db)
+	profID, _ := catStore.CreateProfessional(ctx, sum.ClinicID, sum.AccountID, "Dra. Bia", 0)
+	itemID, _ := catStore.CreateItem(ctx, sum.ClinicID, sum.AccountID, catalog.ItemInput{
+		Kind: catalog.KindService, Name: "Limpeza Profunda", PriceCents: 20000, DurationMinutes: 60,
+	})
+	clStore := clients.NewStore(db)
+	clientID, _ := clStore.Create(ctx, sum.ClinicID, sum.AccountID, clients.Input{Name: "Marina Souza"})
+
+	// 1. GET /sales/new (HTMX) renders full-width catalog item, discount toggle, payment timing & card options.
+	newW := webReq(h, "GET", "/sales/new", nil, cOwner, true)
+	if newW.Code != 200 {
+		t.Fatalf("GET /sales/new expected 200, got %d", newW.Code)
+	}
+	formHTML := newW.Body.String()
+	for _, want := range []string{
+		`id="sale-item"`,
+		`name="discount_kind" value="amount"`,
+		`name="discount_kind" value="percent"`,
+		`name="payment_timing" value="paid_now"`,
+		`name="payment_timing" value="credit"`,
+		`value="debit_card"`,
+		`Cartão de débito`,
+		`value="credit_card"`,
+		`Cartão de crédito`,
+	} {
+		if !strings.Contains(formHTML, want) {
+			t.Fatalf("GET /sales/new missing %q", want)
+		}
+	}
+	// Catalog item select must appear before the Profissional/Quantidade form-grid.
+	itemIdx := strings.Index(formHTML, `id="sale-item"`)
+	profIdx := strings.Index(formHTML, `id="sale-prof"`)
+	if itemIdx < 0 || profIdx < 0 || itemIdx >= profIdx {
+		t.Fatalf("expected catalog item (%d) on its own row before professional (%d)", itemIdx, profIdx)
+	}
+
+	// 2. Invalid percent discount returns 400 error fragment keeping form values.
+	for _, badPct := range []string{"150", "abc"} {
+		badForm := url.Values{
+			"client_id":       {strconv.FormatInt(clientID, 10)},
+			"professional_id": {strconv.FormatInt(profID, 10)},
+			"catalog_item_id": {strconv.FormatInt(itemID, 10)},
+			"quantity":        {"1"},
+			"discount_kind":   {"percent"},
+			"discount":        {badPct},
+			"payment_timing":  {"paid_now"},
+			"payment_method":  {"credit_card"},
+			"idempotency_key": {"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+		}
+		bw := webReq(h, "POST", "/sales", badForm, cOwner, true)
+		if bw.Code != 400 || bw.Header().Get("X-Error-Fragment") != "1" {
+			t.Fatalf("percent=%q expected 400 error fragment, got %d", badPct, bw.Code)
+		}
+		bBody := bw.Body.String()
+		if !strings.Contains(bBody, `value="`+badPct+`"`) || !strings.Contains(bBody, `value="percent" checked`) {
+			t.Fatalf("percent=%q error fragment did not preserve submitted values", badPct)
+		}
+	}
+
+	// 3. Paid-now sale with 10% discount and credit_card settles atomically in 1 installment even if installments=3 is posted.
+	paidForm := url.Values{
+		"client_id":       {strconv.FormatInt(clientID, 10)},
+		"professional_id": {strconv.FormatInt(profID, 10)},
+		"catalog_item_id": {strconv.FormatInt(itemID, 10)},
+		"quantity":        {"1"},
+		"discount_kind":   {"percent"},
+		"discount":        {"10"},
+		"payment_timing":  {"paid_now"},
+		"payment_method":  {"credit_card"},
+		"installments":    {"3"},
+		"idempotency_key": {"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},
+	}
+	pw := webReq(h, "POST", "/sales", paidForm, cOwner, true)
+	if pw.Code != 200 {
+		t.Fatalf("paid_now POST /sales expected 200, got %d %s", pw.Code, pw.Header().Get("X-Error-Code"))
+	}
+	pwBody := pw.Body.String()
+	if !strings.Contains(pwBody, "R$ 180,00") || !strings.Contains(pwBody, "Quitada") || !strings.Contains(pwBody, "Cartão de crédito") {
+		t.Fatalf("expected R$ 180,00, Quitada and Cartão de crédito in billing workspace")
+	}
+
+	var paidInstCount int
+	var paidAmt, paidCents int64
+	if err := db.QueryRowContext(ctx, `
+		SELECT COUNT(*), COALESCE(SUM(amount_cents),0), COALESCE(SUM(paid_cents),0)
+		FROM installments WHERE clinic_id=$1`, sum.ClinicID).Scan(&paidInstCount, &paidAmt, &paidCents); err != nil {
+		t.Fatal(err)
+	}
+	if paidInstCount != 1 || paidAmt != 18000 || paidCents != 18000 {
+		t.Fatalf("paid_now must create 1 fully settled installment of 18000, got count=%d amt=%d paid=%d", paidInstCount, paidAmt, paidCents)
+	}
+
+	// Idempotency replay with different payment method or timing returns 409 IDEMPOTENCY_CONFLICT.
+	conflictMethod := url.Values{}
+	for k, v := range paidForm {
+		conflictMethod[k] = append([]string(nil), v...)
+	}
+	conflictMethod.Set("payment_method", "pix")
+	if cw := webReq(h, "POST", "/sales", conflictMethod, cOwner, true); cw.Code != 409 || cw.Header().Get("X-Error-Code") != string(fault.CodeIdempotencyConflict) {
+		t.Fatalf("expected 409 IDEMPOTENCY_CONFLICT on method change, got %d %s", cw.Code, cw.Header().Get("X-Error-Code"))
+	}
+	conflictTiming := url.Values{}
+	for k, v := range paidForm {
+		conflictTiming[k] = append([]string(nil), v...)
+	}
+	conflictTiming.Set("payment_timing", "credit")
+	if cw := webReq(h, "POST", "/sales", conflictTiming, cOwner, true); cw.Code != 409 || cw.Header().Get("X-Error-Code") != string(fault.CodeIdempotencyConflict) {
+		t.Fatalf("expected 409 IDEMPOTENCY_CONFLICT on timing change, got %d %s", cw.Code, cw.Header().Get("X-Error-Code"))
+	}
+
+	// 4. Open fiado sale shows "Em aberto".
+	openForm := url.Values{
+		"client_id":       {strconv.FormatInt(clientID, 10)},
+		"professional_id": {strconv.FormatInt(profID, 10)},
+		"catalog_item_id": {strconv.FormatInt(itemID, 10)},
+		"quantity":        {"1"},
+		"discount_kind":   {"amount"},
+		"discount":        {"0,00"},
+		"payment_timing":  {"credit"},
+		"installments":    {"2"},
+		"first_due_on":    {"2027-06-15"},
+		"idempotency_key": {"cccccccccccccccccccccccccccccccc"},
+	}
+	ow := webReq(h, "POST", "/sales", openForm, cOwner, true)
+	if ow.Code != 200 || !strings.Contains(ow.Body.String(), "Em aberto") {
+		t.Fatalf("expected 200 with Em aberto badge, got %d", ow.Code)
+	}
+
+	// 5. Partial payment with debit_card on a fiado sale shows "Parcial" and "Cartão de débito".
+	partialKey := "dddddddddddddddddddddddddddddddd"
+	partialForm := url.Values{
+		"client_id":       {strconv.FormatInt(clientID, 10)},
+		"professional_id": {strconv.FormatInt(profID, 10)},
+		"catalog_item_id": {strconv.FormatInt(itemID, 10)},
+		"quantity":        {"1"},
+		"discount_kind":   {"amount"},
+		"discount":        {"0,00"},
+		"payment_timing":  {"credit"},
+		"installments":    {"2"},
+		"first_due_on":    {"2027-07-15"},
+		"idempotency_key": {partialKey},
+	}
+	if w := webReq(h, "POST", "/sales", partialForm, cOwner, false); w.Code != 303 {
+		t.Fatalf("partial sale expected 303, got %d", w.Code)
+	}
+	var partialSaleID, partialInstID int64
+	if err := db.QueryRowContext(ctx, "SELECT id FROM sales WHERE clinic_id=$1 ORDER BY id DESC LIMIT 1", sum.ClinicID).Scan(&partialSaleID); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.QueryRowContext(ctx, "SELECT id FROM installments WHERE clinic_id=$1 AND sale_id=$2 AND sequence_no=1", sum.ClinicID, partialSaleID).Scan(&partialInstID); err != nil {
+		t.Fatal(err)
+	}
+	payW := webReq(h, "POST", "/installments/"+strconv.FormatInt(partialInstID, 10)+"/payments", url.Values{
+		"amount":          {"100,00"},
+		"method":          {"debit_card"},
+		"idempotency_key": {"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"},
+	}, cOwner, false)
+	if payW.Code != 303 {
+		t.Fatalf("debit_card payment expected 303, got %d %s", payW.Code, payW.Header().Get("X-Error-Code"))
+	}
+
+	// 6. Overdue fiado sale shows "Vencida".
+	overdueForm := url.Values{
+		"client_id":       {strconv.FormatInt(clientID, 10)},
+		"professional_id": {strconv.FormatInt(profID, 10)},
+		"catalog_item_id": {strconv.FormatInt(itemID, 10)},
+		"quantity":        {"1"},
+		"discount_kind":   {"amount"},
+		"discount":        {"0,00"},
+		"payment_timing":  {"credit"},
+		"installments":    {"1"},
+		"first_due_on":    {"2026-01-01"},
+		"idempotency_key": {"ffffffffffffffffffffffffffffffff"},
+	}
+	if w := webReq(h, "POST", "/sales", overdueForm, cOwner, false); w.Code != 303 {
+		t.Fatalf("overdue sale expected 303, got %d", w.Code)
+	}
+
+	// 7. Full /billing page shows all 4 statuses and both card labels.
+	listW := webReq(h, "GET", "/billing", nil, cOwner, false)
+	if listW.Code != 200 {
+		t.Fatalf("GET /billing expected 200, got %d", listW.Code)
+	}
+	listBody := listW.Body.String()
+	for _, want := range []string{"Quitada", "Parcial", "Em aberto", "Vencida", "Cartão de crédito", "Cartão de débito"} {
+		if !strings.Contains(listBody, want) {
+			t.Fatalf("GET /billing missing %q", want)
+		}
+	}
+}

@@ -2,7 +2,6 @@
 <div id="clients-header" class="page-header">
   <div class="page-header__titles">
     <h1>Clientes</h1>
-    <small>Acompanhamento de {{.ClientTracking.Month}}{{if .ClientTracking.CutoffDate}} · corte {{.ClientTracking.CutoffDate}}{{end}}</small>
   </div>
   <div class="page-header__actions">
     <a class="button button--quiet button--sm" href="/clients">Limpar filtros</a>
@@ -22,79 +21,95 @@
   <div class="table-toolbar">
     <h2 id="clients-list-heading" data-list-heading tabindex="-1">Acompanhamento mensal</h2>
   </div>
+  {{$advCount := clientAdvFilterCount .ClientTrackingFilter .ClientTracking.Sort .ClientTracking.Limit}}
   <form id="clients-filters" class="form form--wide" method="post" action="/clients/search"
         hx-post="/clients/search" hx-trigger="change, submit" hx-sync="this:replace"
-        hx-target="#clients-results" hx-select="#clients-results" hx-select-oob="#clients-header,#clients-period-notice" hx-swap="outerHTML">
-    <div class="filter-bar">
-      <label class="field field--inline">Buscar
-        <input name="q" value="{{.ClientTrackingFilter.Query}}" placeholder="Nome, telefone ou e-mail" autocomplete="off">
+        hx-target="#clients-results" hx-select="#clients-results" hx-select-oob="#clients-header,#clients-period-notice,#clients-filter-badge" hx-swap="outerHTML">
+    <div class="filter-dock" role="group" aria-label="Filtros de clientes">
+      <div class="filter-search">
+        <label class="sr-only" for="clients-search-input">Buscar cliente</label>
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input id="clients-search-input" name="q" value="{{.ClientTrackingFilter.Query}}" placeholder="Buscar nome, telefone ou e-mail" autocomplete="off">
+      </div>
+      <label class="field field--inline filter-month">
+        <span class="sr-only">Mês</span>
+        <input id="clients-month-input" type="month" name="month" value="{{.ClientTracking.Month}}">
       </label>
-      <label class="field field--inline">Mês
-        <input type="month" name="month" value="{{.ClientTracking.Month}}">
-      </label>
-      <label class="field field--inline">Situação
-        <select name="status">
-          <option value="active" {{if eq .ClientTrackingFilter.Status "active"}}selected{{end}}>Ativos</option>
-          <option value="archived" {{if eq .ClientTrackingFilter.Status "archived"}}selected{{end}}>Arquivados</option>
-          <option value="all" {{if eq .ClientTrackingFilter.Status "all"}}selected{{end}}>Todos</option>
+      <label class="sr-only" for="clients-status-select">Situação</label>
+      <select id="clients-status-select" name="status">
+        <option value="active" {{if eq .ClientTrackingFilter.Status "active"}}selected{{end}}>Ativos</option>
+        <option value="archived" {{if eq .ClientTrackingFilter.Status "archived"}}selected{{end}}>Arquivados</option>
+        <option value="all" {{if eq .ClientTrackingFilter.Status "all"}}selected{{end}}>Todos</option>
+      </select>
+      <label class="sr-only" for="clients-activity-select">Atividade no mês</label>
+      <select id="clients-activity-select" name="activity">
+        <option value="all" {{if or (eq .ClientTrackingFilter.Activity "") (eq .ClientTrackingFilter.Activity "all")}}selected{{end}}>Atividade: todas</option>
+        <option value="came" {{if eq .ClientTrackingFilter.Activity "came"}}selected{{end}}>Compareceu</option>
+        <option value="no_show" {{if eq .ClientTrackingFilter.Activity "no_show"}}selected{{end}}>Faltou</option>
+        <option value="came_without_buy" {{if eq .ClientTrackingFilter.Activity "came_without_buy"}}selected{{end}}>Veio e não comprou</option>
+        <option value="bought_without_come" {{if eq .ClientTrackingFilter.Activity "bought_without_come"}}selected{{end}}>Comprou e não veio</option>
+        <option value="no_buy" {{if eq .ClientTrackingFilter.Activity "no_buy"}}selected{{end}}>Sem compra</option>
+        <option value="bought" {{if eq .ClientTrackingFilter.Activity "bought"}}selected{{end}}>Comprou</option>
+      </select>
+      {{if or .Roles.Owner .Roles.Finance}}
+        <label class="sr-only" for="clients-overdue-select">Inadimplência</label>
+        <select id="clients-overdue-select" name="overdue">
+          <option value="all" {{if or (eq .ClientTrackingFilter.Overdue "") (eq .ClientTrackingFilter.Overdue "all")}}selected{{end}}>Pagamentos: todos</option>
+          <option value="overdue" {{if eq .ClientTrackingFilter.Overdue "overdue"}}selected{{end}}>Com pagamento em atraso</option>
         </select>
-      </label>
+      {{end}}
+      <details class="filter-popover">
+        <summary class="button button--sm button--quiet filter-popover__trigger">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+          <span>Filtros</span>
+          {{if gt $advCount 0}}
+            <span id="clients-filter-badge" class="badge badge--count">{{$advCount}}</span>
+          {{else}}
+            <span id="clients-filter-badge" class="badge badge--count" hidden>0</span>
+          {{end}}
+        </summary>
+        <div class="filter-popover__panel">
+          <p class="filter-popover__title">Mais filtros</p>
+          <div class="form-grid">
+            <label class="field">Contato
+              <select name="contact">
+                <option value="all" {{if or (eq .ClientTrackingFilter.Contact "") (eq .ClientTrackingFilter.Contact "all")}}selected{{end}}>Todos</option>
+                <option value="no_contact" {{if eq .ClientTrackingFilter.Contact "no_contact"}}selected{{end}}>Sem contato</option>
+                <option value="contacted" {{if eq .ClientTrackingFilter.Contact "contacted"}}selected{{end}}>Contatado</option>
+              </select>
+            </label>
+            {{if .Professionals}}
+              <label class="field">Profissional
+                <select name="professional_id">
+                  <option value="0">Todas</option>
+                  {{range .Professionals}}
+                    <option value="{{.ID}}" {{if eq .ID $.ClientTrackingFilter.ProfessionalID}}selected{{end}}>{{.Name}}</option>
+                  {{end}}
+                </select>
+              </label>
+            {{end}}
+            <label class="field">Ordenar por
+              <select name="sort">
+                <option value="recent" {{if eq .ClientTracking.Sort "recent"}}selected{{end}}>Mais recentes</option>
+                <option value="name" {{if eq .ClientTracking.Sort "name"}}selected{{end}}>Nome (A a Z)</option>
+              </select>
+            </label>
+            <label class="field">Por página
+              <select name="limit">
+                <option value="25" {{if eq .ClientTracking.Limit 25}}selected{{end}}>25</option>
+                <option value="50" {{if eq .ClientTracking.Limit 50}}selected{{end}}>50</option>
+                <option value="100" {{if eq .ClientTracking.Limit 100}}selected{{end}}>100</option>
+              </select>
+            </label>
+          </div>
+          <div class="filter-popover__footer">
+            <a class="button button--sm button--ghost" href="/clients">Limpar tudo</a>
+            <button class="button button--sm button--primary" type="submit">Aplicar</button>
+          </div>
+        </div>
+      </details>
       <button class="button button--sm button--quiet filter-submit" type="submit">Filtrar</button>
     </div>
-    <details class="disclosure">
-      <summary>Filtros avançados</summary>
-      <div class="filter-bar">
-        <label class="field field--inline">Atividade no mês
-          <select name="activity">
-            <option value="all" {{if or (eq .ClientTrackingFilter.Activity "") (eq .ClientTrackingFilter.Activity "all")}}selected{{end}}>Todos</option>
-            <option value="came" {{if eq .ClientTrackingFilter.Activity "came"}}selected{{end}}>Compareceu</option>
-            <option value="no_show" {{if eq .ClientTrackingFilter.Activity "no_show"}}selected{{end}}>Faltou</option>
-            <option value="came_without_buy" {{if eq .ClientTrackingFilter.Activity "came_without_buy"}}selected{{end}}>Veio e não comprou</option>
-            <option value="bought_without_come" {{if eq .ClientTrackingFilter.Activity "bought_without_come"}}selected{{end}}>Comprou e ainda não veio</option>
-            <option value="no_buy" {{if eq .ClientTrackingFilter.Activity "no_buy"}}selected{{end}}>Sem compra</option>
-            <option value="bought" {{if eq .ClientTrackingFilter.Activity "bought"}}selected{{end}}>Comprou</option>
-          </select>
-        </label>
-        {{if or .Roles.Owner .Roles.Finance}}
-          <label class="field field--inline">Inadimplência
-            <select name="overdue">
-              <option value="all" {{if or (eq .ClientTrackingFilter.Overdue "") (eq .ClientTrackingFilter.Overdue "all")}}selected{{end}}>Todos</option>
-              <option value="overdue" {{if eq .ClientTrackingFilter.Overdue "overdue"}}selected{{end}}>Com vencido</option>
-            </select>
-          </label>
-        {{end}}
-        <label class="field field--inline">Contato
-          <select name="contact">
-            <option value="all" {{if or (eq .ClientTrackingFilter.Contact "") (eq .ClientTrackingFilter.Contact "all")}}selected{{end}}>Todos</option>
-            <option value="no_contact" {{if eq .ClientTrackingFilter.Contact "no_contact"}}selected{{end}}>Sem contato</option>
-            <option value="contacted" {{if eq .ClientTrackingFilter.Contact "contacted"}}selected{{end}}>Contatado</option>
-          </select>
-        </label>
-        {{if .Professionals}}
-          <label class="field field--inline">Profissional
-            <select name="professional_id">
-              <option value="0">Todas</option>
-              {{range .Professionals}}
-                <option value="{{.ID}}" {{if eq .ID $.ClientTrackingFilter.ProfessionalID}}selected{{end}}>{{.Name}}</option>
-              {{end}}
-            </select>
-          </label>
-        {{end}}
-        <label class="field field--inline">Ordenar por
-          <select name="sort">
-            <option value="recent" {{if eq .ClientTracking.Sort "recent"}}selected{{end}}>Mais recentes</option>
-            <option value="name" {{if eq .ClientTracking.Sort "name"}}selected{{end}}>Nome (A–Z)</option>
-          </select>
-        </label>
-        <label class="field field--inline">Por página
-          <select name="limit">
-            <option value="25" {{if eq .ClientTracking.Limit 25}}selected{{end}}>25</option>
-            <option value="50" {{if eq .ClientTracking.Limit 50}}selected{{end}}>50</option>
-            <option value="100" {{if eq .ClientTracking.Limit 100}}selected{{end}}>100</option>
-          </select>
-        </label>
-      </div>
-    </details>
   </form>
   {{template "client-results" .}}
 </section>

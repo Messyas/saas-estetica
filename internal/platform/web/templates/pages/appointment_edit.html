@@ -10,7 +10,7 @@
 {{define "appointment-edit-form"}}
 {{$edit := .AppointmentEdit}}
 <div data-dialog-title="Editar agendamento" class="stack">
-  <p><strong><bdi>{{$edit.ClientName}}</bdi></strong> · {{$edit.TimeLabel}}</p>
+  <p><strong><bdi>{{$edit.ClientName}}</bdi></strong>, {{$edit.TimeLabel}}</p>
   {{if .Error}}<p role="alert" class="notice notice--danger">{{.Error}}</p>{{end}}
   {{if not $edit.Locked}}
     <form class="form" method="post" action="/appointments/{{$edit.ID}}/edit{{$edit.Query}}"

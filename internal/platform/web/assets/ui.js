@@ -151,6 +151,33 @@ function enhanceTemporalFields(scope) {
     const label = field.closest('label.field');
     if (!label || field.disabled || field.readOnly || label.parentElement.matches('.temporal-field')) continue;
     const type = field.getAttribute('type');
+    field.dataset.temporalType = type;
+    field.type = 'text';
+    field.readOnly = true;
+    field.setAttribute('aria-haspopup', 'dialog');
+    if (type === 'date' || type === 'month') {
+      const display = document.createElement('input');
+      display.type = 'text';
+      display.readOnly = true;
+      display.setAttribute('aria-haspopup', 'dialog');
+      display.placeholder = type === 'date' ? 'DD/MM/AAAA' : 'MM/AAAA';
+      const format = () => {
+        const [year, month, day] = field.value.split('-');
+        display.value = year && month ? (type === 'date' && day ? `${day}/${month}/${year}` : `${month}/${year}`) : '';
+      };
+      format();
+      field.hidden = true;
+      field.after(display);
+      field.addEventListener('input', format);
+      field.addEventListener('change', format);
+      display.addEventListener('click', () => trigger.click());
+      display.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ' || event.key === 'ArrowDown') {
+          event.preventDefault();
+          trigger.click();
+        }
+      });
+    }
     const wrapper = document.createElement('div');
     wrapper.className = 'temporal-field';
     const trigger = document.createElement('button');
@@ -161,10 +188,12 @@ function enhanceTemporalFields(scope) {
     trigger.setAttribute('aria-haspopup', 'dialog');
     label.before(wrapper);
     wrapper.append(label, trigger);
-    field.addEventListener('click', event => {
-      if (!trigger.isConnected) return;
-      event.preventDefault();
-      trigger.click();
+    field.addEventListener('click', () => trigger.click());
+    field.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ' || event.key === 'ArrowDown') {
+        event.preventDefault();
+        trigger.click();
+      }
     });
     trigger.addEventListener('click', async () => {
       trigger.disabled = true;
@@ -174,6 +203,12 @@ function enhanceTemporalFields(scope) {
         if (trigger.isConnected) openTemporalPicker(field, trigger);
       } catch (error) {
         console.warn('temporal_picker_unavailable', { error_type: error?.name });
+        field.type = type;
+        field.readOnly = false;
+        field.hidden = false;
+        field.nextElementSibling?.remove();
+        delete field.dataset.temporalType;
+        field.removeAttribute('aria-haspopup');
         wrapper.replaceWith(label);
         field.focus();
         showToast('Use o campo para informar o valor.', 'error');
@@ -244,7 +279,65 @@ document.addEventListener('htmx:beforeSwap', event => {
   }
 });
 
+let filterFocus;
+let activeClientSearchRestore = '';
+
+document.addEventListener('htmx:beforeSwap', event => {
+  const request = event.detail?.requestConfig;
+  const form = request?.elt;
+  if (request?.parameters?.history_id) {
+    if (request.parameters.history_id !== activeClientSearchRestore) event.detail.shouldSwap = false;
+    return;
+  }
+  if (!form?.matches?.('form[action="/clients/search"]') ||
+      !event.detail?.shouldSwap || !request.parameters?.q) return;
+  activeClientSearchRestore = '';
+  const id = event.detail.xhr.getResponseHeader('X-Client-Search-History');
+  if (!id) return;
+  const values = Object.fromEntries(new FormData(form));
+  delete values.q;
+  values.history_id = id;
+  const state = { clientSearchHistory: values };
+  if (form.id === 'clients-filters') {
+    history.replaceState(state, '', location.href);
+  } else {
+    history.pushState(state, '', location.href);
+  }
+});
+
+async function restoreClientSearch(state) {
+  const values = state?.clientSearchHistory;
+  if (!values || !document.querySelector('#clients-results')) return;
+  activeClientSearchRestore = values.history_id;
+  try {
+    await htmx.ajax('POST', '/clients/search', {
+      target: '#clients-results', select: '#clients-results', selectOOB: '#clients-filters', swap: 'outerHTML', values
+    });
+  } catch (error) {
+    console.warn('client_search_history_failed', { error_type: error?.name });
+    showToast('Não foi possível recuperar a página da busca.', 'error');
+  }
+}
+window.addEventListener('popstate', event => { void restoreClientSearch(event.state); });
+document.addEventListener('DOMContentLoaded', () => { void restoreClientSearch(history.state); });
+
+document.addEventListener('htmx:beforeRequest', event => {
+  if (event.detail?.elt?.matches?.('form[action="/clients/search"]')) activeClientSearchRestore = '';
+  const link = event.detail?.elt?.closest?.('a');
+  if (!link || document.activeElement !== link) return;
+  const group = link.closest('[aria-label]');
+  if (!group?.getAttribute('aria-label')) return;
+  filterFocus = { group: group.getAttribute('aria-label'), label: link.textContent.trim() };
+});
+
 document.addEventListener('htmx:afterSettle', event => {
+  enhanceTemporalFields(document);
+  if (filterFocus) {
+    const group = [...document.querySelectorAll('[aria-label]')].find(el => el.getAttribute('aria-label') === filterFocus.group);
+    const link = group && [...group.querySelectorAll('a')].find(el => el.textContent.trim() === filterFocus.label);
+    if (link) link.focus({ preventScroll: true });
+    filterFocus = null;
+  }
   if (event.detail?.elt?.id === 'shell') {
     const heading = event.detail.elt.querySelector('.workspace__body h1');
     if (heading) {
@@ -263,6 +356,12 @@ document.addEventListener('htmx:historyRestore', () => {
 
 document.addEventListener('htmx:sendError', () => {
   showToast('Falha de conexão. Verifique sua rede e tente novamente.', 'error');
+});
+
+document.addEventListener('htmx:responseError', event => {
+  if (event.detail?.requestConfig?.parameters?.history_id) {
+    showToast('A busca expirou. Pesquise novamente para continuar.', 'error');
+  }
 });
 
 document.addEventListener('submit', event => {

@@ -1,131 +1,259 @@
-{{define "client-detail-card"}}
-<div data-dialog-title="{{.Client.Name}}" class="stack">
-  <div class="cluster">
-    <h2 id="client-card-heading"><bdi>{{.Client.Name}}</bdi></h2>
-    <span class="badge" data-state="{{if .Client.Active}}confirmed{{else}}cancelled{{end}}">{{if .Client.Active}}Ativo{{else}}Arquivado{{end}}</span>
-  {{if .CareEnabled}}<a class="button button--sm" href="/clients/{{.Client.ID}}/care">Atendimento</a>{{end}}
-  </div>
-  {{if .Roles.CanOperate}}
-    {{$query := ""}}{{if .ClientSheet}}{{$query = "?from=list"}}{{end}}
-    <div class="cluster" role="group" aria-label="Ações do cadastro">
-      {{template "client-actions" (dict "ID" .Client.ID "Name" .Client.Name "Active" .Client.Active "Query" $query "Key" (printf "client-card-%d" .Client.ID))}}
-    </div>
-  {{end}}
-  {{if .Error}}<p role="alert" class="notice notice--danger">{{.Error}}</p>{{end}}
-  {{if .Notice}}<p role="status" class="notice notice--positive">{{.Notice}}</p>{{end}}
-  <nav data-client-sections class="cluster segmented" aria-label="Seções da ficha" {{if .ClientSheet}}hx-target="#sheet-dialog [data-dialog-body]" hx-swap="innerHTML" hx-sync="this:replace"{{end}}>
-    {{range .ClientSections}}
-      <a class="segmented__item" href="/clients/{{$.Client.ID}}?section={{.Key}}"
-         {{if eq $.ClientSection .Key}}aria-current="page"{{end}}
-         {{if $.ClientSheet}}hx-get="/clients/{{$.Client.ID}}/detail?section={{.Key}}"{{end}}>{{.Label}}</a>
-    {{end}}
-  </nav>
-  {{if eq .ClientSection "overview"}}
-  <section class="panel stack stack--sm" aria-label="Visão geral">
-    <h3>Próxima visita</h3>
-    {{if not .Client.Active}}<p class="notice">Cadastro arquivado.</p>{{end}}
-    {{if .NextVisit.ID}}
-      <a href="/appointments/{{.NextVisit.ID}}">{{.NextVisit.DateLabel}} às {{.NextVisit.TimeLabel}} · <bdi>{{.NextVisit.ServiceName}}</bdi> com <bdi>{{.NextVisit.ProfessionalName}}</bdi></a>
-    {{else}}
-      <p>Nenhuma visita agendada.</p>
-    {{end}}
-    {{if .ReturnPending}}<p class="notice">Retorno pendente de agendamento.</p>{{end}}
+{{define "client-section-icon"}}{{if eq . "overview"}}<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"
+  fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+  <rect x="3" y="3" width="7" height="7" rx="1.5" />
+  <rect x="14" y="3" width="7" height="7" rx="1.5" />
+  <rect x="3" y="14" width="7" height="7" rx="1.5" />
+  <rect x="14" y="14" width="7" height="7" rx="1.5" />
+</svg>{{else if eq . "timeline"}}<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none"
+  stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="12" cy="12" r="9" />
+  <path d="M12 7v5l3 2" />
+</svg>{{else if eq . "profile"}}<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none"
+  stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="12" cy="8" r="4" />
+  <path d="M5 20a7 7 0 0 1 14 0" />
+</svg>{{else if eq . "visits"}}<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none"
+  stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+  <rect x="3" y="5" width="18" height="16" rx="2" />
+  <path d="M3 10h18M8 3v4m8-4v4" />
+</svg>{{else if eq . "communication"}}<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none"
+  stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M5 5h14v11H9l-4 3z" />
+</svg>{{else if eq . "finance"}}<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none"
+  stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M4 7h16v10H4z" />
+  <path d="M8 12h8" />
+</svg>{{else if eq . "packages"}}<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none"
+  stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M12 3l8 4.5-8 4.5-8-4.5z" />
+  <path d="M4 12l8 4.5 8-4.5M4 16.5L12 21l8-4.5" />
+</svg>{{end}}{{end}}
 
-    {{if and .Client.Active .Roles.CanOperate}}<div class="cluster"><a class="button button--sm button--quiet" href="/appointments/new?client_id={{.Client.ID}}">Agendar visita</a></div>{{end}}
-  </section>
-  {{if .Roles.CanAccessFinance}}
-    {{with .ClientOverview}}
-    <section class="stack stack--sm" aria-label="Resumo financeiro">
-      <div class="kpi-strip">
-        <div class="kpi-cell"><span class="kpi-cell__label">Compras do mês · {{.Month}}</span><strong>{{moneyBRL .Purchased}}</strong></div>
-        <div class="kpi-cell"><span class="kpi-cell__label">Saldo em aberto</span><strong>{{moneyBRL .Open}}</strong></div>
-        <div class="kpi-cell"><span class="kpi-cell__label">Em atraso</span><strong>{{moneyBRL .Overdue}}</strong></div>
-        <div class="kpi-cell"><span class="kpi-cell__label">Sessões disponíveis</span><strong>{{.Remaining}}</strong></div>
+{{define "client-detail-card"}}
+<div data-dialog-title="{{.Client.Name}}" class="client-sheet">
+  <header class="client-sheet__head">
+    <div class="client-sheet__identity">
+      <span class="avatar avatar--sm" aria-hidden="true">{{nameInitials .Client.Name}}</span>
+      <div class="client-sheet__identity-text">
+        <div class="client-sheet__title-row">
+          {{if not .ClientSheet}}<h2 id="client-card-heading"><bdi>{{.Client.Name}}</bdi></h2>{{end}}
+          <span class="badge" data-state="{{if .Client.Active}}confirmed{{else}}cancelled{{end}}">{{if
+            .Client.Active}}Ativo{{else}}Arquivado{{end}}</span>
+        </div>
+        {{if or .Client.PhoneE164 .Client.Email}}
+        <div class="client-sheet__meta">
+          {{if .Client.PhoneE164}}<span class="tnum"><bdi>{{.Client.PhoneE164}}</bdi></span>{{end}}
+          {{if .Client.Email}}<span><bdi>{{.Client.Email}}</bdi></span>{{end}}
+        </div>
+        {{end}}
       </div>
-      <div class="cluster">
-        {{if .OverdueSale}}<a href="/sales/{{.OverdueSale}}">Parcela vencida · Ver venda</a>{{end}}
-        {{if .NextSale}}<a href="/sales/{{.NextSale}}">Próximo vencimento · {{.NextDue}}</a>{{else if not .Open}}<small>Sem parcelas em aberto.</small>{{end}}
-      </div>
-    </section>
-    {{end}}
-  {{end}}
-  {{template "client-channel" .Client}}
-  {{else if eq .ClientSection "timeline"}}
-    {{template "client-timeline" .}}
-  {{else if eq .ClientSection "profile"}}
-  <h3>Dados pessoais</h3>
-  <p>Telefone: {{if .Client.PhoneE164}}{{.Client.PhoneE164}}{{else}}—{{end}} · E-mail: {{if .Client.Email}}{{.Client.Email}}{{else}}—{{end}}</p>
-  <p>Canal preferido: {{if eq .Client.PreferredChannel "whatsapp"}}WhatsApp{{else if eq .Client.PreferredChannel "email"}}E-mail{{else}}Nenhum{{end}} · Profissional: {{if .Client.OwnerProfessionalName}}<bdi>{{.Client.OwnerProfessionalName}}</bdi>{{else}}—{{end}}</p>
-  <p>Retorno previsto: {{if .Client.ReturnDueOn}}{{.Client.ReturnDueOn}}{{else}}—{{end}}</p>
-  <p>Observações: {{if .Client.Notes}}<bdi>{{.Client.Notes}}</bdi>{{else}}—{{end}}</p>
-  {{if .Duplicates}}
-    <div class="notice stack">
-      <strong>Possível duplicidade detectada</strong>
-      {{range .Duplicates}}
-        <a href="/clients/{{.ID}}"><bdi>{{.Name}}</bdi> (#{{.ID}})</a>
+    </div>
+    <div class="client-sheet__actions" role="group" aria-label="Ações do cadastro">
+      {{if .CareEnabled}}<a class="button button--sm button--quiet"
+        href="/clients/{{.Client.ID}}/care">Atendimento</a>{{end}}
+      {{if and .Client.Active .Roles.CanOperate}}<a class="button button--sm button--primary"
+        href="/appointments/new?client_id={{.Client.ID}}">Agendar visita</a>{{end}}
+      {{if .Roles.CanOperate}}
+      {{$query := ""}}{{if .ClientSheet}}{{$query = "?from=list"}}{{end}}
+      {{template "client-actions" (dict "ID" .Client.ID "Name" .Client.Name "Active" .Client.Active "Query" $query "Key"
+      (printf "client-card-%d" .Client.ID))}}
       {{end}}
     </div>
-  {{end}}
-  {{else if eq .ClientSection "visits"}}
-  {{if .ClientAppointments}}
-    <div class="stack">
-      <h3>Histórico recente de agendamentos</h3>
-      <div class="data-table-wrap">
-        <table class="data-table">
-          <thead>
-            <tr><th scope="col">Data</th><th scope="col">Horário</th><th scope="col">Serviço</th><th scope="col">Profissional</th><th scope="col">Status</th></tr>
-          </thead>
-          <tbody>
-            {{range .ClientAppointments}}
+  </header>
+
+  <div class="client-sheet__layout">
+    <nav data-client-sections class="client-rail" aria-label="Seções da ficha" {{if
+      .ClientSheet}}hx-target="#modal-dialog [data-dialog-body]" hx-swap="innerHTML" hx-sync="this:replace" {{end}}>
+      {{range .ClientSections}}
+      {{if eq .Key "finance"}}<span class="client-rail__sep" aria-hidden="true"></span>{{end}}
+      <a class="client-rail__item" href="/clients/{{$.Client.ID}}?section={{.Key}}" {{if eq $.ClientSection
+        .Key}}aria-current="page" {{end}} {{if $.ClientSheet}}hx-get="/clients/{{$.Client.ID}}/detail?section={{.Key}}"
+        {{end}}>
+        {{template "client-section-icon" .Key}}
+        <span>{{.Label}}</span>
+      </a>
+      {{end}}
+    </nav>
+
+    <div class="client-sheet__content stack">
+      {{if .Error}}<p role="alert" class="notice notice--danger">{{.Error}}</p>{{end}}
+      {{if .Notice}}<p role="status" class="notice notice--positive">{{.Notice}}</p>{{end}}
+
+      {{if eq .ClientSection "overview"}}
+      <section class="panel stack stack--sm" aria-label="Próxima visita">
+        <h3>Próxima visita</h3>
+        {{if not .Client.Active}}<p class="notice">Cadastro arquivado.</p>{{end}}
+        {{if .NextVisit.ID}}
+        <a href="/appointments/{{.NextVisit.ID}}">{{.NextVisit.DateLabel}} às {{.NextVisit.TimeLabel}},
+          <bdi>{{.NextVisit.ServiceName}}</bdi> com <bdi>{{.NextVisit.ProfessionalName}}</bdi></a>
+        {{else}}
+        <p class="field__help">Nenhuma visita agendada.</p>
+        {{end}}
+        {{if .ReturnPending}}<p class="notice">Retorno pendente de agendamento.</p>{{end}}
+      </section>
+
+      {{if .Roles.CanAccessFinance}}
+      {{with .ClientOverview}}
+      <section class="stack stack--sm" aria-label="Resumo financeiro">
+        <div class="kpi-strip">
+          <div class="kpi-cell">
+            <span class="kpi-cell__label">Compras do mês</span>
+            <strong>{{moneyBRL .Purchased}}</strong>
+            <span class="kpi-cell__meta">{{.Month}}</span>
+          </div>
+          <div class="kpi-cell">
+            <span class="kpi-cell__label">Saldo aberto</span>
+            <strong>{{moneyBRL .Open}}</strong>
+            <span class="kpi-cell__meta">{{if .NextDue}}Próx.: {{.NextDue}}{{else}}Em dia{{end}}</span>
+          </div>
+          <div class="kpi-cell">
+            <span class="kpi-cell__label">Em atraso</span>
+            <strong>{{moneyBRL .Overdue}}</strong>
+            <span class="kpi-cell__meta{{if gt .Overdue 0}} kpi-cell__meta--danger{{end}}">{{if gt .Overdue 0}}Requer
+              atenção{{else}}Sem atraso{{end}}</span>
+          </div>
+          <div class="kpi-cell">
+            <span class="kpi-cell__label">Sessões</span>
+            <strong>{{.Remaining}}</strong>
+            <span class="kpi-cell__meta">Disponíveis</span>
+          </div>
+        </div>
+        {{if or .OverdueSale .NextSale}}
+        <div class="cluster">
+          {{if .OverdueSale}}<a class="button button--sm button--quiet table-actions__delete"
+            href="/sales/{{.OverdueSale}}">Parcela vencida</a>{{end}}
+          {{if .NextSale}}<a class="button button--sm button--quiet" href="/sales/{{.NextSale}}">Ver próximo
+            vencimento</a>{{end}}
+        </div>
+        {{end}}
+      </section>
+      {{end}}
+      {{end}}
+
+      <div class="client-sheet__note-row">
+        {{template "client-channel" .Client}}
+      </div>
+
+      {{else if eq .ClientSection "timeline"}}
+      {{template "client-timeline" .}}
+
+      {{else if eq .ClientSection "profile"}}
+      <h3>Dados pessoais</h3>
+      <dl class="client-sheet__facts">
+        <div>
+          <dt>Telefone</dt>
+          <dd class="tnum">{{if .Client.PhoneE164}}<bdi>{{.Client.PhoneE164}}</bdi>{{else}}Não informado{{end}}</dd>
+        </div>
+        <div>
+          <dt>E-mail</dt>
+          <dd>{{if .Client.Email}}<bdi>{{.Client.Email}}</bdi>{{else}}Não informado{{end}}</dd>
+        </div>
+        <div>
+          <dt>Canal preferido</dt>
+          <dd>{{if eq .Client.PreferredChannel "whatsapp"}}WhatsApp{{else if eq .Client.PreferredChannel "email"}}E-mail{{else}}Nenhum{{end}}</dd>
+        </div>
+        <div>
+          <dt>Profissional</dt>
+          <dd>{{if .Client.OwnerProfessionalName}}<bdi>{{.Client.OwnerProfessionalName}}</bdi>{{else}}Não atribuída{{end}}</dd>
+        </div>
+        <div>
+          <dt>Retorno previsto</dt>
+          <dd class="tnum">{{if .Client.ReturnDueOn}}{{dateBR .Client.ReturnDueOn}}{{else}}Não informado{{end}}</dd>
+        </div>
+        <div>
+          <dt>Observações</dt>
+          <dd>{{if .Client.Notes}}<bdi>{{.Client.Notes}}</bdi>{{else}}Nenhuma{{end}}</dd>
+        </div>
+      </dl>
+      {{if .Duplicates}}
+      <div class="notice stack">
+        <strong>Possível duplicidade detectada</strong>
+        {{range .Duplicates}}
+        <a href="/clients/{{.ID}}"><bdi>{{.Name}}</bdi> (#{{.ID}})</a>
+        {{end}}
+      </div>
+      {{end}}
+
+      {{else if eq .ClientSection "visits"}}
+      {{if .ClientAppointments}}
+      <div class="stack">
+        <h3>Histórico recente de agendamentos</h3>
+        <div class="data-table-wrap">
+          <table class="data-table">
+            <caption>Histórico recente de agendamentos</caption>
+            <thead>
               <tr>
-                <td data-label="Data">{{.DateLabel}}</td>
-                <td data-label="Horário">{{.TimeLabel}}</td>
+                <th scope="col">Data</th>
+                <th scope="col">Horário</th>
+                <th scope="col">Serviço</th>
+                <th scope="col">Profissional</th>
+                <th scope="col">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {{range .ClientAppointments}}
+              <tr>
+                <td data-label="Data" class="nowrap tnum">{{.DateLabel}}</td>
+                <td data-label="Horário" class="nowrap tnum">{{.TimeLabel}}</td>
                 <td data-label="Serviço"><bdi>{{.ServiceName}}</bdi></td>
                 <td data-label="Profissional"><bdi>{{.ProfessionalName}}</bdi></td>
-                <td data-label="Status"><a class="badge" data-state="{{.Status}}" href="/appointments/{{.ID}}">{{stateLabel .Status}}</a></td>
+                <td data-label="Status"><a class="badge" data-state="{{.Status}}"
+                    href="/appointments/{{.ID}}">{{stateLabel .Status}}</a></td>
               </tr>
-            {{end}}
-          </tbody>
-        </table>
+              {{end}}
+            </tbody>
+          </table>
+        </div>
       </div>
-    </div>
-  {{else}}<p>Nenhum agendamento registrado.</p>{{end}}
-  {{else if eq .ClientSection "finance"}}
-  {{if and (or .Roles.Owner .Roles.Finance) .ClientSales}}
-    <div class="stack">
-      <h3>Vendas recentes</h3>
-      <div class="data-table-wrap">
-        <table class="data-table">
-          <thead>
-            <tr><th scope="col">Venda</th><th scope="col">Profissional</th><th scope="col" class="data-table__num">Líquido</th><th scope="col">Status</th></tr>
-          </thead>
-          <tbody>
-            {{range .ClientSales}}
+      {{else}}<p class="field__help">Nenhum agendamento registrado.</p>{{end}}
+
+      {{else if eq .ClientSection "finance"}}
+      {{if and (or .Roles.Owner .Roles.Finance) .ClientSales}}
+      <div class="stack">
+        <h3>Vendas recentes</h3>
+        <div class="data-table-wrap">
+          <table class="data-table">
+            <caption>Vendas recentes</caption>
+            <thead>
+              <tr>
+                <th scope="col">Venda</th>
+                <th scope="col">Profissional</th>
+                <th scope="col" class="data-table__num">Líquido</th>
+                <th scope="col">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {{range .ClientSales}}
               <tr>
                 <td data-label="Venda"><a href="/sales/{{.ID}}">#{{.ID}}</a></td>
                 <td data-label="Profissional"><bdi>{{.ProfessionalName}}</bdi></td>
                 <td data-label="Líquido" class="data-table__num">{{moneyBRL .NetCents}}</td>
-                <td data-label="Status">{{.Status}}</td>
+                <td data-label="Status"><span class="badge" data-state="{{.Status}}">{{saleStatusLabel .Status}}</span>
+                </td>
               </tr>
-            {{end}}
-          </tbody>
-        </table>
+              {{end}}
+            </tbody>
+          </table>
+        </div>
       </div>
-    </div>
-  {{else}}<p>Nenhuma venda registrada.</p>{{end}}
-  {{else if eq .ClientSection "packages"}}
-    <h3>Pacotes recentes</h3>
-    {{range .ClientPackages}}
+      {{else}}<p class="field__help">Nenhuma venda registrada.</p>{{end}}
+
+      {{else if eq .ClientSection "packages"}}
+      <h3>Pacotes recentes</h3>
+      {{range .ClientPackages}}
       <article class="panel stack stack--sm">
         <strong><bdi>{{.PackageName}}</bdi></strong>
         <p>Sessões restantes: {{.RemainingSessions}} de {{.TotalSessions}}</p>
         <a href="/sales/{{.SaleID}}">Ver venda #{{.SaleID}}</a>
       </article>
-    {{else}}<p>Nenhum pacote registrado.</p>{{end}}
-  {{else if eq .ClientSection "communication"}}
-    <h3>Preferências de comunicação</h3>
-    {{template "client-channel" .Client}}
-  {{end}}
+      {{else}}<p class="field__help">Nenhum pacote registrado.</p>{{end}}
+
+      {{else if eq .ClientSection "communication"}}
+      <h3>Preferências de comunicação</h3>
+      {{template "client-channel" .Client}}
+      {{end}}
+    </div>
+  </div>
 </div>
 {{end}}
 
@@ -136,14 +264,16 @@
     <h1>Ficha do cliente</h1>
   </div>
 </div>
-<section class="panel stack">
+<section class="panel client-sheet__panel">
   {{template "client-detail-card" .}}
 </section>
 {{end}}
 
 {{define "client-channel"}}
-<div class="stack stack--sm">
-    <p>Canal preferido: {{if eq .PreferredChannel "whatsapp"}}WhatsApp{{else if eq .PreferredChannel "email"}}E-mail{{else}}Nenhum{{end}}</p>
-    <p>Marketing: {{if .MarketingOptOut}}contato recusado{{else if .MarketingConsent}}consentimento registrado{{else}}sem autorização registrada{{end}}.</p>
+<div class="cluster">
+  <span>Canal preferido: <strong>{{if eq .PreferredChannel "whatsapp"}}WhatsApp{{else if eq .PreferredChannel
+      "email"}}E-mail{{else}}Nenhum{{end}}</strong></span>
+  <span>Marketing: <strong>{{if .MarketingOptOut}}contato recusado{{else if .MarketingConsent}}consentimento
+      registrado{{else}}sem autorização registrada{{end}}</strong></span>
 </div>
 {{end}}

@@ -1,3 +1,33 @@
+.period-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--xs);
+
+  &__option {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--control-sm);
+    padding: .25rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--muted);
+    font-size: var(--caption);
+    text-decoration: none;
+    white-space: nowrap;
+
+    &:hover { background: var(--surface-subtle); color: var(--text); }
+    &[aria-current="page"] {
+      background: var(--tint);
+      border-color: var(--line);
+      color: var(--text);
+      font-weight: 600;
+    }
+  }
+}
+
 .tabs {
   display: grid;
   gap: var(--md);

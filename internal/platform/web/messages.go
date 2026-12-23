@@ -3,6 +3,7 @@ package web
 import (
 	"net/http"
 
+	"estetica/internal/clients"
 	"estetica/internal/platform/fault"
 )
 
@@ -106,5 +107,150 @@ func stateLabel(state string) string {
 		return "Reagendado"
 	default:
 		return state
+	}
+}
+
+func outboxStatusLabel(status string) string {
+	switch status {
+	case "queued":
+		return "Na fila"
+	case "accepted":
+		return "Aceito"
+	case "failed":
+		return "Falhou"
+	case "cancelled":
+		return "Cancelado"
+	case "unknown":
+		return "Incerto"
+	default:
+		return "Indisponível"
+	}
+}
+
+func outboxErrorLabel(code string) string {
+	switch code {
+	case "":
+		return "Sem erro"
+	case "missing_email":
+		return "Sem e-mail cadastrado"
+	case "stale_cutoff":
+		return "Envio atrasado cancelado"
+	case "max_attempts":
+		return "Limite de tentativas atingido"
+	case "transient_retry":
+		return "Nova tentativa agendada"
+	default:
+		return "Falha no envio"
+	}
+}
+
+func saleStatusLabel(status string) string {
+	switch status {
+	case "draft":
+		return "Rascunho"
+	case "confirmed":
+		return "Confirmada"
+	case "cancelled":
+		return "Cancelada"
+	default:
+		return "Indisponível"
+	}
+}
+
+func clientAdvFilterCount(f clients.TrackingFilter, sort string, limit int) int {
+	n := 0
+	if f.Contact != "" && f.Contact != "all" {
+		n++
+	}
+	if f.ProfessionalID > 0 {
+		n++
+	}
+	if sort != "" && sort != "recent" {
+		n++
+	}
+	if limit > 0 && limit != 25 {
+		n++
+	}
+	return n
+}
+
+func clientActivityLabel(activity string) string {
+	switch activity {
+	case "came":
+		return "Compareceu"
+	case "no_show":
+		return "Faltou"
+	case "came_without_buy":
+		return "Veio e não comprou"
+	case "bought_without_come":
+		return "Comprou e não veio"
+	case "no_buy":
+		return "Sem compra"
+	case "bought":
+		return "Comprou"
+	default:
+		return "Atividade filtrada"
+	}
+}
+
+func clientContactLabel(contact string) string {
+	switch contact {
+	case "no_contact":
+		return "Sem contato"
+	case "contacted":
+		return "Contatado"
+	default:
+		return "Contato filtrado"
+	}
+}
+
+func paymentStatusLabel(status string) string {
+	switch status {
+	case "paid":
+		return "Quitada"
+	case "partial":
+		return "Parcial"
+	case "overdue":
+		return "Vencida"
+	case "open":
+		return "Em aberto"
+	default:
+		return "Indisponível"
+	}
+}
+
+func paymentStatusState(status string) string {
+	switch status {
+	case "paid":
+		return "confirmed"
+	case "partial":
+		return "waiting"
+	case "overdue":
+		return "cancelled"
+	case "open":
+		return "info"
+	default:
+		return ""
+	}
+}
+
+func paymentMethodLabel(method string) string {
+	switch method {
+	case "pix":
+		return "Pix"
+	case "cash":
+		return "Dinheiro"
+	case "card":
+		return "Cartão"
+	case "credit_card":
+		return "Cartão de crédito"
+	case "debit_card":
+		return "Cartão de débito"
+	case "transfer":
+		return "Transferência"
+	case "other":
+		return "Outro"
+	default:
+		return ""
 	}
 }

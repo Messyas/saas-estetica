@@ -5,7 +5,7 @@
     <h1>Clínicas da plataforma</h1>
   </div>
 </div>
-<section class="panel stack" aria-labelledby="admin-clinics-heading">
+<section id="admin-clinics-results" class="panel stack" aria-labelledby="admin-clinics-heading">
   <div class="table-toolbar">
     <h2 id="admin-clinics-heading">Lista agregada ({{.AdminClinicMonth}})</h2>
 
@@ -36,17 +36,15 @@
         </tbody>
       </table>
     </div>
-    <nav class="table-pagination" aria-label="Paginação">
-      <span>{{len .AdminClinicPage.Items}} clínicas exibidas</span>
-      <div class="cluster">
-        {{if .AdminClinicPage.HasPrev}}
-          <a class="button button--sm" href="/admin/clinics?month={{.AdminClinicMonth}}&amp;limit={{.AdminClinicPage.Limit}}&amp;before={{.AdminClinicPage.PrevCursor}}">Anterior</a>
-        {{end}}
-        {{if .AdminClinicPage.HasNext}}
-          <a class="button button--sm" href="/admin/clinics?month={{.AdminClinicMonth}}&amp;limit={{.AdminClinicPage.Limit}}&amp;after={{.AdminClinicPage.NextCursor}}">Próximo</a>
-        {{end}}
-      </div>
-    </nav>
+    {{template "table-pagination" (dict
+      "AriaLabel" "Paginação de clínicas"
+        "Target" "#admin-clinics-results"
+      "Summary" (printf "%d clínicas exibidas" (len .AdminClinicPage.Items))
+      "HasPrev" .AdminClinicPage.HasPrev
+      "HasNext" .AdminClinicPage.HasNext
+      "PrevURL" (printf "/admin/clinics?month=%s&limit=%d&before=%s" .AdminClinicMonth .AdminClinicPage.Limit .AdminClinicPage.PrevCursor)
+      "NextURL" (printf "/admin/clinics?month=%s&limit=%d&after=%s" .AdminClinicMonth .AdminClinicPage.Limit .AdminClinicPage.NextCursor)
+    )}}
   {{else}}
     <div class="empty"><p>Nenhuma clínica cadastrada.</p></div>
   {{end}}

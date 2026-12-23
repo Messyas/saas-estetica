@@ -1,7 +1,9 @@
 package web
 
 import (
+	"encoding/base64"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -15,6 +17,38 @@ import (
 	"estetica/internal/platform/fault"
 	"estetica/internal/platform/pagination"
 )
+
+func (a *app) clientSearchScope(r *http.Request, account identity.AccountSummary) pagination.Scope {
+	return pagination.Scope{List: "client-search-history", ClinicID: account.ClinicID, RoleScope: roleScope(account.Roles), FilterHash: fmt.Sprintf("%x", token(r))}
+}
+
+func (a *app) encodeClientSearch(r *http.Request, account identity.AccountSummary, query string) (string, error) {
+	raw := base64.RawURLEncoding.EncodeToString([]byte(query))
+	var parts []string
+	for len(raw) > 0 {
+		size := min(len(raw), 300)
+		part, err := a.pager.Encode(a.clientSearchScope(r, account), pagination.Cursor{Text: raw[:size]})
+		if err != nil {
+			return "", err
+		}
+		parts = append(parts, part)
+		raw = raw[size:]
+	}
+	return strings.Join(parts, "."), nil
+}
+
+func (a *app) decodeClientSearch(r *http.Request, account identity.AccountSummary, encoded string) (string, error) {
+	var result strings.Builder
+	for _, part := range strings.Split(encoded, ".") {
+		value, err := a.pager.Decode(a.clientSearchScope(r, account), part)
+		if err != nil {
+			return "", err
+		}
+		result.WriteString(value.Text)
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(result.String())
+	return string(raw), err
+}
 
 type ClientTrackingRowView struct {
 	ID               int64
@@ -198,10 +232,19 @@ func (a *app) clientsSearch(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, 4096)
+	r.Body = http.MaxBytesReader(w, r.Body, 16<<10)
 	if err := r.ParseForm(); err != nil {
 		reject(w, fault.CodeInvalidForm, "clients.search", http.StatusBadRequest)
 		return
+	}
+	restoring := r.PostForm.Get("history_id") != ""
+	if restoring {
+		query, decodeErr := a.decodeClientSearch(r, account, r.PostForm.Get("history_id"))
+		if decodeErr != nil {
+			reject(w, fault.CodeInvalidForm, "clients.search_history", http.StatusBadRequest)
+			return
+		}
+		r.PostForm.Set("q", query)
 	}
 	req, err := pagination.ParseRequest(r.PostForm.Get("limit"), r.PostForm.Get("sort"), r.PostForm.Get("after"), r.PostForm.Get("before"), clients.AllowedSorts())
 	if err != nil {
@@ -224,6 +267,14 @@ func (a *app) clientsSearch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	filter.Query = r.PostForm.Get("q")
+	if !restoring && filter.Query != "" && r.Header.Get("HX-Request") == "true" {
+		id, err := a.encodeClientSearch(r, account, filter.Query)
+		if err != nil {
+			unavailable(w, fault.CodeInvalidCursor, "clients.search_history", err)
+			return
+		}
+		w.Header().Set("X-Client-Search-History", id)
+	}
 	a.renderClientsPage(w, r, account, filter, true, http.StatusOK, "", nil)
 }
 
@@ -405,7 +456,7 @@ func (a *app) clientsCreate(w http.ResponseWriter, r *http.Request) {
 		toast := "Cliente cadastrado com sucesso."
 		kind := "success"
 		if dupCount > 0 {
-			toast = "Cliente cadastrado. Possível duplicidade detectada — revise a ficha."
+			toast = "Cliente cadastrado. Possível duplicidade detectada; revise a ficha."
 			kind = "info"
 		} else if !visible && (filter.Query != "" || filter.Status == "archived" || (filter.Activity != "" && filter.Activity != "all")) {
 			toast = "Cliente cadastrado fora dos filtros atuais."

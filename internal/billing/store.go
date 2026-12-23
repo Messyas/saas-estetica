@@ -21,9 +21,11 @@ import (
 
 func hashSaleRequest(in CreateSaleInput) string {
 	h := sha256.New()
-	fmt.Fprintf(h, "sale|%d|%d|%d|%d|%d|%d|%s|%s|",
+	fmt.Fprintf(h, "sale|%d|%d|%d|%d|%d|%d|%d|%s|%t|%s|%s|",
 		in.ClientID, in.ProfessionalID, in.AppointmentID, in.SourceCampaignID,
-		in.DiscountCents, in.Installments, strings.TrimSpace(in.FirstDueOn), strings.TrimSpace(in.Notes))
+		in.DiscountCents, in.DiscountPercentBps, in.Installments,
+		strings.TrimSpace(in.FirstDueOn), in.SettleImmediately,
+		strings.TrimSpace(in.PaymentMethod), strings.TrimSpace(in.Notes))
 	for _, it := range in.Items {
 		fmt.Fprintf(h, "%d:%d,", it.CatalogItemID, it.Quantity)
 	}
@@ -70,14 +72,26 @@ func (s Store) CreateAndConfirmSale(ctx context.Context, clinicID, actorID int64
 	if in.ClientID <= 0 || in.ProfessionalID <= 0 || len(in.Items) == 0 {
 		return 0, fault.New(fault.CodeInactiveReference, op, 400, nil)
 	}
-	if in.DiscountCents < 0 {
+	if in.DiscountCents < 0 || in.DiscountPercentBps < 0 || in.DiscountPercentBps > 10000 {
 		return 0, fault.New(fault.CodeInvalidMoney, op, 400, nil)
+	}
+	if in.DiscountCents > 0 && in.DiscountPercentBps > 0 {
+		return 0, fault.New(fault.CodeInvalidForm, op, 400, nil)
 	}
 	if in.Installments == 0 {
 		in.Installments = 1
 	}
 	if in.Installments < 1 || in.Installments > 24 {
 		return 0, fault.New(fault.CodeInvalidInstallments, op, 400, nil)
+	}
+	in.PaymentMethod = strings.TrimSpace(in.PaymentMethod)
+	if in.SettleImmediately {
+		if in.Installments != 1 {
+			return 0, fault.New(fault.CodeInvalidInstallments, op, 400, nil)
+		}
+		if !validMethod(in.PaymentMethod) {
+			return 0, fault.New(fault.CodeInvalidForm, op, 400, nil)
+		}
 	}
 	notes := strings.TrimSpace(in.Notes)
 	if len(notes) > 1000 {
@@ -199,10 +213,17 @@ func (s Store) CreateAndConfirmSale(ctx context.Context, clinicID, actorID int64
 			qty: item.Quantity, unitCents: price, sessionCount: sessions, lineTotal: line,
 		})
 	}
-	if in.DiscountCents > gross {
+	discountCents := in.DiscountCents
+	if in.DiscountPercentBps > 0 {
+		discountCents, err = DiscountFromBps(gross, in.DiscountPercentBps)
+		if err != nil {
+			return 0, err
+		}
+	}
+	if discountCents > gross {
 		return 0, fault.New(fault.CodeInvalidMoney, op, 400, nil)
 	}
-	net := gross - in.DiscountCents
+	net := gross - discountCents
 
 	var parts []int64
 	if net > 0 {
@@ -233,7 +254,7 @@ func (s Store) CreateAndConfirmSale(ctx context.Context, clinicID, actorID int64
 		`INSERT INTO sales(clinic_id, client_id, professional_id, appointment_id, source_campaign_id, status, gross_cents, discount_cents, net_cents, currency, confirmed_at, idempotency_key, request_hash, notes)
 VALUES($1,$2,$3,$4,$5,'confirmed',$6,$7,$8,'BRL',$9,$10,$11,$12)
 RETURNING id`,
-		clinicID, in.ClientID, in.ProfessionalID, appt, campaign, gross, in.DiscountCents, net, confirmedAt, idemKey, reqHash, notes,
+		clinicID, in.ClientID, in.ProfessionalID, appt, campaign, gross, discountCents, net, confirmedAt, idemKey, reqHash, notes,
 	).Scan(&saleID); err != nil {
 		if idemKey != "" && isIdempotencyConstraint(err, "sales_clinic_idempotency_idx") {
 			_ = tx.Rollback()
@@ -271,22 +292,47 @@ VALUES($1,$2,$3,$4,$5,$6,$6)`,
 		}
 	}
 
-	for i, amt := range parts {
-		due := firstDue.AddDate(0, i, 0).Format("2006-01-02")
-		if _, err := tx.ExecContext(
-			ctx,
-			`INSERT INTO installments(clinic_id, sale_id, sequence_no, due_on, amount_cents)
-VALUES($1,$2,$3,$4,$5)`,
-			clinicID, saleID, i+1, due, amt,
-		); err != nil {
-			return 0, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
-		}
-	}
-
 	var actor sql.NullInt64
 	if actorID > 0 {
 		actor = sql.NullInt64{Int64: actorID, Valid: true}
 	}
+	for i, amt := range parts {
+		due := firstDue.AddDate(0, i, 0).Format("2006-01-02")
+		paidCents := int64(0)
+		if in.SettleImmediately {
+			paidCents = amt
+		}
+		var instID int64
+		if err := tx.QueryRowContext(
+			ctx,
+			`INSERT INTO installments(clinic_id, sale_id, sequence_no, due_on, amount_cents, paid_cents)
+VALUES($1,$2,$3,$4,$5,$6) RETURNING id`,
+			clinicID, saleID, i+1, due, amt, paidCents,
+		).Scan(&instID); err != nil {
+			return 0, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+		}
+		if in.SettleImmediately {
+			payIdem := ""
+			payHash := ""
+			if idemKey != "" {
+				payIdem = "sale:" + idemKey
+				payHash = hashPaymentRequest(instID, amt, in.PaymentMethod)
+			}
+			var paymentID int64
+			if err := tx.QueryRowContext(
+				ctx,
+				`INSERT INTO payments(clinic_id, sale_id, installment_id, amount_cents, method, received_at, actor_account_id, idempotency_key, request_hash)
+VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
+				clinicID, saleID, instID, amt, in.PaymentMethod, confirmedAt, actor, payIdem, payHash,
+			).Scan(&paymentID); err != nil {
+				return 0, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+			}
+			if _, err := tx.ExecContext(ctx, `INSERT INTO audit_events(clinic_id, actor_account_id, action, resource_type, resource_id) VALUES($1,$2,'payment.recorded','payment',$3)`, clinicID, actor, paymentID); err != nil {
+				return 0, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+			}
+		}
+	}
+
 	if _, err := tx.ExecContext(ctx, `INSERT INTO audit_events(clinic_id, actor_account_id, action, resource_type, resource_id) VALUES($1,$2,'sale.confirmed','sale',$3)`, clinicID, actor, saleID); err != nil {
 		return 0, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
 	}
@@ -854,7 +900,7 @@ func (s Store) ListPage(ctx context.Context, codec pagination.Codec, clinicID in
 		}
 	}
 
-	args := []any{clinicID}
+	args := []any{clinicID, s.now().UTC()}
 	where := []string{"s.clinic_id = $1", "s.status = 'confirmed'"}
 	if f.ProfessionalID > 0 {
 		args = append(args, f.ProfessionalID)
@@ -875,10 +921,23 @@ func (s Store) ListPage(ctx context.Context, codec pagination.Codec, clinicID in
 	}
 	args = append(args, f.Limit+1)
 	query := fmt.Sprintf(
-		`SELECT s.id, s.client_id, c.name, p.name, s.status, s.gross_cents, s.discount_cents, s.net_cents, s.confirmed_at
+		`SELECT s.id, s.client_id, c.name, p.name, s.status, s.gross_cents, s.discount_cents, s.net_cents, s.confirmed_at,
+		        COALESCE(inst.paid_cents, 0),
+		        COALESCE(inst.open_cents, 0),
+		        COALESCE(inst.has_overdue, false),
+		        COALESCE(inst.method, '')
 		 FROM sales s
+		 JOIN clinics cl ON cl.id = s.clinic_id
 		 JOIN clients c ON c.clinic_id = s.clinic_id AND c.id = s.client_id
 		 JOIN professionals p ON p.clinic_id = s.clinic_id AND p.id = s.professional_id
+		 LEFT JOIN LATERAL (
+		   SELECT SUM(i.paid_cents) AS paid_cents,
+		          SUM(i.amount_cents - i.paid_cents - i.cancelled_cents) AS open_cents,
+		          BOOL_OR((i.amount_cents - i.paid_cents - i.cancelled_cents) > 0 AND i.due_on < ($2::timestamptz AT TIME ZONE cl.timezone)::date) AS has_overdue,
+		          (SELECT py.method FROM payments py WHERE py.clinic_id = s.clinic_id AND py.sale_id = s.id ORDER BY py.id DESC LIMIT 1) AS method
+		   FROM installments i
+		   WHERE i.clinic_id = s.clinic_id AND i.sale_id = s.id
+		 ) inst ON true
 		 WHERE %s
 		 ORDER BY %s
 		 LIMIT $%d`,
@@ -895,8 +954,20 @@ func (s Store) ListPage(ctx context.Context, codec pagination.Codec, clinicID in
 	var items []SaleSummary
 	for rows.Next() {
 		var sm SaleSummary
-		if err := rows.Scan(&sm.ID, &sm.ClientID, &sm.ClientName, &sm.ProfessionalName, &sm.Status, &sm.GrossCents, &sm.DiscountCents, &sm.NetCents, &sm.ConfirmedAt); err != nil {
+		var paidCents, openCents int64
+		var hasOverdue bool
+		if err := rows.Scan(&sm.ID, &sm.ClientID, &sm.ClientName, &sm.ProfessionalName, &sm.Status, &sm.GrossCents, &sm.DiscountCents, &sm.NetCents, &sm.ConfirmedAt, &paidCents, &openCents, &hasOverdue, &sm.PaymentMethod); err != nil {
 			return Page{}, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+		}
+		switch {
+		case sm.NetCents == 0 || openCents <= 0:
+			sm.PaymentStatus = "paid"
+		case hasOverdue:
+			sm.PaymentStatus = "overdue"
+		case paidCents > 0:
+			sm.PaymentStatus = "partial"
+		default:
+			sm.PaymentStatus = "open"
 		}
 		items = append(items, sm)
 	}

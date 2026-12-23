@@ -45,6 +45,22 @@ func (a *app) campaignActionPage(w http.ResponseWriter, r *http.Request) {
 		respondCampaignActionError(w, op, err)
 		return
 	}
+	if strings.HasSuffix(r.URL.Path, "/delete") {
+		v := a.baseClinicView(account)
+		v.Campaign = c
+		v.CampaignAction = "delete"
+		v.CampaignYear = campaignActionYear(r)
+		v.CampaignReturn = "/campaigns/" + strconv.FormatInt(c.ID, 10)
+		if v.CampaignYear > 0 {
+			v.CampaignReturn = campaignListReturn(v.CampaignYear)
+		}
+		if r.Header.Get("HX-Request") == "true" {
+			renderFragment(w, http.StatusOK, "campaign-delete-form", v)
+			return
+		}
+		render(w, http.StatusOK, v)
+		return
+	}
 	if !strings.HasSuffix(r.URL.Path, "/discard") {
 		if c.Status == campaigns.StatusEnded {
 			reject(w, fault.CodeInvalidCampaignState, op, http.StatusConflict)
@@ -95,8 +111,20 @@ func (a *app) renderCampaignEditor(w http.ResponseWriter, r *http.Request, accou
 		v.CampaignReturn = campaignListReturn(v.CampaignYear)
 	}
 	v.Professionals, v.MessageTemplates = profs, tpls
+	v.Standalone = r.Header.Get("HX-Request") != "true"
 	if issue != nil {
+		if !v.Standalone {
+			v.Error = publicMessage(issue.Code, issue.Status)
+			w.Header().Set("X-Error-Fragment", "1")
+			w.Header().Set("X-Error-Code", string(issue.Code))
+			renderFragment(w, issue.Status, "campaign-edit-form", v)
+			return
+		}
 		renderError(w, issue, v)
+		return
+	}
+	if !v.Standalone {
+		renderFragment(w, http.StatusOK, "campaign-edit-form", v)
 		return
 	}
 	render(w, http.StatusOK, v)
@@ -114,6 +142,30 @@ func (a *app) campaignDiscard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := a.campaigns.DiscardDraft(r.Context(), account.ClinicID, account.AccountID, id); err != nil {
+		respondCampaignActionError(w, op, err)
+		return
+	}
+	target := campaignListReturn(campaignActionYear(r))
+	if r.Header.Get("HX-Request") == "true" {
+		w.Header().Set("HX-Redirect", target)
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	http.Redirect(w, r, target, http.StatusSeeOther)
+}
+
+func (a *app) campaignDelete(w http.ResponseWriter, r *http.Request) {
+	const op = "campaigns.delete"
+	account, ok := a.requireClinicRole(w, r, op, identity.Roles.CanOperate)
+	if !ok {
+		return
+	}
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		reject(w, fault.CodeInvalidForm, op, http.StatusBadRequest)
+		return
+	}
+	if err := a.campaigns.Delete(r.Context(), account.ClinicID, account.AccountID, id); err != nil {
 		respondCampaignActionError(w, op, err)
 		return
 	}

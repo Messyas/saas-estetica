@@ -1,8 +1,8 @@
 {{define "client-timeline"}}
-<section class="stack" aria-labelledby="timeline-heading" {{if .ClientSheet}}hx-target="#sheet-dialog [data-dialog-body]" hx-swap="innerHTML" hx-sync="this:replace"{{end}}>
+<section class="stack" aria-labelledby="timeline-heading" {{if .ClientSheet}}hx-target="#modal-dialog [data-dialog-body]" hx-swap="innerHTML" hx-sync="this:replace"{{end}}>
   <div class="stack stack--sm">
     <h3 id="timeline-heading">Histórico da cliente</h3>
-    <nav class="cluster" aria-label="Filtrar histórico">
+    <nav class="cluster" aria-label="Filtrar histórico" {{if not .ClientSheet}}hx-boost="true" hx-target="#client-detail-panel" hx-select="#client-detail-panel" hx-swap="outerHTML" hx-push-url="true" hx-sync="#client-detail-panel:replace"{{end}}>
       {{range .ClientTimeline.Filters}}
         <a class="button button--sm {{if eq $.ClientTimeline.Kind .Key}}button--primary{{else}}button--quiet{{end}}"
            {{if eq $.ClientTimeline.Kind .Key}}aria-current="page"{{end}}
@@ -29,7 +29,7 @@
       {{end}}
     </ol>
     {{if or .ClientTimeline.Newer .ClientTimeline.Older}}
-      <nav class="cluster" aria-label="Páginas do histórico">
+      <nav class="cluster" aria-label="Páginas do histórico" {{if not .ClientSheet}}hx-boost="true" hx-target="#client-detail-panel" hx-select="#client-detail-panel" hx-swap="outerHTML" hx-push-url="true" hx-sync="#client-detail-panel:replace"{{end}}>
         {{if .ClientTimeline.Newer}}<a class="button button--quiet" href="/clients/{{.Client.ID}}{{.ClientTimeline.Newer}}" {{if .ClientSheet}}hx-get="/clients/{{.Client.ID}}/detail{{.ClientTimeline.Newer}}"{{end}}>Mais recentes</a>{{end}}
         {{if .ClientTimeline.Older}}<a class="button button--quiet" href="/clients/{{.Client.ID}}{{.ClientTimeline.Older}}" {{if .ClientSheet}}hx-get="/clients/{{.Client.ID}}/detail{{.ClientTimeline.Older}}"{{end}}>Mais antigos</a>{{end}}
       </nav>

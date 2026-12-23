@@ -2,8 +2,12 @@
   const root = document.documentElement;
   const preference = matchMedia('(prefers-color-scheme: dark)');
   let selected;
+  const accents = ['lime', 'blue', 'pink', 'yellow'];
+  let accent = 'lime';
   try {
     selected = localStorage.getItem('studio-theme');
+    const savedAccent = localStorage.getItem('studio-accent');
+    if (accents.includes(savedAccent)) accent = savedAccent;
   } catch (error) {
     reportStorageFailure('theme.read_preference', error);
   }
@@ -18,6 +22,12 @@
   }
 
   function syncLayout() {
+    root.dataset.accent = accent;
+    const palette = document.querySelector('[data-accent-options]');
+    if (palette) {
+      palette.hidden = false;
+      palette.querySelectorAll('input[name="accent"]').forEach(input => { input.checked = input.value === accent; });
+    }
     const currentTheme = (selected === 'light' || selected === 'dark' ? selected : null) || (preference.matches ? 'dark' : 'light');
     if (root.dataset.theme !== currentTheme) root.dataset.theme = currentTheme;
     const theme = document.getElementById('theme');
@@ -78,5 +88,14 @@
   });
   document.addEventListener('change', event => {
     if (event.target.id === 'filter') filterRows(event.target);
+    if (event.target.matches('[data-accent-options] input[name="accent"]') && accents.includes(event.target.value)) {
+      accent = event.target.value;
+      syncLayout();
+      try {
+        localStorage.setItem('studio-accent', accent);
+      } catch (error) {
+        reportStorageFailure('accent.write_preference', error);
+      }
+    }
   });
 })();

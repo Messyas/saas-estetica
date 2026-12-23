@@ -1,6 +1,11 @@
 {{define "login"}}
 <h1>Acessar o painel</h1>
-{{template "feedback" .}}
+{{if .Error}}
+  <div role="alert" class="notice notice--danger">
+    <strong>Não foi possível entrar</strong>
+    <p>{{.Error}}</p>
+  </div>
+{{end}}
 <form class="form" method="post" action="/login">
   {{template "email"}}
   {{template "credentials" .}}

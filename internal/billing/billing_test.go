@@ -660,3 +660,156 @@ func TestConcurrentFullPaymentReplaySameKey(t *testing.T) {
 		t.Fatalf("expected ok=1 conflict=1, got ok=%d conflict=%d", okN, conflictN)
 	}
 }
+
+func TestParsePercentBps(t *testing.T) {
+	for _, tc := range []struct {
+		raw  string
+		want int
+		ok   bool
+	}{
+		{"0", 0, true},
+		{"10", 1000, true},
+		{"10,5", 1050, true},
+		{"12.25", 1225, true},
+		{"100", 10000, true},
+		{"100,00", 10000, true},
+		{"-1", 0, false},
+		{"100,01", 0, false},
+		{"10,123", 0, false},
+		{"abc", 0, false},
+	} {
+		got, err := ParsePercentBps(tc.raw)
+		if (err == nil) != tc.ok || got != tc.want {
+			t.Errorf("ParsePercentBps(%q) = (%d, %v), want (%d, ok=%v)", tc.raw, got, err, tc.want, tc.ok)
+		}
+	}
+}
+
+func TestSalePaidNowPercentDiscountAndPaymentStatus(t *testing.T) {
+	fx := openBillingFixture(t, "studio_billing_paid_now")
+	ctx := context.Background()
+	now := time.Date(2026, 12, 23, 14, 0, 0, 0, time.UTC)
+
+	serumID, err := fx.catStore.CreateItem(ctx, fx.clinicA, fx.actorA, catalog.ItemInput{
+		Kind: catalog.KindProduct, Name: "Sérum Vitamina C", PriceCents: 18500,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Reject paid_now with installments > 1.
+	if _, err := fx.store.CreateAndConfirmSale(ctx, fx.clinicA, fx.actorA, CreateSaleInput{
+		ClientID: fx.clientA, ProfessionalID: fx.profA,
+		Items:             []SaleItemInput{{CatalogItemID: serumID, Quantity: 1}},
+		SettleImmediately: true, PaymentMethod: "credit_card", Installments: 3, ConfirmedAt: now,
+	}); err == nil {
+		t.Fatal("expected error for paid_now with installments > 1")
+	}
+
+	// Reject paid_now with missing/invalid payment method.
+	if _, err := fx.store.CreateAndConfirmSale(ctx, fx.clinicA, fx.actorA, CreateSaleInput{
+		ClientID: fx.clientA, ProfessionalID: fx.profA,
+		Items:             []SaleItemInput{{CatalogItemID: serumID, Quantity: 1}},
+		SettleImmediately: true, PaymentMethod: "crypto", Installments: 1, ConfirmedAt: now,
+	}); err == nil {
+		t.Fatal("expected error for invalid payment method")
+	}
+
+	// Paid now with debit_card + 15% discount (18500 * 1500 / 10000 = 2775 -> net 15725).
+	paidID, err := fx.store.CreateAndConfirmSale(ctx, fx.clinicA, fx.actorA, CreateSaleInput{
+		ClientID: fx.clientA, ProfessionalID: fx.profA,
+		Items:              []SaleItemInput{{CatalogItemID: serumID, Quantity: 1}},
+		DiscountPercentBps: 1500, SettleImmediately: true, PaymentMethod: "debit_card",
+		Installments: 1, ConfirmedAt: now, IdempotencyKey: "sale-paid-now-key",
+	})
+	if err != nil {
+		t.Fatalf("expected paid_now debit_card sale to succeed, got %v", err)
+	}
+	det, err := fx.store.GetDetail(ctx, fx.clinicA, paidID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if det.DiscountCents != 2775 || det.NetCents != 15725 || len(det.Installments) != 1 || det.Installments[0].PaidCents != 15725 || det.Installments[0].OpenCents() != 0 {
+		t.Fatalf("unexpected paid_now detail: %+v", det)
+	}
+	if len(det.Payments) != 1 || det.Payments[0].Method != "debit_card" || det.Payments[0].AmountCents != 15725 {
+		t.Fatalf("unexpected paid_now payments: %+v", det.Payments)
+	}
+
+	// Idempotency replay with same payload returns same sale ID.
+	replayID, err := fx.store.CreateAndConfirmSale(ctx, fx.clinicA, fx.actorA, CreateSaleInput{
+		ClientID: fx.clientA, ProfessionalID: fx.profA,
+		Items:              []SaleItemInput{{CatalogItemID: serumID, Quantity: 1}},
+		DiscountPercentBps: 1500, SettleImmediately: true, PaymentMethod: "debit_card",
+		Installments: 1, ConfirmedAt: now, IdempotencyKey: "sale-paid-now-key",
+	})
+	if err != nil || replayID != paidID {
+		t.Fatalf("expected idempotent replay %d, got %d err=%v", paidID, replayID, err)
+	}
+	// Idempotency conflict when changing payment method.
+	_, err = fx.store.CreateAndConfirmSale(ctx, fx.clinicA, fx.actorA, CreateSaleInput{
+		ClientID: fx.clientA, ProfessionalID: fx.profA,
+		Items:              []SaleItemInput{{CatalogItemID: serumID, Quantity: 1}},
+		DiscountPercentBps: 1500, SettleImmediately: true, PaymentMethod: "pix",
+		Installments: 1, ConfirmedAt: now, IdempotencyKey: "sale-paid-now-key",
+	})
+	var fe *fault.Error
+	if !errors.As(err, &fe) || fe.Code != fault.CodeIdempotencyConflict {
+		t.Fatalf("expected IDEMPOTENCY_CONFLICT on method mismatch, got %v", err)
+	}
+
+	// Open fiado sale (future due), partial fiado sale, and overdue fiado sale.
+	openID, err := fx.store.CreateAndConfirmSale(ctx, fx.clinicA, fx.actorA, CreateSaleInput{
+		ClientID: fx.clientA, ProfessionalID: fx.profA,
+		Items:        []SaleItemInput{{CatalogItemID: serumID, Quantity: 1}},
+		Installments: 2, FirstDueOn: "2027-01-10", ConfirmedAt: now.Add(-3 * time.Minute),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	partialID, err := fx.store.CreateAndConfirmSale(ctx, fx.clinicA, fx.actorA, CreateSaleInput{
+		ClientID: fx.clientA, ProfessionalID: fx.profA,
+		Items:        []SaleItemInput{{CatalogItemID: serumID, Quantity: 1}},
+		Installments: 2, FirstDueOn: "2027-01-10", ConfirmedAt: now.Add(-2 * time.Minute),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pDet, _ := fx.store.GetDetail(ctx, fx.clinicA, partialID)
+	if _, err := fx.store.RecordPayment(ctx, fx.clinicA, fx.actorA, pDet.Installments[0].ID, pDet.Installments[0].AmountCents, "credit_card", now, "part-cc-1"); err != nil {
+		t.Fatal(err)
+	}
+	overdueID, err := fx.store.CreateAndConfirmSale(ctx, fx.clinicA, fx.actorA, CreateSaleInput{
+		ClientID: fx.clientA, ProfessionalID: fx.profA,
+		Items:        []SaleItemInput{{CatalogItemID: serumID, Quantity: 1}},
+		Installments: 1, FirstDueOn: "2026-12-01", ConfirmedAt: now.Add(-1 * time.Minute),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	fx.store.now = func() time.Time { return now }
+	codec := pagination.NewCodec([]byte("01234567890123456789012345678901"), func() time.Time { return now })
+	page, err := fx.store.ListPage(ctx, codec, fx.clinicA, "finance", Filter{Limit: 25})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotStatus := map[int64]string{}
+	gotMethod := map[int64]string{}
+	for _, it := range page.Items {
+		gotStatus[it.ID] = it.PaymentStatus
+		gotMethod[it.ID] = it.PaymentMethod
+	}
+	if gotStatus[paidID] != "paid" || gotMethod[paidID] != "debit_card" {
+		t.Fatalf("paid sale status/method wrong: %q/%q", gotStatus[paidID], gotMethod[paidID])
+	}
+	if gotStatus[openID] != "open" {
+		t.Fatalf("open sale status wrong: %q", gotStatus[openID])
+	}
+	if gotStatus[partialID] != "partial" || gotMethod[partialID] != "credit_card" {
+		t.Fatalf("partial sale status/method wrong: %q/%q", gotStatus[partialID], gotMethod[partialID])
+	}
+	if gotStatus[overdueID] != "overdue" {
+		t.Fatalf("overdue sale status wrong: %q", gotStatus[overdueID])
+	}
+}

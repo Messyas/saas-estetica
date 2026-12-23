@@ -1,12 +1,12 @@
 {{define "catalog-actions"}}
   {{$base := printf "/catalog/%s/%d" .Collection .ID}}
   {{$query := ""}}{{if .Archived}}{{$query = "?status=archived"}}{{end}}
-  <div class="cluster catalog-actions">
+  <div class="cluster table-actions">
     <a class="button button--sm button--quiet" href="{{$base}}/edit{{$query}}"
        hx-get="{{$base}}/edit{{$query}}" hx-target="#modal-dialog [data-dialog-body]" hx-swap="innerHTML"
        data-focus-key="catalog-{{.Collection}}-{{.ID}}-edit" aria-label="Editar {{.Name}}">Editar</a>
     {{if .Active}}
-      <a class="button button--sm button--quiet catalog-actions__delete" href="{{$base}}/archive"
+      <a class="button button--sm button--quiet table-actions__delete" href="{{$base}}/archive"
          hx-get="{{$base}}/archive" hx-target="#modal-dialog [data-dialog-body]" hx-swap="innerHTML"
          data-focus-key="catalog-{{.Collection}}-{{.ID}}-status" aria-label="Excluir {{.Name}}">Excluir</a>
     {{else}}

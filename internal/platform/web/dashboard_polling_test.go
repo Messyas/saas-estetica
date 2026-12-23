@@ -78,7 +78,7 @@ func TestDashboardSelfPollingStopsOnReadyAndTimeoutAndEnforcesScope(t *testing.T
 	}
 	wReadyA := webReq(h, "GET", "/dashboard/summary?month="+month+"&attempt=2", nil, cA, true)
 	readyABody := wReadyA.Body.String()
-	if wReadyA.Code != 200 || strings.Contains(readyABody, `hx-trigger="load delay:5s"`) || strings.Contains(readyABody, `data-poll="true"`) || !strings.Contains(readyABody, `data-state="fresh"`) {
+	if wReadyA.Code != 200 || strings.Contains(readyABody, `hx-trigger="load delay:5s"`) || strings.Contains(readyABody, `data-poll="true"`) || !strings.Contains(readyABody, `id="dashboard-summary"`) {
 		t.Fatalf("expected ready clinic A summary to stop polling: code=%d body=%s", wReadyA.Code, readyABody)
 	}
 	wStillB := webReq(h, "GET", "/dashboard/summary?month="+month+"&attempt=0", nil, cB, true)
@@ -117,7 +117,7 @@ func TestDashboardSelfPollingStopsOnReadyAndTimeoutAndEnforcesScope(t *testing.T
 		t.Fatal(err)
 	}
 	wAdmReady := webReq(h, "GET", "/admin/dashboard/summary?month="+month+"&attempt=1", nil, cAdm, true)
-	if wAdmReady.Code != 200 || strings.Contains(wAdmReady.Body.String(), `hx-trigger="load delay:5s"`) || !strings.Contains(wAdmReady.Body.String(), `data-state="fresh"`) {
+	if wAdmReady.Code != 200 || strings.Contains(wAdmReady.Body.String(), `hx-trigger="load delay:5s"`) || !strings.Contains(wAdmReady.Body.String(), `id="admin-summary"`) {
 		t.Fatalf("expected ready /admin/dashboard/summary to stop polling: code=%d", wAdmReady.Code)
 	}
 }

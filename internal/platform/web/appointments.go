@@ -163,7 +163,7 @@ func (a *app) buildAgendaView(r *http.Request, account identity.AccountSummary, 
 	nextDate := day.AddDate(0, 0, stepDays).Format("2006-01-02")
 	heading := "Agenda de hoje"
 	if mode == "week" {
-		heading = "Agenda da semana · " + day.Format("02/01/2006")
+		heading = "Agenda da semana de " + day.Format("02/01/2006")
 	} else if dateStr != todayStr {
 		heading = "Agenda de " + day.Format("02/01/2006")
 	}

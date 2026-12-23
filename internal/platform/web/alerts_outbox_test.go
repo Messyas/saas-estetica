@@ -51,10 +51,16 @@ func TestAlertsNotificationsOutboxAndMetricsHTTP(t *testing.T) {
 	if w := webReq(h, "POST", "/alerts/"+strconv.FormatInt(aid, 10)+"/snooze", nil, cB, false); w.Code != 404 {
 		t.Fatalf("clinic B expected 404 snoozing clinic A alert, got %d", w.Code)
 	}
+	if w := webReq(h, "POST", "/alerts/"+strconv.FormatInt(aid, 10)+"/delete", nil, cB, false); w.Code != 404 {
+		t.Fatalf("clinic B expected 404 deleting clinic A alert, got %d", w.Code)
+	}
 
 	// Finance-only cannot mutate alerts or configure notifications.
 	if w := webReq(h, "POST", "/alerts/"+strconv.FormatInt(aid, 10)+"/snooze", nil, cFin, false); w.Code != 403 {
 		t.Fatalf("finance expected 403 snoozing alert, got %d", w.Code)
+	}
+	if w := webReq(h, "POST", "/alerts/"+strconv.FormatInt(aid, 10)+"/delete", nil, cFin, false); w.Code != 403 {
+		t.Fatalf("finance expected 403 deleting alert, got %d", w.Code)
 	}
 	if w := webReq(h, "GET", "/notifications", nil, cFin, false); w.Code != 403 {
 		t.Fatalf("finance expected 403 on /notifications, got %d", w.Code)
@@ -66,6 +72,51 @@ func TestAlertsNotificationsOutboxAndMetricsHTTP(t *testing.T) {
 	}
 	if w := webReq(h, "POST", "/alerts/"+strconv.FormatInt(aid, 10)+"/resolve", nil, cOp, false); w.Code != 303 {
 		t.Fatalf("expected 303 resolving alert, got %d", w.Code)
+	}
+	// Non-JS delete preserves the selected status tab.
+	if w := webReq(h, "POST", "/alerts/"+strconv.FormatInt(aid, 10)+"/delete", url.Values{"filter_status": {"resolved"}}, cOp, false); w.Code != 303 || w.Header().Get("Location") != "/alerts?status=resolved" {
+		t.Fatalf("expected 303 redirect to resolved tab deleting alert, got code=%d loc=%q", w.Code, w.Header().Get("Location"))
+	}
+	if w := webReq(h, "POST", "/alerts/"+strconv.FormatInt(aid, 10)+"/delete", nil, cOp, false); w.Code != 404 {
+		t.Fatalf("expected 404 on second delete, got %d", w.Code)
+	}
+	// Seed all rule types and verify badges never expose raw rule keys, plus HTMX delete updates nav badge OOB.
+	var lastID int64
+	for i, rk := range []string{
+		alerts.RuleReturnDue, alerts.RuleNoShow, alerts.RuleNoBuyMonth,
+		alerts.RulePaymentOverdue, alerts.RuleCampaignTaskOpen,
+		alerts.RuleMissingEmail, alerts.RuleEmailFailed, alerts.RuleEmailUnknown,
+	} {
+		id, err := alStore.UpsertOpen(ctx, sumA.ClinicID, alerts.UpsertInput{
+			RuleKey: rk, OccurrenceKey: "rule-check:" + strconv.Itoa(i),
+			EntityType: "campaign_tasks", EntityID: 0, Reason: "Motivo " + strconv.Itoa(i),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		lastID = id
+	}
+	listAll := webReq(h, "GET", "/alerts", nil, cOp, false)
+	bodyAll := listAll.Body.String()
+	for _, rawKey := range []string{
+		"return_due", "no_show", "no_buy_month", "payment_overdue",
+		"campaign_task_open", "missing_email", "email_failed", "email_unknown",
+	} {
+		if strings.Contains(bodyAll, ">"+rawKey+"<") {
+			t.Fatalf("alerts list leaked raw rule_key badge %q", rawKey)
+		}
+	}
+	for _, wantLabel := range []string{"Retorno", "Falta", "Sem compra", "Cobrança", "Campanha", "E-mail"} {
+		if !strings.Contains(bodyAll, ">"+wantLabel+"<") {
+			t.Fatalf("alerts list missing localized type badge %q", wantLabel)
+		}
+	}
+	if !strings.Contains(bodyAll, `href="/campaigns"`) {
+		t.Fatal("alerts list missing contextual /campaigns link for campaign_tasks")
+	}
+	hxDel := webReq(h, "POST", "/alerts/"+strconv.FormatInt(lastID, 10)+"/delete", url.Values{"filter_status": {"open"}}, cOp, true)
+	if hxDel.Code != 200 || !strings.Contains(hxDel.Body.String(), `id="nav-alert-badge" hx-swap-oob="outerHTML">7</span>`) || !strings.Contains(hxDel.Header().Get("HX-Trigger-After-Swap"), "showToast") {
+		t.Fatalf("HTMX alert delete failed: code=%d trig=%q", hxDel.Code, hxDel.Header().Get("HX-Trigger-After-Swap"))
 	}
 
 	// Notification rules & outbox unknown resolution.

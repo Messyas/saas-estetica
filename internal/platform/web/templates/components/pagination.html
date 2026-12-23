@@ -1,10 +1,28 @@
+{{define "table-pagination"}}
+<nav class="table-pagination" aria-label="{{if .AriaLabel}}{{.AriaLabel}}{{else}}Paginação{{end}}" {{if .Target}}hx-boost="true" hx-target="{{.Target}}" hx-select="{{.Target}}" hx-swap="outerHTML" hx-push-url="true" hx-sync="{{.Target}}:replace"{{end}}>
+  <span role="status">{{.Summary}}</span>
+  <div class="cluster">
+    {{if .HasPrev}}
+      <a class="button button--sm button--quiet" href="{{.PrevURL}}">Anterior</a>
+    {{else}}
+      <span class="button button--sm button--quiet" aria-disabled="true">Anterior</span>
+    {{end}}
+    {{if .HasNext}}
+      <a class="button button--sm button--quiet" href="{{.NextURL}}">Próximo</a>
+    {{else}}
+      <span class="button button--sm button--quiet" aria-disabled="true">Próximo</span>
+    {{end}}
+  </div>
+</nav>
+{{end}}
+
 {{define "pagination"}}
-<nav class="cluster" aria-label="Paginação">
-  <span role="status">{{len .ClientTracking.Items}} registros nesta página{{if .ClientTracking.HasNext}} · Mais resultados disponíveis{{end}}</span>
+<nav class="table-pagination" aria-label="Paginação" hx-boost="true" hx-target="#clients-results" hx-select="#clients-results" hx-swap="outerHTML" hx-sync="#clients-results:replace" hx-push-url="true">
+  <span role="status">{{len .ClientTracking.Items}} registros nesta página{{if .ClientTracking.HasNext}}. Há mais resultados disponíveis.{{end}}</span>
   <div class="cluster">
     {{if .ClientSearchPOST}}
       {{if .ClientTracking.HasPrev}}
-        <form method="post" action="/clients/search">
+        <form method="post" action="/clients/search" hx-post="/clients/search" hx-target="#clients-results" hx-select="#clients-results" hx-swap="outerHTML" hx-sync="#clients-results:replace" hx-push-url="false">
           <input type="hidden" name="q" value="{{.ClientTrackingFilter.Query}}">
           <input type="hidden" name="month" value="{{.ClientTracking.Month}}">
           <input type="hidden" name="status" value="{{.ClientTrackingFilter.Status}}">
@@ -15,13 +33,13 @@
           <input type="hidden" name="limit" value="{{.ClientTracking.Limit}}">
           <input type="hidden" name="professional_id" value="{{.ClientTrackingFilter.ProfessionalID}}">
           <input type="hidden" name="before" value="{{.ClientTracking.PrevCursor}}">
-          <button class="button" type="submit">Anterior</button>
+          <button class="button button--sm button--quiet" type="submit">Anterior</button>
         </form>
       {{else}}
-        <button class="button" type="button" disabled>Anterior</button>
+        <button class="button button--sm button--quiet" type="button" disabled>Anterior</button>
       {{end}}
       {{if .ClientTracking.HasNext}}
-        <form method="post" action="/clients/search">
+        <form method="post" action="/clients/search" hx-post="/clients/search" hx-target="#clients-results" hx-select="#clients-results" hx-swap="outerHTML" hx-sync="#clients-results:replace" hx-push-url="false">
           <input type="hidden" name="q" value="{{.ClientTrackingFilter.Query}}">
           <input type="hidden" name="month" value="{{.ClientTracking.Month}}">
           <input type="hidden" name="status" value="{{.ClientTrackingFilter.Status}}">
@@ -32,21 +50,21 @@
           <input type="hidden" name="limit" value="{{.ClientTracking.Limit}}">
           <input type="hidden" name="professional_id" value="{{.ClientTrackingFilter.ProfessionalID}}">
           <input type="hidden" name="after" value="{{.ClientTracking.NextCursor}}">
-          <button class="button" type="submit">Próximo</button>
+          <button class="button button--sm button--quiet" type="submit">Próximo</button>
         </form>
       {{else}}
-        <button class="button" type="button" disabled>Próximo</button>
+        <button class="button button--sm button--quiet" type="button" disabled>Próximo</button>
       {{end}}
     {{else}}
       {{if .ClientTracking.HasPrev}}
-        <a class="button" href="/clients?month={{.ClientTracking.Month}}&amp;limit={{.ClientTracking.Limit}}&amp;sort={{.ClientTracking.Sort}}&amp;status={{.ClientTrackingFilter.Status}}&amp;activity={{.ClientTrackingFilter.Activity}}&amp;overdue={{.ClientTrackingFilter.Overdue}}&amp;contact={{.ClientTrackingFilter.Contact}}&amp;professional_id={{.ClientTrackingFilter.ProfessionalID}}&amp;before={{.ClientTracking.PrevCursor}}">Anterior</a>
+        <a class="button button--sm button--quiet" href="/clients?month={{.ClientTracking.Month}}&amp;limit={{.ClientTracking.Limit}}&amp;sort={{.ClientTracking.Sort}}&amp;status={{.ClientTrackingFilter.Status}}&amp;activity={{.ClientTrackingFilter.Activity}}&amp;overdue={{.ClientTrackingFilter.Overdue}}&amp;contact={{.ClientTrackingFilter.Contact}}&amp;professional_id={{.ClientTrackingFilter.ProfessionalID}}&amp;before={{.ClientTracking.PrevCursor}}">Anterior</a>
       {{else}}
-        <span class="button" aria-disabled="true">Anterior</span>
+        <span class="button button--sm button--quiet" aria-disabled="true">Anterior</span>
       {{end}}
       {{if .ClientTracking.HasNext}}
-        <a class="button" href="/clients?month={{.ClientTracking.Month}}&amp;limit={{.ClientTracking.Limit}}&amp;sort={{.ClientTracking.Sort}}&amp;status={{.ClientTrackingFilter.Status}}&amp;activity={{.ClientTrackingFilter.Activity}}&amp;overdue={{.ClientTrackingFilter.Overdue}}&amp;contact={{.ClientTrackingFilter.Contact}}&amp;professional_id={{.ClientTrackingFilter.ProfessionalID}}&amp;after={{.ClientTracking.NextCursor}}">Próximo</a>
+        <a class="button button--sm button--quiet" href="/clients?month={{.ClientTracking.Month}}&amp;limit={{.ClientTracking.Limit}}&amp;sort={{.ClientTracking.Sort}}&amp;status={{.ClientTrackingFilter.Status}}&amp;activity={{.ClientTrackingFilter.Activity}}&amp;overdue={{.ClientTrackingFilter.Overdue}}&amp;contact={{.ClientTrackingFilter.Contact}}&amp;professional_id={{.ClientTrackingFilter.ProfessionalID}}&amp;after={{.ClientTracking.NextCursor}}">Próximo</a>
       {{else}}
-        <span class="button" aria-disabled="true">Próximo</span>
+        <span class="button button--sm button--quiet" aria-disabled="true">Próximo</span>
       {{end}}
     {{end}}
   </div>

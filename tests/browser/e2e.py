@@ -546,6 +546,16 @@ def run_suite(args: argparse.Namespace) -> None:
         expect(dlg.locator('[name="date"]')).to_have_value(stamp)
         expect(dlg.locator('[name="professional_id"]')).to_have_value(staff)
         page.goto(f"{base}/billing")
+        page.evaluate("window.billingShell = document.querySelector('#shell')")
+        page.get_by_role("link", name="Mês anterior", exact=True).click()
+        expect(page.get_by_role("link", name="Mês anterior", exact=True)).to_have_attribute("aria-current", "page")
+        assert page.evaluate("window.billingShell === document.querySelector('#shell')"), "period navigation replaced the shell"
+        month_selected = page.locator('#billing-filters [name="month"]').input_value()
+        assert f"month={month_selected}" in page.url
+        expect(page.locator('[data-focus-key="billing-add-btn"]')).to_have_attribute("hx-get", f"/sales/new?month={month_selected}&professional_id=0")
+        page.get_by_role("link", name="Este mês", exact=True).click()
+        expect(page.get_by_role("link", name="Este mês", exact=True)).to_have_attribute("aria-current", "page")
+        assert page.evaluate("window.billingShell === document.querySelector('#shell')")
         month = (date.today() - timedelta(days=45)).strftime("%Y-%m")
         page.locator('#billing-filters [name="month"]').fill(month)
         sale_add = page.locator('[data-focus-key="billing-add-btn"]')

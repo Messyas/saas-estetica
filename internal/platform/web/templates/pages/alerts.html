@@ -2,7 +2,7 @@
 <section id="alerts-panel" class="panel stack" aria-labelledby="alerts-heading">
   <div class="table-toolbar">
     <h2 id="alerts-heading" data-list-heading tabindex="-1">Pendências</h2>
-    <div class="segmented" role="group" aria-label="Filtro de status">
+    <div class="segmented" role="group" aria-label="Filtro de status" hx-boost="true" hx-target="#alerts-panel" hx-select="#alerts-panel" hx-swap="outerHTML" hx-push-url="true" hx-sync="#alerts-panel:replace">
       <a class="segmented__item" {{if eq .AlertStatus "open"}}aria-current="page"{{end}} href="/alerts?status=open">Abertos</a>
       <a class="segmented__item" {{if eq .AlertStatus "snoozed"}}aria-current="page"{{end}} href="/alerts?status=snoozed">Adiados</a>
       <a class="segmented__item" {{if eq .AlertStatus "resolved"}}aria-current="page"{{end}} href="/alerts?status=resolved">Resolvidos</a>
@@ -23,32 +23,52 @@
         <tbody>
           {{range .AlertPage.Items}}
             <tr data-alert-row="{{.ID}}">
-              <td data-label="Tipo"><span class="badge badge--plain">{{if eq .RuleKey "return_due"}}Retorno vencido{{else if eq .RuleKey "no_buy_month"}}Sem compra no mês{{else if eq .RuleKey "overdue_installment"}}Parcela vencida{{else if eq .RuleKey "email_outbox_failed"}}Falha de e-mail{{else}}{{.RuleKey}}{{end}}</span></td>
-              <td data-label="Motivo"><bdi>{{.Reason}}</bdi></td>
-              <td data-label="Status"><span class="badge" data-state="{{.Status}}">{{if eq .Status "open"}}Aberto{{else if eq .Status "snoozed"}}Adiado{{else if eq .Status "resolved"}}Resolvido{{else}}{{.Status}}{{end}}</span></td>
+              <td data-label="Tipo"><span class="badge badge--plain">{{alertTypeLabel .RuleKey}}</span></td>
+              <td data-label="Motivo">
+                <div class="table-cell-stack">
+                  <span class="data-table__primary"><bdi>{{.Reason}}</bdi></span>
+                  {{$meta := alertMeta $.AlertTimezone .}}
+                  {{if $meta}}<span class="data-table__sub tnum">{{$meta}}</span>{{end}}
+                </div>
+              </td>
+              <td data-label="Status"><span class="badge" data-state="{{.Status}}">{{alertStatusLabel .Status}}</span></td>
               <td data-label="Ações" class="data-table__actions">
-                <div class="cluster">
-                  {{if eq .EntityType "client"}}<a class="button button--sm button--quiet" href="/clients/{{.EntityID}}">Abrir ficha</a>
-                  {{else if eq .EntityType "appointment"}}<a class="button button--sm button--quiet" href="/appointments/{{.EntityID}}">Abrir horário</a>
-                  {{else if eq .EntityType "month"}}<a class="button button--sm button--quiet" href="/clients?activity=no_buy">Ver clientes</a>
-                  {{else if eq .EntityType "email_outbox"}}<a class="button button--sm button--quiet" href="/notifications">Ver fila</a>{{end}}
-                  {{if and (ne .Status "resolved") (or $.Roles.Owner $.Roles.Operator)}}
-                    <form method="post" action="/alerts/{{.ID}}/snooze"
-                          hx-post="/alerts/{{.ID}}/snooze"
+                <div class="cluster alert-actions">
+                  {{$href := alertActionHref .}}
+                  {{if $href}}<a class="button button--sm button--quiet" href="{{$href}}">{{alertActionLabel .}}</a>{{end}}
+                  {{if $.Roles.CanOperate}}
+                    {{if ne .Status "resolved"}}
+                      <form method="post" action="/alerts/{{.ID}}/snooze"
+                            hx-post="/alerts/{{.ID}}/snooze"
+                            hx-target="#alerts-panel"
+                            hx-swap="outerHTML"
+                            hx-disabled-elt="find button">
+                        <input type="hidden" name="hours" value="24">
+                        <input type="hidden" name="filter_status" value="{{$.AlertStatus}}">
+                        <input type="hidden" name="filter_rule" value="{{$.AlertRule}}">
+                        <button class="button button--sm button--quiet" type="submit" aria-label="Adiar alerta {{alertTypeLabel .RuleKey}} por 24 horas">Adiar 24h</button>
+                      </form>
+                      <form method="post" action="/alerts/{{.ID}}/resolve"
+                            hx-post="/alerts/{{.ID}}/resolve"
+                            hx-target="#alerts-panel"
+                            hx-swap="outerHTML"
+                            hx-disabled-elt="find button">
+                        <input type="hidden" name="filter_status" value="{{$.AlertStatus}}">
+                        <input type="hidden" name="filter_rule" value="{{$.AlertRule}}">
+                        <button class="button button--sm" type="submit" aria-label="Concluir alerta {{alertTypeLabel .RuleKey}}">Concluir</button>
+                      </form>
+                    {{end}}
+                    <form method="post" action="/alerts/{{.ID}}/delete"
+                          hx-post="/alerts/{{.ID}}/delete"
                           hx-target="#alerts-panel"
-                          hx-swap="outerHTML">
-                      <input type="hidden" name="hours" value="24">
+                          hx-swap="outerHTML"
+                          hx-disabled-elt="find button"
+                          data-confirm-title="Excluir alerta"
+                          data-confirm="Este alerta será removido da lista e não voltará a aparecer para esta ocorrência. Deseja excluir?"
+                          data-confirm-label="Excluir">
                       <input type="hidden" name="filter_status" value="{{$.AlertStatus}}">
                       <input type="hidden" name="filter_rule" value="{{$.AlertRule}}">
-                      <button class="button button--sm button--quiet" type="submit">Adiar 24h</button>
-                    </form>
-                    <form method="post" action="/alerts/{{.ID}}/resolve"
-                          hx-post="/alerts/{{.ID}}/resolve"
-                          hx-target="#alerts-panel"
-                          hx-swap="outerHTML">
-                      <input type="hidden" name="filter_status" value="{{$.AlertStatus}}">
-                      <input type="hidden" name="filter_rule" value="{{$.AlertRule}}">
-                      <button class="button button--sm" type="submit">Concluir</button>
+                      <button class="button button--sm button--quiet alert-actions__delete" type="submit" aria-label="Excluir alerta {{alertTypeLabel .RuleKey}}">Excluir</button>
                     </form>
                   {{end}}
                 </div>
@@ -58,6 +78,19 @@
         </tbody>
       </table>
     </div>
+    {{if or .AlertPage.HasPrev .AlertPage.HasNext}}
+      {{$rule := ""}}{{if .AlertRule}}{{$rule = printf "&rule_key=%s" .AlertRule}}{{end}}
+      {{$summary := printf "%d registros nesta página" (len .AlertPage.Items)}}{{if .AlertPage.HasNext}}{{$summary = printf "%s. Há mais resultados disponíveis." $summary}}{{end}}
+      {{template "table-pagination" (dict
+        "AriaLabel" "Paginação de alertas"
+        "Target" "#alerts-panel"
+        "Summary" $summary
+        "HasPrev" .AlertPage.HasPrev
+        "HasNext" .AlertPage.HasNext
+        "PrevURL" (printf "/alerts?status=%s%s&limit=%d&before=%s" .AlertStatus $rule .AlertPage.Limit .AlertPage.PrevCursor)
+        "NextURL" (printf "/alerts?status=%s%s&limit=%d&after=%s" .AlertStatus $rule .AlertPage.Limit .AlertPage.NextCursor)
+      )}}
+    {{end}}
   {{else}}
     <div class="empty">
       <strong>Nenhum alerta nesta situação</strong>
@@ -70,7 +103,7 @@
 {{define "alerts-panel-oob"}}
 {{template "alerts-panel" .}}
 {{if .OpenAlertCountUnknown}}
-  <span class="badge badge--count" id="nav-alert-badge" hx-swap-oob="outerHTML" title="Contagem indisponível">—</span>
+  <span class="badge badge--count" id="nav-alert-badge" hx-swap-oob="outerHTML" title="Contagem indisponível">?</span>
 {{else if gt .OpenAlertCount 0}}
   <span class="badge badge--count" id="nav-alert-badge" hx-swap-oob="outerHTML">{{.OpenAlertCount}}</span>
 {{else}}

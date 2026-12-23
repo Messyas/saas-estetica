@@ -304,8 +304,8 @@ func TestClientsPaginationSearchLazyAndAuthzHTTP(t *testing.T) {
 	if strings.Count(listBody, "data-client-row") != 25 {
 		t.Fatalf("expected 25 rows on default page, got %d", strings.Count(listBody, "data-client-row"))
 	}
-	if !strings.Contains(listBody, `<article class="client-card" data-client-row=`) {
-		t.Fatal("clients should render as compact cards")
+	if !strings.Contains(listBody, `<tr data-client-row=`) {
+		t.Fatal("clients should render as a standardized table")
 	}
 
 	// Invalid page size, sort, and cursor rejections.

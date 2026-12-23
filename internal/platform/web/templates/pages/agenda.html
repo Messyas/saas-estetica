@@ -6,16 +6,6 @@
   </div>
   {{if and (not .Demo) .AgendaDate}}
     <div class="page-header__actions">
-      <div class="button-group" role="group" aria-label="Navegação de data">
-        <a class="button button--sm" href="/appointments?view={{.AgendaView}}&amp;date={{.AgendaPrevDate}}&amp;professional_id={{.AgendaProfID}}">← Anterior</a>
-        <a class="button button--sm" href="/appointments?view={{.AgendaView}}&amp;date={{.AgendaToday}}&amp;professional_id={{.AgendaProfID}}">Hoje</a>
-        <a class="button button--sm" href="/appointments?view={{.AgendaView}}&amp;date={{.AgendaNextDate}}&amp;professional_id={{.AgendaProfID}}">Próximo →</a>
-      </div>
-      <div class="segmented" role="group" aria-label="Modo de visualização">
-        <a class="segmented__item" {{if eq .AgendaView "day"}}aria-current="page"{{end}} href="/appointments?view=day&amp;date={{.AgendaDate}}&amp;professional_id={{.AgendaProfID}}">Dia</a>
-        <a class="segmented__item" {{if eq .AgendaView "week"}}aria-current="page"{{end}} href="/appointments?view=week&amp;date={{.AgendaDate}}&amp;professional_id={{.AgendaProfID}}">Semana</a>
-        <a class="segmented__item" {{if eq .AgendaView "list"}}aria-current="page"{{end}} href="/appointments?view=list&amp;date={{.AgendaDate}}&amp;professional_id={{.AgendaProfID}}">Lista</a>
-      </div>
       {{if and (or .Roles.Owner .Roles.Operator) .Professionals .CatalogItems .AgendaClients}}
         <a class="button button--primary button--sm"
            href="/appointments/new?view={{.AgendaView}}&amp;date={{.AgendaDate}}&amp;professional_id={{.AgendaProfID}}"
@@ -64,10 +54,10 @@
     </div>
   {{else}}
     {{if .AgendaDate}}
-      <div class="table-toolbar">
+      <div id="agenda-toolbar" class="table-toolbar agenda-toolbar">
         <form id="agenda-filters" class="filter-bar" method="get" action="/appointments"
               hx-get="/appointments" hx-trigger="change, submit" hx-sync="this:replace"
-              hx-target="#agenda-results" hx-select="#agenda-results" hx-select-oob="#agenda-header" hx-swap="outerHTML" hx-replace-url="true">
+              hx-target="#agenda-results" hx-select="#agenda-results" hx-select-oob="#agenda-header,#agenda-toolbar" hx-swap="outerHTML" hx-replace-url="true">
           <input type="hidden" name="view" value="{{.AgendaView}}">
           <label class="field field--inline">Data
             <input type="date" name="date" value="{{.AgendaDate}}">
@@ -84,8 +74,26 @@
           {{end}}
           <button class="button button--sm button--quiet filter-submit" type="submit">Aplicar</button>
         </form>
+      <div class="agenda-summary" aria-label="Resumo do período">
+        <span class="agenda-summary__stat"><strong>{{.AgendaTotal}}</strong> previstos</span>
+        <span class="agenda-summary__stat"><strong>{{.AgendaAttended}}</strong> presentes</span>
+        <span class="agenda-summary__stat"><strong>{{.AgendaCompleted}}</strong> concluídos</span>
       </div>
+      <div class="cluster agenda-toolbar__navigation" hx-boost="true" hx-target="#agenda-results" hx-select="#agenda-results" hx-select-oob="#agenda-header,#agenda-toolbar" hx-swap="outerHTML" hx-push-url="true" hx-sync="#agenda-results:replace">
+      <div class="button-group" role="group" aria-label="Navegação de data">
+        <a class="button button--sm" href="/appointments?view={{.AgendaView}}&amp;date={{.AgendaPrevDate}}&amp;professional_id={{.AgendaProfID}}">← Anterior</a>
+        <a class="button button--sm" href="/appointments?view={{.AgendaView}}&amp;date={{.AgendaToday}}&amp;professional_id={{.AgendaProfID}}">Hoje</a>
+        <a class="button button--sm" href="/appointments?view={{.AgendaView}}&amp;date={{.AgendaNextDate}}&amp;professional_id={{.AgendaProfID}}">Próximo →</a>
+      </div>
+      <div class="segmented" role="group" aria-label="Modo de visualização">
+        <a class="segmented__item" {{if eq .AgendaView "day"}}aria-current="page"{{end}} href="/appointments?view=day&amp;date={{.AgendaDate}}&amp;professional_id={{.AgendaProfID}}">Dia</a>
+        <a class="segmented__item" {{if eq .AgendaView "week"}}aria-current="page"{{end}} href="/appointments?view=week&amp;date={{.AgendaDate}}&amp;professional_id={{.AgendaProfID}}">Semana</a>
+        <a class="segmented__item" {{if eq .AgendaView "list"}}aria-current="page"{{end}} href="/appointments?view=list&amp;date={{.AgendaDate}}&amp;professional_id={{.AgendaProfID}}">Lista</a>
+      </div>
+</div>
+</div>
     {{end}}
+
     {{template "agenda-results" .}}
   {{end}}
 </section>

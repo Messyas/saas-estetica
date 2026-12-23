@@ -174,7 +174,7 @@ func (s Store) Update(ctx context.Context, clinicID, actorID, id int64, in Campa
 	var current Campaign
 	err = tx.QueryRowContext(ctx, `SELECT status, starts_on::text, ends_on::text,
 		recurrence, COALESCE(recurrence_day,0), COALESCE(series_ends_on::text,'')
-		FROM campaigns WHERE clinic_id=$1 AND id=$2 FOR UPDATE`, clinicID, id).
+		FROM campaigns WHERE clinic_id=$1 AND id=$2 AND deleted_at IS NULL FOR UPDATE`, clinicID, id).
 		Scan(&current.Status, &current.StartsOn, &current.EndsOn, &current.Recurrence, &current.RecurrenceDay, &current.SeriesEndsOn)
 	if errors.Is(err, sql.ErrNoRows) {
 		return fault.New(fault.CodeResourceNotFound, op, 404, nil)
@@ -270,7 +270,7 @@ func (s Store) Transition(ctx context.Context, clinicID, actorID, id int64, toSt
 	defer func() { _ = tx.Rollback() }()
 
 	var cur string
-	err = tx.QueryRowContext(ctx, `SELECT status FROM campaigns WHERE clinic_id=$1 AND id=$2 FOR UPDATE`, clinicID, id).Scan(&cur)
+	err = tx.QueryRowContext(ctx, `SELECT status FROM campaigns WHERE clinic_id=$1 AND id=$2 AND deleted_at IS NULL FOR UPDATE`, clinicID, id).Scan(&cur)
 	if errors.Is(err, sql.ErrNoRows) {
 		return fault.New(fault.CodeResourceNotFound, op, 404, nil)
 	}
@@ -321,7 +321,7 @@ func (s Store) Get(ctx context.Context, clinicID, id int64) (Campaign, error) {
 		 FROM campaigns c
 		 LEFT JOIN professionals p ON p.clinic_id = c.clinic_id AND p.id = c.owner_professional_id
 		 LEFT JOIN message_templates mt ON mt.clinic_id = c.clinic_id AND mt.id = c.template_id
-		 WHERE c.clinic_id=$1 AND c.id=$2`,
+		 WHERE c.clinic_id=$1 AND c.id=$2 AND c.deleted_at IS NULL`,
 		clinicID, id,
 	).Scan(
 		&c.ID, &c.ClinicID, &c.Name, &c.Objective, &c.Status,
@@ -363,7 +363,7 @@ func (s Store) ListByYear(ctx context.Context, clinicID int64, year int) ([]Camp
 		 FROM campaigns c
 		 LEFT JOIN professionals p ON p.clinic_id = c.clinic_id AND p.id = c.owner_professional_id
 		 LEFT JOIN message_templates mt ON mt.clinic_id = c.clinic_id AND mt.id = c.template_id
-		 WHERE c.clinic_id=$1 AND c.starts_on <= $3 AND COALESCE(c.series_ends_on, c.ends_on) >= $2
+		 WHERE c.clinic_id=$1 AND c.deleted_at IS NULL AND c.starts_on <= $3 AND COALESCE(c.series_ends_on, c.ends_on) >= $2
 		 ORDER BY c.starts_on ASC, c.id ASC`,
 		clinicID, yStart, yEnd,
 	)
@@ -693,6 +693,7 @@ func (s Store) ProcessDueCampaigns(ctx context.Context, clinicID int64, tz strin
 		 FROM campaign_occurrences o
 		 JOIN campaigns c ON c.clinic_id = o.clinic_id AND c.id = o.campaign_id
 		 WHERE o.clinic_id = $1
+		   AND c.deleted_at IS NULL
 		   AND c.status IN ('scheduled', 'active')
 		   AND o.status IN ('scheduled', 'active')
 		   AND o.occurrence_date <= $2::date

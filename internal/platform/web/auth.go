@@ -22,26 +22,33 @@ func (a *app) cookie(w http.ResponseWriter, value string, age int) {
 	http.SetCookie(w, &http.Cookie{Name: "studio", Value: value, MaxAge: age, Path: "/", HttpOnly: true, Secure: a.secure, SameSite: http.SameSiteLaxMode})
 }
 func (a *app) login(w http.ResponseWriter, r *http.Request) {
+	loginError := func(issue *fault.Error) {
+		renderError(w, issue, view{Google: googleConfig() != nil, Mail: mailbox() != ""})
+	}
 	r.Body = http.MaxBytesReader(w, r.Body, 4096)
 	if r.ParseForm() != nil {
-		reject(w, fault.CodeInvalidForm, "auth.login", 400)
+		loginError(fault.New(fault.CodeInvalidForm, "auth.login", 400, nil))
 		return
 	}
 	email, p := identity.Normalize(r.PostForm.Get("email")), r.PostForm.Get("password")
 	ctx := r.Context()
-	if !a.allow(w, r, "login:"+email) {
+	if issue := a.checkAttempts(r, "login:"+email); issue != nil {
+		if issue.Status == http.StatusTooManyRequests {
+			rejected.Add(1)
+		}
+		loginError(issue)
 		return
 	}
 	select {
 	case a.slots <- true:
 		defer func() { <-a.slots }()
 	default:
-		unavailable(w, fault.CodeAuthCapacityExceeded, "auth.login", nil)
+		loginError(fault.New(fault.CodeAuthCapacityExceeded, "auth.login", 503, nil))
 		return
 	}
 	id, rev, salt, hash, err := a.store.Credentials(ctx, email)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		unavailable(w, fault.CodeDatabaseQueryFailed, "auth.lookup_account", err)
+		loginError(fault.New(fault.CodeDatabaseQueryFailed, "auth.lookup_account", 503, err))
 		return
 	}
 	if subtle.ConstantTimeCompare(identity.Derive(p, salt), hash) != 1 || err != nil {
@@ -50,7 +57,7 @@ func (a *app) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := a.store.ResetAttempts(ctx, identity.Digest("login:"+email)); err != nil {
-		unavailable(w, fault.CodeRateLimitResetFailed, "auth.login", err)
+		loginError(fault.New(fault.CodeRateLimitResetFailed, "auth.login", 503, err))
 		return
 	}
 	a.issue(w, r, id, rev)
@@ -85,17 +92,23 @@ func (a *app) issue(w http.ResponseWriter, r *http.Request, id, rev int64) {
 	http.Redirect(w, r, "/", 303)
 }
 func (a *app) allow(w http.ResponseWriter, r *http.Request, key string) bool {
-	ctx := r.Context()
-	n, err := a.store.IncrementAttempts(ctx, identity.Digest(key))
-	if err != nil {
-		unavailable(w, fault.CodeRateLimitUpdateFailed, "auth.rate_limit", err)
-		return false
-	}
-	if n > 5 {
-		reject(w, fault.CodeRateLimitExceeded, "auth.rate_limit", 429)
+	if issue := a.checkAttempts(r, key); issue != nil {
+		respond(w, issue)
 		return false
 	}
 	return true
+}
+
+func (a *app) checkAttempts(r *http.Request, key string) *fault.Error {
+	ctx := r.Context()
+	n, err := a.store.IncrementAttempts(ctx, identity.Digest(key))
+	if err != nil {
+		return fault.New(fault.CodeRateLimitUpdateFailed, "auth.rate_limit", 503, err)
+	}
+	if n > 5 {
+		return fault.New(fault.CodeRateLimitExceeded, "auth.rate_limit", 429, nil)
+	}
+	return nil
 }
 
 func (a *app) logout(w http.ResponseWriter, r *http.Request) {

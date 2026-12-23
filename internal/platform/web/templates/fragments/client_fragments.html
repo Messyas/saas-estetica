@@ -79,57 +79,86 @@
 {{end}}
 
 {{define "client-results-inner"}}
-  {{if or .ClientTrackingFilter.Query (and .ClientTrackingFilter.Activity (ne .ClientTrackingFilter.Activity "all")) (and .ClientTrackingFilter.Overdue (ne .ClientTrackingFilter.Overdue "all"))}}
+  {{if or .ClientTrackingFilter.Query (and .ClientTrackingFilter.Status (ne .ClientTrackingFilter.Status "active")) (and .ClientTrackingFilter.Activity (ne .ClientTrackingFilter.Activity "all")) (and .ClientTrackingFilter.Overdue (ne .ClientTrackingFilter.Overdue "all")) (and .ClientTrackingFilter.Contact (ne .ClientTrackingFilter.Contact "all")) (gt .ClientTrackingFilter.ProfessionalID 0)}}
     <div class="cluster" aria-label="Filtros ativos">
       {{if .ClientTrackingFilter.Query}}<a class="filter-chip" href="/clients">Busca ativa <span class="filter-chip__x" aria-hidden="true">×</span></a>{{end}}
-      {{if and .ClientTrackingFilter.Activity (ne .ClientTrackingFilter.Activity "all")}}<a class="filter-chip" href="/clients">Atividade filtrada <span class="filter-chip__x" aria-hidden="true">×</span></a>{{end}}
-      {{if and .ClientTrackingFilter.Overdue (ne .ClientTrackingFilter.Overdue "all")}}<a class="filter-chip" href="/clients">Com vencido <span class="filter-chip__x" aria-hidden="true">×</span></a>{{end}}
+      {{if and .ClientTrackingFilter.Status (ne .ClientTrackingFilter.Status "active")}}<a class="filter-chip" href="/clients">{{if eq .ClientTrackingFilter.Status "archived"}}Arquivados{{else}}Todos os cadastros{{end}} <span class="filter-chip__x" aria-hidden="true">×</span></a>{{end}}
+      {{if and .ClientTrackingFilter.Activity (ne .ClientTrackingFilter.Activity "all")}}<a class="filter-chip" href="/clients">{{clientActivityLabel .ClientTrackingFilter.Activity}} <span class="filter-chip__x" aria-hidden="true">×</span></a>{{end}}
+      {{if and .ClientTrackingFilter.Overdue (ne .ClientTrackingFilter.Overdue "all")}}<a class="filter-chip" href="/clients">Pagamento em atraso <span class="filter-chip__x" aria-hidden="true">×</span></a>{{end}}
+      {{if and .ClientTrackingFilter.Contact (ne .ClientTrackingFilter.Contact "all")}}<a class="filter-chip" href="/clients">{{clientContactLabel .ClientTrackingFilter.Contact}} <span class="filter-chip__x" aria-hidden="true">×</span></a>{{end}}
+      {{if gt .ClientTrackingFilter.ProfessionalID 0}}<a class="filter-chip" href="/clients">Profissional filtrada <span class="filter-chip__x" aria-hidden="true">×</span></a>{{end}}
     </div>
   {{end}}
   {{if .ClientTrackingRows}}
-    <div class="client-cards">
-      {{range .ClientTrackingRows}}
-        <article class="client-card" data-client-row="{{.ID}}" aria-labelledby="client-name-{{.ID}}">
-          <div class="client-card__identity">
-            <span class="avatar avatar--sm" aria-hidden="true">{{nameInitials .Name}}</span>
-            <div>
-              <h3 id="client-name-{{.ID}}"><bdi>{{.Name}}</bdi></h3>
-              {{if .PhoneE164}}<p><bdi>{{.PhoneE164}}</bdi></p>{{else if .Email}}<p><bdi>{{.Email}}</bdi></p>{{end}}
-            </div>
-            {{if not .Active}}<span class="badge" data-state="cancelled">Arquivado</span>{{end}}
-          </div>
-          <div class="cluster client-card__status">
-            {{if not $.ClientTracking.IsFuture}}
-              {{if .CameInMonth}}<span class="badge" data-state="confirmed">Compareceu</span>{{else if .NoShowInMonth}}<span class="badge" data-state="cancelled">Faltou</span>{{else}}<span class="badge badge--plain">Sem visita no mês</span>{{end}}
-              {{if .BoughtInMonth}}<span class="badge" data-state="info">Comprou</span>{{end}}
-            {{end}}
-            {{if ne .NextApptLabel "—"}}<span>Próxima reserva · {{.NextApptLabel}}</span>{{end}}
-          </div>
-          <div class="cluster client-card__actions">
-            <a class="button button--sm button--quiet" href="/clients/{{.ID}}"
-               data-focus-key="client-detail-{{.ID}}" hx-get="/clients/{{.ID}}/detail"
-               hx-target="#sheet-dialog [data-dialog-body]" hx-swap="innerHTML">Ver ficha</a>
-            {{if $.Roles.CanOperate}}
-              {{template "client-actions" (dict "ID" .ID "Name" .Name "Active" .Active "Query" "?from=list" "Key" (printf "client-row-%d" .ID))}}
-            {{end}}
-          </div>
-          <details class="client-card__details">
-            <summary>Detalhes</summary>
-            <dl>
-              {{if and .PhoneE164 .Email}}<div><dt>E-mail</dt><dd><bdi>{{.Email}}</bdi></dd></div>{{end}}
-              <div><dt>Última visita</dt><dd>{{.LastVisitLabel}}</dd></div>
+    <div class="data-table-wrap">
+      <table class="data-table">
+        <caption>Acompanhamento mensal de clientes</caption>
+        <thead>
+          <tr>
+            <th scope="col">Cliente</th>
+            <th scope="col">Situação no mês</th>
+            <th scope="col">Próxima reserva</th>
+            {{if or $.Roles.Owner $.Roles.Finance}}<th scope="col" class="data-table__num">Saldo aberto</th>{{end}}
+            <th scope="col" class="data-table__actions">Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .ClientTrackingRows}}
+            <tr data-client-row="{{.ID}}">
+              <td data-label="Cliente">
+                <div class="person-cell">
+                  <span class="avatar avatar--sm" aria-hidden="true">{{nameInitials .Name}}</span>
+                  <div class="table-cell-stack">
+                    <a class="data-table__primary" href="/clients/{{.ID}}"
+                       hx-get="/clients/{{.ID}}/detail"
+                       hx-target="#modal-dialog [data-dialog-body]"
+                       hx-swap="innerHTML"><bdi>{{.Name}}</bdi></a>
+                    {{if .PhoneE164}}
+                      <span class="data-table__sub tnum"><bdi>{{.PhoneE164}}</bdi></span>
+                    {{else if .Email}}
+                      <span class="data-table__sub"><bdi>{{.Email}}</bdi></span>
+                    {{end}}
+                  </div>
+                </div>
+              </td>
+              <td data-label="Situação no mês">
+                <div class="cluster">
+                  {{if not .Active}}<span class="badge" data-state="cancelled">Arquivado</span>{{end}}
+                  {{if $.ClientTracking.IsFuture}}
+                    <span class="badge badge--plain">Mês futuro</span>
+                  {{else}}
+                    {{if .CameInMonth}}<span class="badge" data-state="confirmed">Compareceu</span>{{else if .NoShowInMonth}}<span class="badge" data-state="cancelled">Faltou</span>{{else}}<span class="badge badge--plain">Sem visita</span>{{end}}
+                    {{if .BoughtInMonth}}<span class="badge" data-state="info">Comprou</span>{{end}}
+                  {{end}}
+                </div>
+              </td>
+              <td data-label="Próxima reserva" class="nowrap tnum">{{if ne .NextApptLabel "—"}}{{.NextApptLabel}}{{else}}<span class="data-table__sub">Sem agendamento</span>{{end}}</td>
               {{if or $.Roles.Owner $.Roles.Finance}}
-                <div><dt>Comprado no mês</dt><dd>{{if $.ClientTracking.IsFuture}}—{{else}}{{moneyBRL .PurchasedCents}}{{end}}</dd></div>
-                <div><dt>Saldo aberto</dt><dd>{{if $.ClientTracking.IsFuture}}—{{else}}{{moneyBRL .OpenBalanceCents}}{{end}}</dd></div>
-                {{if not $.ClientTracking.IsFuture}}
-                  {{if gt .OverdueCents 0}}<div><dt>Vencido</dt><dd class="kpi-cell__meta--danger">{{moneyBRL .OverdueCents}}</dd></div>{{end}}
-                  {{if gt .UpcomingCents 0}}<div><dt>A vencer</dt><dd>{{moneyBRL .UpcomingCents}}</dd></div>{{end}}
-                {{end}}
+                <td data-label="Saldo aberto" class="data-table__num">
+                  {{if $.ClientTracking.IsFuture}}
+                    <span class="data-table__sub">Indisponível</span>
+                  {{else}}
+                    <div class="table-cell-stack">
+                      <span class="tnum">{{moneyBRL .OpenBalanceCents}}</span>
+                      {{if gt .OverdueCents 0}}<span class="data-table__sub kpi-cell__meta--danger">Vencido: {{moneyBRL .OverdueCents}}</span>{{end}}
+                    </div>
+                  {{end}}
+                </td>
               {{end}}
-            </dl>
-          </details>
-        </article>
-      {{end}}
+              <td data-label="Ações" class="data-table__actions">
+                <div class="cluster table-actions">
+                  <a class="button button--sm button--quiet" href="/clients/{{.ID}}"
+                     data-focus-key="client-detail-{{.ID}}" hx-get="/clients/{{.ID}}/detail"
+                     hx-target="#modal-dialog [data-dialog-body]" hx-swap="innerHTML">Ver ficha</a>
+                  {{if $.Roles.CanOperate}}
+                    {{template "client-actions" (dict "ID" .ID "Name" .Name "Active" .Active "Query" "?from=list" "Key" (printf "client-row-%d" .ID))}}
+                  {{end}}
+                </div>
+              </td>
+            </tr>
+          {{end}}
+        </tbody>
+      </table>
     </div>
     {{template "pagination" .}}
   {{else}}

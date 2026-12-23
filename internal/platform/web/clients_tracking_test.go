@@ -112,6 +112,18 @@ func TestClientsMonthlyTrackingHTTPAndRoleGating(t *testing.T) {
 	if search.Code != 200 || !strings.Contains(search.Body.String(), "Maria Buyer") {
 		t.Fatalf("POST search failed: code=%d", search.Code)
 	}
+	historySearch := webReq(h, "POST", "/clients/search", url.Values{"q": {"Maria"}, "month": {curMonth}}, cA, true)
+	historyID := historySearch.Header().Get("X-Client-Search-History")
+	if historySearch.Code != 200 || historyID == "" || strings.Contains(historyID, "Maria") {
+		t.Fatal("expected a confidential search history token")
+	}
+	restore := url.Values{"history_id": {historyID}, "month": {curMonth}}
+	if w := webReq(h, "POST", "/clients/search", restore, cA, true); w.Code != 200 || !strings.Contains(w.Body.String(), "Maria Buyer") {
+		t.Fatalf("search history could not be restored: %d", w.Code)
+	}
+	if w := webReq(h, "POST", "/clients/search", restore, cB, true); w.Code != 400 {
+		t.Fatalf("foreign session accepted search history: %d", w.Code)
+	}
 
 	// Clinic B does not see Clinic A client.
 	bResp := webReq(h, "GET", "/clients?month="+curMonth, nil, cB, false)

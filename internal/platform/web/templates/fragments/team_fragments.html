@@ -34,7 +34,7 @@
                 </span>
               </td>
               <td data-label="Ações" class="data-table__actions">
-                <div class="team-actions">
+                <div class="cluster table-actions">
                   <a class="button button--sm button--quiet"
                      href="/team/{{.AccountID}}/roles"
                      data-focus-key="member-edit-{{.AccountID}}" aria-label="Editar permissões de {{.Email}}"
@@ -47,7 +47,7 @@
                         data-confirm-title="{{if .Active}}Remover acesso{{else}}Reativar acesso{{end}}"
                         data-confirm="{{if .Active}}Deseja remover o acesso de {{.Email}} nesta clínica?{{else}}Deseja reativar o acesso de {{.Email}} nesta clínica?{{end}}"
                         data-confirm-label="{{if .Active}}Remover{{else}}Reativar{{end}}">
-                    <button type="submit" aria-label="{{if .Active}}Remover acesso de {{.Email}}{{else}}Reativar acesso de {{.Email}}{{end}}" class="button button--sm button--quiet{{if .Active}} team-actions__remove{{end}}">
+                    <button type="submit" aria-label="{{if .Active}}Remover acesso de {{.Email}}{{else}}Reativar acesso de {{.Email}}{{end}}" class="button button--sm button--quiet{{if .Active}} table-actions__delete{{end}}">
                       {{if .Active}}Remover acesso{{else}}Reativar{{end}}
                     </button>
                   </form>
@@ -80,7 +80,7 @@
              {{if .TeamEmailError}}aria-invalid="true" aria-describedby="team-email-error"{{else}}autofocus{{end}}>
       {{if .TeamEmailError}}<span id="team-email-error" class="field__error" role="alert">{{.TeamEmailError}}</span>{{end}}
     </label>
-    <label class="field" for="team-password">Senha inicial · pelo menos 15 caracteres
+    <label class="field" for="team-password">Senha inicial (pelo menos 15 caracteres)
       <input id="team-password" type="password" name="password" autocomplete="new-password" minlength="15" required
              {{if .TeamPasswordError}}aria-invalid="true" aria-describedby="team-password-error"{{end}}>
 

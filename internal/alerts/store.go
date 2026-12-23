@@ -82,7 +82,7 @@ func (s Store) ResolveByOccurrence(ctx context.Context, clinicID int64, ruleKey,
 	_, err := s.db.ExecContext(
 		ctx,
 		`UPDATE alerts SET status='resolved', resolved_at=$4, resolved_reason=$5, updated_at=$4
-		 WHERE clinic_id=$1 AND rule_key=$2 AND occurrence_key=$3 AND status <> 'resolved'`,
+		 WHERE clinic_id=$1 AND rule_key=$2 AND occurrence_key=$3 AND status <> 'resolved' AND deleted_at IS NULL`,
 		clinicID, ruleKey, occurrenceKey, now, reason,
 	)
 	return err
@@ -97,7 +97,7 @@ func (s Store) Snooze(ctx context.Context, clinicID, actorID, id int64, until ti
 	res, err := s.db.ExecContext(
 		ctx,
 		`UPDATE alerts SET status='snoozed', snoozed_until=$3, read_at=COALESCE(read_at,$4), updated_at=$4
-		 WHERE clinic_id=$1 AND id=$2 AND status <> 'resolved'`,
+		 WHERE clinic_id=$1 AND id=$2 AND status <> 'resolved' AND deleted_at IS NULL`,
 		clinicID, id, until.UTC(), now,
 	)
 	if err != nil {
@@ -126,7 +126,7 @@ func (s Store) Resolve(ctx context.Context, clinicID, actorID, id int64, reason 
 	res, err := s.db.ExecContext(
 		ctx,
 		`UPDATE alerts SET status='resolved', resolved_at=$3, resolved_reason=$4, read_at=COALESCE(read_at,$3), updated_at=$3
-		 WHERE clinic_id=$1 AND id=$2`,
+		 WHERE clinic_id=$1 AND id=$2 AND deleted_at IS NULL`,
 		clinicID, id, now, reason,
 	)
 	if err != nil {
@@ -145,13 +145,48 @@ func (s Store) Resolve(ctx context.Context, clinicID, actorID, id int64, reason 
 	return nil
 }
 
+// Delete soft-deletes an alert so it disappears from clinic listings and counts
+// without letting subsequent EvaluateClinic ticks recreate the same occurrence.
+func (s Store) Delete(ctx context.Context, clinicID, actorID, id int64) error {
+	const op = "alerts.delete"
+	now := s.now().UTC()
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fault.New(fault.CodeTransactionBeginFailed, op, 503, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	res, err := tx.ExecContext(
+		ctx,
+		`UPDATE alerts SET deleted_at=$3, read_at=COALESCE(read_at,$3), updated_at=$3
+		 WHERE clinic_id=$1 AND id=$2 AND deleted_at IS NULL`,
+		clinicID, id, now,
+	)
+	if err != nil {
+		return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+	}
+	if n == 0 {
+		return fault.New(fault.CodeAlertNotFound, op, 404, nil)
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO audit_events(clinic_id, actor_account_id, action, resource_type, resource_id) VALUES($1,$2,'alert.deleted','alert',$3)`, clinicID, nullableInt64(actorID), id); err != nil {
+		return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fault.New(fault.CodeTransactionCommitFailed, op, 503, err)
+	}
+	return nil
+}
+
 func (s Store) CountOpen(ctx context.Context, clinicID int64) (int, error) {
 	now := s.now().UTC()
 	var n int
 	err := s.db.QueryRowContext(
 		ctx,
 		`SELECT COUNT(*) FROM alerts
-		 WHERE clinic_id=$1 AND (status='open' OR (status='snoozed' AND snoozed_until <= $2))`,
+		 WHERE clinic_id=$1 AND deleted_at IS NULL AND (status='open' OR (status='snoozed' AND snoozed_until <= $2))`,
 		clinicID, now,
 	).Scan(&n)
 	return n, err
@@ -171,7 +206,7 @@ func (s Store) EvaluateClinic(ctx context.Context, clinicID int64, tz string, no
 	var errs []error
 
 	// Reopen expired snoozed alerts.
-	if _, err := s.db.ExecContext(ctx, `UPDATE alerts SET status='open', updated_at=$2 WHERE clinic_id=$1 AND status='snoozed' AND snoozed_until <= $2`, clinicID, nowUTC); err != nil {
+	if _, err := s.db.ExecContext(ctx, `UPDATE alerts SET status='open', updated_at=$2 WHERE clinic_id=$1 AND deleted_at IS NULL AND status='snoozed' AND snoozed_until <= $2`, clinicID, nowUTC); err != nil {
 		errs = append(errs, err)
 	}
 
@@ -199,6 +234,7 @@ func (s Store) EvaluateClinic(ctx context.Context, clinicID int64, tz string, no
 		 WHERE a.clinic_id = $1
 		   AND a.rule_key = $2
 		   AND a.status <> 'resolved'
+		   AND a.deleted_at IS NULL
 		   AND NOT EXISTS (
 		     SELECT 1
 		     FROM installments i
@@ -328,7 +364,7 @@ func (s Store) ListPage(ctx context.Context, codec pagination.Codec, clinicID in
 		}
 	}
 	args := []any{clinicID}
-	where := []string{"clinic_id = $1"}
+	where := []string{"clinic_id = $1", "deleted_at IS NULL"}
 	if status != "all" {
 		args = append(args, status)
 		where = append(where, fmt.Sprintf("status = $%d", len(args)))

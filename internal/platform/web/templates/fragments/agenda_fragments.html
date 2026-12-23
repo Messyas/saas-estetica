@@ -1,11 +1,4 @@
 {{define "agenda-results-body"}}
-  {{if .AgendaDate}}
-    <div class="agenda-summary" aria-label="Resumo do período">
-      <span class="agenda-summary__stat"><strong>{{.AgendaTotal}}</strong> previstos</span>
-      <span class="agenda-summary__stat"><strong>{{.AgendaAttended}}</strong> presentes</span>
-      <span class="agenda-summary__stat"><strong>{{.AgendaCompleted}}</strong> concluídos</span>
-    </div>
-  {{end}}
   {{if and (eq .AgendaView "day") .AgendaDay.Columns}}
     <div class="cal-desktop">
       <div class="cal-scroll" aria-label="Grade horária por profissional">
@@ -47,7 +40,7 @@
                 {{end}}
               {{end}}
               {{range $col.Blocks}}
-                <a class="cal-event{{if lt .HeightPx 62}} cal-event--compact{{end}}" aria-label="{{.TimeLabel}} · {{.ClientName}} · {{.ServiceName}} · {{stateLabel .Status}}"
+                <a class="cal-event{{if lt .HeightPx 62}} cal-event--compact{{end}}" aria-label="{{.TimeLabel}}, {{.ClientName}}, {{.ServiceName}}, {{stateLabel .Status}}"
                    data-appointment-row="{{.ID}}"
                    data-state="{{.Status}}"
                    data-top-px="{{.TopPx}}"
@@ -62,7 +55,7 @@
                    hx-swap="innerHTML">
                   <span class="cal-event__time">{{.TimeLabel}}</span>
                   <span class="cal-event__client"><bdi>{{.ClientName}}</bdi></span>
-                  <span class="cal-event__service"><bdi>{{.ServiceName}}</bdi> · {{stateLabel .Status}}</span>
+                  <span class="cal-event__service"><bdi>{{.ServiceName}}</bdi>, {{stateLabel .Status}}</span>
                 </a>
               {{end}}
             </div>
@@ -71,7 +64,7 @@
       </div>
     </div>
 
-    <div class="cal-mobile">
+    <div class="cal-mobile" hx-boost="true" hx-target="#agenda-results" hx-select="#agenda-results" hx-select-oob="#agenda-header,#agenda-toolbar" hx-swap="outerHTML" hx-push-url="true" hx-sync="#agenda-results:replace">
       {{if gt (len .Professionals) 1}}
         <div class="cal-prof-pills" aria-label="Filtrar por profissional">
           <a class="button button--xs{{if eq .AgendaProfID 0}} button--primary{{else}} button--quiet{{end}}"
@@ -93,7 +86,7 @@
               <span class="cal-mobile-card__time">{{.TimeLabel}}</span>
               <span class="cal-mobile-card__info">
                 <span class="cal-mobile-card__client"><bdi>{{.ClientName}}</bdi></span>
-                <span class="cal-mobile-card__sub"><bdi>{{.ServiceName}}</bdi> · <bdi>{{.ProfessionalName}}</bdi></span>
+                <span class="cal-mobile-card__sub"><bdi>{{.ServiceName}}</bdi> com <bdi>{{.ProfessionalName}}</bdi></span>
               </span>
               <span class="badge" data-state="{{.Status}}">{{stateLabel .Status}}</span>
             </a>
@@ -114,7 +107,7 @@
     </div>
 
   {{else if and (eq .AgendaView "week") .AgendaWeek.Days}}
-    <div class="cal-week" aria-label="Agenda da semana">
+    <div class="cal-week" aria-label="Agenda da semana" hx-boost="true" hx-target="#agenda-results" hx-select="#agenda-results" hx-select-oob="#agenda-header,#agenda-toolbar" hx-swap="outerHTML" hx-push-url="true" hx-sync="#agenda-results:replace">
       {{range .AgendaWeek.Days}}
         <div class="cal-week__day">
           <div class="cal-week__head{{if .IsToday}} cal-week__head--today{{end}}">
@@ -124,7 +117,7 @@
           <div class="cal-week__body">
             {{if .Items}}
               {{range .Items}}
-                <a class="cal-event" aria-label="{{.TimeLabel}} · {{.ClientName}} · {{.ServiceName}} · {{stateLabel .Status}}" data-appointment-row="{{.ID}}" data-state="{{.Status}}"
+                <a class="cal-event" aria-label="{{.TimeLabel}}, {{.ClientName}}, {{.ServiceName}}, {{stateLabel .Status}}" data-appointment-row="{{.ID}}" data-state="{{.Status}}"
                    href="/appointments/{{.ID}}"
                    data-focus-key="appt-detail-{{.ID}}"
                    hx-get="/appointments/{{.ID}}/detail?view={{$.AgendaView}}&amp;date={{$.AgendaDate}}&amp;professional_id={{$.AgendaProfID}}"
@@ -132,7 +125,7 @@
                    hx-swap="innerHTML">
                   <span class="cal-event__time">{{.TimeLabel}}</span>
                   <span class="cal-event__client"><bdi>{{.ClientName}}</bdi></span>
-                  <span class="cal-event__service"><bdi>{{.ServiceName}}</bdi> · <bdi>{{.ProfessionalName}}</bdi></span>
+                  <span class="cal-event__service"><bdi>{{.ServiceName}}</bdi> com <bdi>{{.ProfessionalName}}</bdi></span>
                 </a>
               {{end}}
             {{else}}
@@ -166,7 +159,7 @@
               <td data-label="Profissional"><bdi>{{.ProfessionalName}}</bdi></td>
               <td data-label="Situação"><span class="badge" data-state="{{.Status}}">{{stateLabel .Status}}</span></td>
               <td data-label="Ações" class="data-table__actions">
-                <div class="cluster agenda-actions">
+                <div class="cluster table-actions">
                 <a class="button button--sm button--quiet" href="/appointments/{{.ID}}"
                    data-focus-key="appt-detail-{{.ID}}"
                    hx-get="/appointments/{{.ID}}/detail?view={{$.AgendaView}}&amp;date={{$.AgendaDate}}&amp;professional_id={{$.AgendaProfID}}"

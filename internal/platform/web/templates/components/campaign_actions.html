@@ -1,14 +1,57 @@
 {{define "campaign-action-page"}}
 <div class="page-header">
   <div class="page-header__titles">
-    <small><a href="{{.CampaignReturn}}">← Voltar</a></small>
-    <h1>{{if eq .CampaignAction "edit"}}Editar campanha{{else}}Descartar rascunho{{end}}</h1>
+    <small><a href="{{.CampaignReturn}}">← Voltar para campanhas</a></small>
+    <h1>{{if eq .CampaignAction "edit"}}Editar campanha{{else if eq .CampaignAction "delete"}}Excluir campanha{{else}}Excluir rascunho{{end}}</h1>
   </div>
 </div>
 {{template "feedback" .}}
 <section class="panel stack">
   {{if eq .CampaignAction "edit"}}
-      <form class="form form--wide" method="post" action="/campaigns/{{.Campaign.ID}}/edit{{if .CampaignYear}}?year={{.CampaignYear}}{{end}}">
+    {{template "campaign-edit-form" .}}
+  {{else if eq .CampaignAction "delete"}}
+    {{template "campaign-delete-form" .}}
+  {{else}}
+    {{template "campaign-discard-form" .}}
+  {{end}}
+</section>
+{{end}}
+
+{{define "campaign-delete-form"}}
+  {{$path := printf "/campaigns/%d/delete" .Campaign.ID}}
+  {{if .CampaignYear}}{{$path = printf "%s?year=%d" $path .CampaignYear}}{{end}}
+  <div class="stack" data-dialog-title="Excluir campanha">
+    <p>A campanha <strong><bdi>{{.Campaign.Name}}</bdi></strong> sairá da listagem. Tarefas pendentes e e-mails na fila serão cancelados. Vendas, agendamentos e histórico de contatos serão preservados.</p>
+    <form method="post" action="{{$path}}" {{if not .Standalone}}hx-post="{{$path}}"
+          hx-target="#modal-dialog [data-dialog-body]" hx-disabled-elt="find button[type=submit]"{{end}}>
+      <div class="dialog__footer">
+        {{if .Standalone}}<a class="button button--quiet" href="{{.CampaignReturn}}">Cancelar</a>
+        {{else}}<button class="button button--quiet" type="button" data-dialog-close autofocus>Cancelar</button>{{end}}
+        <button class="button button--danger" type="submit">Excluir campanha</button>
+      </div>
+    </form>
+  </div>
+{{end}}
+
+{{define "campaign-discard-form"}}
+  {{$path := printf "/campaigns/%d/discard" .Campaign.ID}}
+  {{if .CampaignYear}}{{$path = printf "%s?year=%d" $path .CampaignYear}}{{end}}
+  <div class="stack" data-dialog-title="Excluir rascunho">
+    <p>O rascunho <strong><bdi>{{.Campaign.Name}}</bdi></strong> será removido permanentemente.</p>
+    <form method="post" action="{{$path}}" {{if not .Standalone}}hx-post="{{$path}}"
+          hx-target="#modal-dialog [data-dialog-body]" hx-disabled-elt="find button[type=submit]"{{end}}>
+      <div class="dialog__footer">
+        {{if .Standalone}}<a class="button button--quiet" href="{{.CampaignReturn}}">Cancelar</a>
+        {{else}}<button class="button button--quiet" type="button" data-dialog-close autofocus>Cancelar</button>{{end}}
+        <button class="button button--danger" type="submit">Excluir rascunho</button>
+      </div>
+    </form>
+  </div>
+{{end}}
+
+{{define "campaign-edit-form"}}
+<div class="stack" data-dialog-title="Editar campanha">{{template "feedback" .}}
+<form class="form form--wide" method="post" {{if not .Standalone}}hx-post="/campaigns/{{.Campaign.ID}}/edit?year={{.CampaignYear}}" hx-target="#modal-dialog [data-dialog-body]" hx-swap="innerHTML"{{end}} action="/campaigns/{{.Campaign.ID}}/edit{{if .CampaignYear}}?year={{.CampaignYear}}{{end}}">
         <label class="field">Nome
           <input name="name" value="{{.Campaign.Name}}" required maxlength="160">
         </label>
@@ -77,28 +120,9 @@
           {{end}}
         </div>
         <div class="dialog__footer">
-          <a class="button button--quiet" href="{{.CampaignReturn}}">Cancelar</a>
+          {{if .Standalone}}<a class="button button--quiet" href="{{.CampaignReturn}}">Cancelar</a>{{else}}<button type="button" class="button button--quiet" data-dialog-close>Cancelar</button>{{end}}
           <button class="button button--primary" type="submit">Salvar alterações</button>
         </div>
       </form>
-  {{else}}
-    {{template "campaign-discard-form" .}}
-  {{end}}
-</section>
-{{end}}
-
-{{define "campaign-discard-form"}}
-  {{$path := printf "/campaigns/%d/discard" .Campaign.ID}}
-  {{if .CampaignYear}}{{$path = printf "%s?year=%d" $path .CampaignYear}}{{end}}
-  <div class="stack" data-dialog-title="Descartar rascunho">
-    <p>O rascunho <strong><bdi>{{.Campaign.Name}}</bdi></strong> será removido permanentemente.</p>
-    <form method="post" action="{{$path}}" {{if not .Standalone}}hx-post="{{$path}}"
-          hx-target="#modal-dialog [data-dialog-body]" hx-disabled-elt="find button[type=submit]"{{end}}>
-      <div class="dialog__footer">
-        {{if .Standalone}}<a class="button button--quiet" href="{{.CampaignReturn}}">Cancelar</a>
-        {{else}}<button class="button button--quiet" type="button" data-dialog-close autofocus>Cancelar</button>{{end}}
-        <button class="button button--danger" type="submit">Descartar rascunho</button>
-      </div>
-    </form>
-  </div>
+</div>
 {{end}}

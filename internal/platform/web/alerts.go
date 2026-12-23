@@ -8,11 +8,122 @@ import (
 	"time"
 
 	"estetica/internal/alerts"
+	"estetica/internal/dashboard"
 	"estetica/internal/identity"
 	"estetica/internal/messaging"
 	"estetica/internal/platform/fault"
 	"estetica/internal/platform/pagination"
 )
+
+func safeAlertStatus(raw string) string {
+	switch strings.TrimSpace(raw) {
+	case alerts.StatusOpen, alerts.StatusSnoozed, alerts.StatusResolved:
+		return strings.TrimSpace(raw)
+	default:
+		return alerts.StatusOpen
+	}
+}
+
+// alertTypeLabel maps internal rule keys to concise, user-facing pt-BR alert types.
+func alertTypeLabel(ruleKey string) string {
+	switch ruleKey {
+	case alerts.RuleReturnDue:
+		return "Retorno"
+	case alerts.RuleNoShow:
+		return "Falta"
+	case alerts.RuleNoBuyMonth:
+		return "Sem compra"
+	case alerts.RulePaymentOverdue:
+		return "Cobrança"
+	case alerts.RuleCampaignTaskOpen:
+		return "Campanha"
+	case alerts.RuleMissingEmail, alerts.RuleEmailFailed, alerts.RuleEmailUnknown:
+		return "E-mail"
+	default:
+		return "Operacional"
+	}
+}
+
+func alertStatusLabel(status string) string {
+	switch status {
+	case alerts.StatusOpen:
+		return "Aberto"
+	case alerts.StatusSnoozed:
+		return "Adiado"
+	case alerts.StatusResolved:
+		return "Resolvido"
+	default:
+		return "Indisponível"
+	}
+}
+
+func alertActionHref(al alerts.Alert) string {
+	switch al.EntityType {
+	case "client":
+		if al.EntityID > 0 {
+			return "/clients/" + strconv.FormatInt(al.EntityID, 10)
+		}
+		return "/clients"
+	case "appointment":
+		if al.EntityID > 0 {
+			return "/appointments/" + strconv.FormatInt(al.EntityID, 10)
+		}
+		return "/"
+	case "month":
+		return "/clients?activity=no_buy"
+	case "campaign_tasks":
+		return "/campaigns"
+	case "installment":
+		return "/billing"
+	case "email_outbox", "notification_rule":
+		return "/notifications"
+	default:
+		return ""
+	}
+}
+
+func alertActionLabel(al alerts.Alert) string {
+	switch al.EntityType {
+	case "client":
+		if al.EntityID > 0 {
+			return "Abrir ficha"
+		}
+		return "Ver clientes"
+	case "appointment":
+		if al.EntityID > 0 {
+			return "Abrir horário"
+		}
+		return "Ver agenda"
+	case "month":
+		return "Ver clientes"
+	case "campaign_tasks":
+		return "Ver campanhas"
+	case "installment":
+		return "Ver financeiro"
+	case "email_outbox":
+		return "Ver fila"
+	case "notification_rule":
+		return "Ver regras"
+	default:
+		return ""
+	}
+}
+
+func alertMeta(tz string, al alerts.Alert) string {
+	loc := dashboard.LoadLocation(tz)
+	switch {
+	case al.Status == alerts.StatusSnoozed && al.SnoozedUntil != nil:
+		return "Adiado até " + al.SnoozedUntil.In(loc).Format("02/01 15:04")
+	case al.Status == alerts.StatusResolved && al.ResolvedAt != nil:
+		return "Concluído em " + al.ResolvedAt.In(loc).Format("02/01/2006")
+	case al.DueAt != nil:
+		return "Prazo: " + al.DueAt.In(loc).Format("02/01/2006")
+	case !al.CreatedAt.IsZero():
+		return "Registrado em " + al.CreatedAt.In(loc).Format("02/01/2006")
+	default:
+		return ""
+	}
+}
 
 func (a *app) alertsPage(w http.ResponseWriter, r *http.Request) {
 	account, ok := a.requireClinic(w, r)
@@ -65,6 +176,7 @@ func (a *app) alertsPage(w http.ResponseWriter, r *http.Request) {
 	v.AlertPage = page
 	v.AlertStatus = status
 	v.AlertRule = strings.TrimSpace(q.Get("rule_key"))
+	v.AlertTimezone = account.Timezone
 	render(w, http.StatusOK, v)
 }
 
@@ -83,6 +195,7 @@ func (a *app) renderAlertsPanelOOB(w http.ResponseWriter, r *http.Request, accou
 	v.AlertPage = page
 	v.AlertStatus = status
 	v.AlertRule = rule
+	v.AlertTimezone = account.Timezone
 	setHXTriggerAfterSwap(w, false, toast, "success")
 	renderFragment(w, http.StatusOK, "alerts-panel-oob", v)
 }
@@ -118,15 +231,12 @@ func (a *app) alertSnooze(w http.ResponseWriter, r *http.Request) {
 		unavailable(w, fault.CodeDatabaseQueryFailed, "alerts.snooze", err)
 		return
 	}
+	status := safeAlertStatus(r.PostForm.Get("filter_status"))
 	if isHTMX {
-		status := strings.TrimSpace(r.PostForm.Get("filter_status"))
-		if status == "" {
-			status = "open"
-		}
 		a.renderAlertsPanelOOB(w, r, account, status, strings.TrimSpace(r.PostForm.Get("filter_rule")), "Alerta adiado por 24h.")
 		return
 	}
-	http.Redirect(w, r, "/alerts", http.StatusSeeOther)
+	http.Redirect(w, r, "/alerts?status="+status, http.StatusSeeOther)
 }
 
 func (a *app) alertResolve(w http.ResponseWriter, r *http.Request) {
@@ -154,15 +264,45 @@ func (a *app) alertResolve(w http.ResponseWriter, r *http.Request) {
 		unavailable(w, fault.CodeDatabaseQueryFailed, "alerts.resolve", err)
 		return
 	}
+	status := safeAlertStatus(r.PostForm.Get("filter_status"))
 	if isHTMX {
-		status := strings.TrimSpace(r.PostForm.Get("filter_status"))
-		if status == "" {
-			status = "open"
-		}
 		a.renderAlertsPanelOOB(w, r, account, status, strings.TrimSpace(r.PostForm.Get("filter_rule")), "Alerta concluído.")
 		return
 	}
-	http.Redirect(w, r, "/alerts", http.StatusSeeOther)
+	http.Redirect(w, r, "/alerts?status="+status, http.StatusSeeOther)
+}
+
+func (a *app) alertDelete(w http.ResponseWriter, r *http.Request) {
+	account, ok := a.requireClinicRole(w, r, "alerts.delete", identity.Roles.CanOperate)
+	if !ok {
+		return
+	}
+	isHTMX := r.Header.Get("HX-Request") == "true"
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		reject(w, fault.CodeInvalidForm, "alerts.delete", http.StatusBadRequest)
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 1024)
+	if err := r.ParseForm(); err != nil {
+		reject(w, fault.CodeInvalidForm, "alerts.delete", http.StatusBadRequest)
+		return
+	}
+	if err := a.alerts.Delete(r.Context(), account.ClinicID, account.AccountID, id); err != nil {
+		var fe *fault.Error
+		if errors.As(err, &fe) {
+			respond(w, fe)
+			return
+		}
+		unavailable(w, fault.CodeDatabaseQueryFailed, "alerts.delete", err)
+		return
+	}
+	status := safeAlertStatus(r.PostForm.Get("filter_status"))
+	if isHTMX {
+		a.renderAlertsPanelOOB(w, r, account, status, strings.TrimSpace(r.PostForm.Get("filter_rule")), "Alerta excluído.")
+		return
+	}
+	http.Redirect(w, r, "/alerts?status="+status, http.StatusSeeOther)
 }
 
 func (a *app) notificationsPage(w http.ResponseWriter, r *http.Request) {

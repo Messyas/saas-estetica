@@ -1,8 +1,18 @@
 {{define "account"}}
-<h1>Minha conta</h1>
+<div class="page-header"><div class="page-header__titles"><h1>Minha conta</h1><p>Gerencie seus dados, a aparência e a segurança da conta.</p></div></div>
+<section class="panel stack" aria-labelledby="appearance-heading" data-accent-options hidden>
+  <div><h2 id="appearance-heading">Aparência</h2><p>Escolha a cor de destaque para este navegador.</p></div>
+  <fieldset class="accent-options">
+    <legend>Cor de destaque</legend>
+    <label><input type="radio" name="accent" value="lime"><span class="accent-options__swatch" data-swatch="lime"></span><span>Verde</span></label>
+    <label><input type="radio" name="accent" value="blue"><span class="accent-options__swatch" data-swatch="blue"></span><span>Azul</span></label>
+    <label><input type="radio" name="accent" value="pink"><span class="accent-options__swatch" data-swatch="pink"></span><span>Rosa</span></label>
+    <label><input type="radio" name="accent" value="yellow"><span class="accent-options__swatch" data-swatch="yellow"></span><span>Amarelo</span></label>
+  </fieldset>
+</section>
 <section class="panel panel--section stack">
   <h2>Dados de acesso</h2>
-  <p><bdi>{{.Email}}</bdi>{{if .Clinic}} · <bdi>{{.Clinic}}</bdi>{{end}}</p>
+  <p><strong><bdi>{{.Email}}</bdi></strong>{{if .Clinic}} · <bdi>{{.Clinic}}</bdi>{{end}}</p>
   {{if .Verified}}
     <p>E-mail confirmado</p>
   {{else if .Mail}}
@@ -32,7 +42,7 @@
 {{end}}
 <section class="panel panel--section stack">
   <h2>Segurança</h2>
-  <p>Verificação em duas etapas · {{if .MFA}}Ativa{{else}}Inativa{{end}}</p>
+  <p>Verificação em duas etapas: {{if .MFA}}Ativa{{else}}Inativa{{end}}</p>
   {{if not .Ready}}<p>O autenticador precisa ser configurado no servidor.</p>{{end}}
   {{if .Ready}}
     <details class="disclosure">

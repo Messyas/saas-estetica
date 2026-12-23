@@ -127,6 +127,74 @@
   }
 }
 
+.sale-discount-row {
+  display: flex;
+  align-items: stretch;
+  gap: var(--xs);
+
+  > input {
+    flex: 1 1 auto;
+  }
+
+  .sale-unit-toggle {
+    align-items: stretch;
+
+    .segmented__item {
+      min-height: 0;
+    }
+  }
+}
+
+.sale-unit-toggle,
+.sale-timing-toggle {
+  flex: 0 0 auto;
+
+  .segmented__item {
+    cursor: pointer;
+
+    &:has(input:checked) {
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--line);
+      box-shadow: var(--shadow-xs);
+    }
+
+    &:has(input:focus-visible) {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+  }
+}
+
+.sale-payment-group {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: var(--sm) var(--md) var(--md);
+  margin: 0;
+  display: grid;
+  gap: var(--sm);
+  min-width: 0;
+
+  &__legend {
+    padding-inline: var(--xs);
+    font-size: var(--micro);
+    font-weight: 600;
+    color: var(--text);
+  }
+}
+
+.sale-timing-toggle {
+  justify-self: start;
+}
+
+.sale-form:has(input[name="payment_timing"][value="paid_now"]:checked) .sale-credit-fields {
+  display: none;
+}
+
+.sale-form:has(input[name="payment_timing"][value="credit"]:checked) .sale-paid-fields {
+  display: none;
+}
+
 .checkbox-row {
   display: flex;
   align-items: center;

@@ -18,7 +18,7 @@ func TestClinicFinancialSummarySeparatesPeriods(t *testing.T) {
 		t.Fatal(err)
 	}
 	html := output.String()
-	for _, expected := range []string{"2026-11", "Confirmadas no mês", "Recebimentos brutos no mês", "Saldo calculado em 22/12/2026 09:41"} {
+	for _, expected := range []string{"Vendas do mês", "Recebido no caixa", "R$ 100,00", "R$ 150,00"} {
 		if !strings.Contains(html, expected) {
 			t.Errorf("missing %q", expected)
 		}

@@ -11,7 +11,7 @@
             data-value="{{.ID}}"
             data-label="{{.Name}}">
       <span><bdi>{{.Name}}</bdi></span>
-      {{if or .PhoneE164 .Email}}<small>{{if .PhoneE164}}{{.PhoneE164}}{{end}}{{if and .PhoneE164 .Email}} · {{end}}{{if .Email}}<bdi>{{.Email}}</bdi>{{end}}</small>{{end}}
+      {{if or .PhoneE164 .Email}}<small>{{if .PhoneE164}}{{.PhoneE164}}{{end}}{{if and .PhoneE164 .Email}}, {{end}}{{if .Email}}<bdi>{{.Email}}</bdi>{{end}}</small>{{end}}
     </button>
   {{end}}
 {{else}}

@@ -5,7 +5,7 @@
   <a class="button button--sm button--quiet" href="{{$edit}}"
      hx-get="{{$edit}}" hx-target="#modal-dialog [data-dialog-body]" hx-swap="innerHTML"
      data-focus-key="{{.Key}}-edit" aria-label="Editar cadastro de {{.Name}}">Editar</a>
-  <a class="button button--sm button--quiet" href="{{$toggle}}"
+  <a class="button button--sm button--quiet{{if .Active}} table-actions__delete{{end}}" href="{{$toggle}}"
      hx-get="{{$toggle}}" hx-target="#modal-dialog [data-dialog-body]" hx-swap="innerHTML"
      data-focus-key="{{.Key}}-status" aria-label="{{$label}} cadastro de {{.Name}}">{{$label}}</a>
 {{end}}

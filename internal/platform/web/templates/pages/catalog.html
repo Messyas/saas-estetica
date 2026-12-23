@@ -1,4 +1,5 @@
 {{define "catalog"}}
+<div id="catalog-workspace" class="stack">
 <div class="page-header">
   <div class="page-header__titles">
     <h1>Catálogo</h1>
@@ -17,12 +18,13 @@
     </div>
   {{end}}
 </div>
-<nav class="cluster segmented catalog-sections" aria-label="Seções do catálogo" {{template "shell-navigation"}}>
+<nav class="cluster segmented catalog-sections" aria-label="Seções do catálogo" hx-boost="true" hx-target="#catalog-workspace" hx-select="#catalog-workspace" hx-swap="outerHTML" hx-push-url="true" hx-sync="#catalog-workspace:replace">
   <a class="segmented__item" href="/catalog/professionals" {{if not .CatalogShowItems}}aria-current="page"{{end}}>Profissionais</a>
   <a class="segmented__item" href="/catalog/items" {{if .CatalogShowItems}}aria-current="page"{{end}}>Itens</a>
 </nav>
 {{template "feedback" .}}
 {{template "catalog-results" .}}
+</div>
 {{end}}
 
 {{define "catalog-results"}}
@@ -97,7 +99,7 @@
               <td data-label="Item"><span class="data-table__primary"><bdi>{{.Name}}</bdi></span></td>
               <td data-label="Tipo"><span class="badge badge--plain">{{if eq .Kind "service"}}Serviço{{else if eq .Kind "product"}}Produto{{else}}Pacote{{end}}</span></td>
               <td data-label="Preço" class="data-table__num">{{moneyBRL .PriceCents}}</td>
-              <td data-label="Detalhe" class="nowrap tnum">{{if eq .Kind "service"}}{{.DurationMinutes}} min{{else if eq .Kind "package"}}{{.SessionCount}} sessões{{else}}—{{end}}</td>
+              <td data-label="Detalhe" class="nowrap tnum">{{if eq .Kind "service"}}{{.DurationMinutes}} min{{else if eq .Kind "package"}}{{.SessionCount}} sessões{{else}}Sem detalhe{{end}}</td>
               <td data-label="Situação"><span class="badge" data-state="{{if .Active}}confirmed{{else}}cancelled{{end}}">{{if .Active}}Ativo{{else}}Arquivado{{end}}</span></td>
               {{if $.Roles.Owner}}
                 <td data-label="Ações" class="data-table__actions">
@@ -121,7 +123,7 @@
 {{end}}
 
 {{define "catalog-status"}}
-<nav class="cluster segmented" aria-label="Situação do cadastro" {{template "shell-navigation"}}>
+<nav class="cluster segmented" aria-label="Situação do cadastro" hx-boost="true" hx-target="#catalog-results" hx-select="#catalog-results" hx-swap="outerHTML" hx-push-url="true" hx-sync="#catalog-results:replace">
   <a class="segmented__item" href="{{.Path}}" {{if not .Archived}}aria-current="page"{{end}}>Ativos</a>
   <a class="segmented__item" href="{{.Path}}?status=archived" {{if .Archived}}aria-current="page"{{end}}>Arquivados</a>
 </nav>

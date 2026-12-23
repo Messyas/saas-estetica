@@ -3,7 +3,10 @@
 .kpi-strip {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  border-block: 1px solid var(--line);
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+  background: var(--surface);
+  overflow: hidden;
 
   &--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   &--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -16,22 +19,22 @@
 .kpi-cell {
   display: flex;
   flex-direction: column;
-  gap: .3rem;
-  padding: 1rem 1.125rem;
-  border-inline-end: 1px solid var(--line);
+  gap: var(--sm);
+  padding: clamp(1rem, 2vw, 1.75rem);
+  border-inline-end: 0;
   min-width: 0;
 
   &:last-child { border-inline-end: 0; }
 
   @media (max-width: tokens.$compact) {
-    border-bottom: 1px solid var(--line);
+    border-bottom: 0;
     padding: .75rem .875rem;
     &:nth-child(2n) { border-inline-end: 0; }
     &:nth-last-child(-n+2) { border-bottom: 0; }
   }
 
   &__label {
-    font-size: var(--micro);
+    font-size: var(--caption);
     font-weight: 600;
     color: var(--muted);
     display: flex;
@@ -41,7 +44,7 @@
   }
 
   &__value {
-    font-size: clamp(1rem, 3.6vw, 1.55rem);
+    font-size: clamp(1.15rem, 2.5vw, 2rem);
     font-weight: 700;
     line-height: 1.18;
     letter-spacing: -.03em;

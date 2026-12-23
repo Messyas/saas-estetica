@@ -54,7 +54,7 @@ function timePicker(field, content, footer, commit) {
 }
 
 function calendarPicker(field, content, footer, commit) {
-  const monthOnly = field.getAttribute('type') === 'month';
+  const monthOnly = field.dataset.temporalType === 'month';
   const today = new Date();
   const cap = date => dateValue(date).slice(0, monthOnly ? 7 : 10);
   const stored = new Date(field.value + (monthOnly ? '-01' : '') + 'T12:00:00');

@@ -233,6 +233,10 @@ func (a *app) renderCampaignDetail(w http.ResponseWriter, r *http.Request, accou
 	v.MessageTemplates = tpls
 	v.WhatsAppPreview = wa
 	v.Notice = notice
+	if r.Method == http.MethodGet && r.URL.Query().Get("preview") == "1" && r.Header.Get("HX-Request") == "true" {
+		renderFragment(w, status, "campaign-preview", v)
+		return
+	}
 	if issue != nil {
 		renderError(w, issue, v)
 		return
@@ -309,6 +313,15 @@ func (a *app) campaignEdit(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		unavailable(w, fault.CodeDatabaseQueryFailed, "campaigns.edit", err)
+		return
+	}
+	if r.Header.Get("HX-Request") == "true" {
+		target := "/campaigns/" + strconv.FormatInt(id, 10)
+		if year := campaignActionYear(r); year > 0 {
+			target = campaignListReturn(year)
+		}
+		w.Header().Set("HX-Redirect", target)
+		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	if year := campaignActionYear(r); year > 0 {

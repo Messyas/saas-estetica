@@ -7,7 +7,7 @@
     <div class="page-header__actions">
       <form class="filter-bar" method="get" action="/dashboard"
             hx-get="/dashboard" hx-trigger="change, submit" hx-sync="this:replace"
-            hx-target="#dashboard-workspace" hx-select="#dashboard-workspace" hx-swap="outerHTML" hx-replace-url="true">
+            hx-target="#dashboard-summary" hx-select="#dashboard-summary" hx-select-oob="#dashboard-relationship" hx-swap="outerHTML" hx-replace-url="true">
         <label class="field field--inline">Mês
           <input type="month" name="month" value="{{.DashboardSnap.Month}}">
         </label>
@@ -63,7 +63,7 @@
       {{end}}
     </section>
 
-    <section class="panel panel--section stack" aria-labelledby="dash-ops-heading">
+    <section id="dashboard-relationship" class="panel panel--section stack" aria-labelledby="dash-ops-heading">
       <h2 id="dash-ops-heading">Atenção e relacionamento</h2>
       <div class="dashboard-actions">
         <div class="cluster cluster--between">

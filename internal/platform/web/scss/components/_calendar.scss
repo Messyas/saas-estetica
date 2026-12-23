@@ -1,5 +1,17 @@
 @use "../base/tokens";
 
+.agenda-toolbar {
+  gap: var(--sm) var(--md);
+  &__navigation { margin-inline-start: auto; }
+
+  .agenda-summary {
+    background: transparent;
+    border: 0;
+    padding: 0;
+    gap: var(--sm);
+  }
+}
+
 .agenda-summary {
   display: flex;
   flex-wrap: wrap;

@@ -5,6 +5,7 @@ import (
 	"embed"
 	"html/template"
 	"net/http"
+	"time"
 
 	"estetica/internal/alerts"
 	"estetica/internal/appointments"
@@ -24,13 +25,41 @@ import (
 //go:embed assets/* templates
 var files embed.FS
 var tmpl = template.Must(template.New("layout.html").Funcs(template.FuncMap{
-	"nameInitials":        nameInitials,
-	"intakeRows":          intakeRows,
-	"blankIntake":         func(n int) intakeRow { return intakeRow{Position: n, Blank: true} },
-	"nextPosition":        func(n int) int { return n + 1 },
-	"stateLabel":          stateLabel,
-	"appointmentEditable": appointments.CanEditDetails,
-	"moneyBRL":            catalog.FormatMoneyBRL,
+	"monthBR": func(value string) string {
+		month, err := time.Parse("2006-01", value)
+		if err != nil {
+			return value
+		}
+		return month.Format("01/2006")
+	},
+	"dateBR": func(value string) string {
+		date, err := time.Parse(time.DateOnly, value)
+		if err != nil {
+			return value
+		}
+		return date.Format("02/01/2006")
+	},
+	"nameInitials":         nameInitials,
+	"intakeRows":           intakeRows,
+	"blankIntake":          func(n int) intakeRow { return intakeRow{Position: n, Blank: true} },
+	"nextPosition":         func(n int) int { return n + 1 },
+	"stateLabel":           stateLabel,
+	"alertTypeLabel":       alertTypeLabel,
+	"alertStatusLabel":     alertStatusLabel,
+	"alertActionHref":      alertActionHref,
+	"alertActionLabel":     alertActionLabel,
+	"alertMeta":            alertMeta,
+	"outboxStatusLabel":    outboxStatusLabel,
+	"outboxErrorLabel":     outboxErrorLabel,
+	"saleStatusLabel":      saleStatusLabel,
+	"paymentStatusLabel":   paymentStatusLabel,
+	"paymentStatusState":   paymentStatusState,
+	"paymentMethodLabel":   paymentMethodLabel,
+	"clientAdvFilterCount": clientAdvFilterCount,
+	"clientActivityLabel":  clientActivityLabel,
+	"clientContactLabel":   clientContactLabel,
+	"appointmentEditable":  appointments.CanEditDetails,
+	"moneyBRL":             catalog.FormatMoneyBRL,
 	"pct": func(part, total int64) int {
 		if total <= 0 || part <= 0 {
 			return 0
@@ -148,6 +177,8 @@ type view struct {
 	AppointmentEvents                          []EventRow
 	AllowedTransitions                         []string
 	BillingIndicators                          billing.Indicators
+	BillingPreviousMonth, BillingCurrentMonth  string
+	BillingSalesTrend, BillingReceivedTrend    string
 	SalePage                                   billing.Page
 	SaleFilter                                 billing.Filter
 	Sale                                       billing.SaleDetail
@@ -173,6 +204,7 @@ type view struct {
 	AlertPage                                  alerts.Page
 	AlertStatus                                string
 	AlertRule                                  string
+	AlertTimezone                              string
 	NotificationRules                          []messaging.NotificationRule
 	NotificationRuleForm                       messaging.NotificationRule
 	NotificationCurrentTemplateMissing         bool
@@ -224,7 +256,7 @@ func (v view) PageTitle() string {
 	case v.CatalogMutation != nil:
 		return v.CatalogMutation.Title
 	case v.Catalog && v.CatalogShowItems:
-		return "Catálogo · Itens"
+		return "Catálogo de itens"
 	case v.Catalog:
 		return "Catálogo"
 	case v.ClientNew:
@@ -249,6 +281,8 @@ func (v view) PageTitle() string {
 		return "Nova campanha"
 	case v.CampaignAction == "edit":
 		return "Editar campanha"
+	case v.CampaignAction == "delete":
+		return "Excluir campanha"
 	case v.CampaignAction == "discard":
 		return "Descartar rascunho"
 	case v.CampaignDetail:

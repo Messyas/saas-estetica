@@ -411,3 +411,99 @@ func TestCampaignResumableMaterializationAfterInterruptionAnd10k(t *testing.T) {
 		t.Fatalf("expected 0 on completed rerun, got %d err=%v", nZero, err)
 	}
 }
+
+func TestCampaignDeleteSoftDeletesAndCancelsPendingWork(t *testing.T) {
+	fx := openCampaignFixture(t, "studio_campaigns_delete")
+	ctx := context.Background()
+
+	c1, _ := fx.clients.Create(ctx, fx.clinicA, fx.actorA, clients.Input{Name: "Ana", Phone: "+5592999990011", MarketingConsent: true})
+	campID, err := fx.store.Create(ctx, fx.clinicA, fx.actorA, CampaignInput{
+		Name: "Campanha Excluir", Objective: ObjectiveRepurchase,
+		StartsOn: "2026-04-01", EndsOn: "2026-04-30", Recurrence: RecurrenceOnce,
+		Channel: "whatsapp", TemplateID: fx.tplA,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := fx.store.Transition(ctx, fx.clinicA, fx.actorA, campID, StatusActive); err != nil {
+		t.Fatal(err)
+	}
+	occs, _ := fx.store.ListOccurrences(ctx, fx.clinicA, campID)
+	if _, err := fx.store.MaterializeTasks(ctx, fx.clinicA, "UTC", fx.now, campID, occs[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	tasks, _ := fx.store.ListTasks(ctx, fx.clinicA, campID)
+	if len(tasks) != 1 {
+		t.Fatalf("expected 1 task, got %d", len(tasks))
+	}
+	// Seed a queued email and a historical sale linked to the campaign.
+	if _, err := fx.db.ExecContext(ctx,
+		`INSERT INTO email_outbox(clinic_id, idempotency_key, recipient_email, recipient_kind, subject, body, campaign_id, status)
+		 VALUES($1, 'camp-del-1', 'ana@example.test', 'client', 'Oi', 'Corpo', $2, 'queued')`,
+		fx.clinicA, campID,
+	); err != nil {
+		t.Fatal(err)
+	}
+	apID, err := fx.appts.Book(ctx, fx.clinicA, fx.actorA, appointments.BookInput{
+		ClientID: c1, ProfessionalID: fx.profA, ServiceID: fx.svcA, SourceCampaignID: campID,
+		StartAt: fx.now, EndAt: fx.now.Add(time.Hour),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	saleID, err := fx.billing.CreateAndConfirmSale(ctx, fx.clinicA, fx.actorA, billing.CreateSaleInput{
+		ClientID: c1, ProfessionalID: fx.profA, AppointmentID: apID,
+		Items:        []billing.SaleItemInput{{CatalogItemID: fx.svcA, Quantity: 1}},
+		Installments: 1, FirstDueOn: "2026-04-20", ConfirmedAt: fx.now,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Cross-clinic delete must fail with 404.
+	if err := fx.store.Delete(ctx, fx.clinicB, fx.actorB, campID); err == nil {
+		t.Fatal("clinic B must not delete clinic A campaign")
+	}
+	// Delete succeeds for clinic A.
+	if err := fx.store.Delete(ctx, fx.clinicA, fx.actorA, campID); err != nil {
+		t.Fatalf("expected campaign delete to succeed, got %v", err)
+	}
+	// Double delete fails.
+	if err := fx.store.Delete(ctx, fx.clinicA, fx.actorA, campID); err == nil {
+		t.Fatal("expected second delete to fail")
+	}
+	// Hidden from Get & ListByYear.
+	if _, err := fx.store.Get(ctx, fx.clinicA, campID); err == nil {
+		t.Fatal("deleted campaign must not be returned by Get")
+	}
+	list, err := fx.store.ListByYear(ctx, fx.clinicA, 2026)
+	if err != nil || len(list) != 0 {
+		t.Fatalf("deleted campaign must be excluded from ListByYear, got %+v err=%v", list, err)
+	}
+	// Pending task cancelled.
+	var taskStatus, skipReason string
+	if err := fx.db.QueryRowContext(ctx, `SELECT status, skip_reason FROM campaign_tasks WHERE clinic_id=$1 AND id=$2`, fx.clinicA, tasks[0].ID).Scan(&taskStatus, &skipReason); err != nil {
+		t.Fatal(err)
+	}
+	if taskStatus != TaskCancelled || skipReason != "campaign_deleted" {
+		t.Fatalf("expected task cancelled/campaign_deleted, got %s/%s", taskStatus, skipReason)
+	}
+	// Queued outbox email cancelled.
+	var outboxStatus string
+	if err := fx.db.QueryRowContext(ctx, `SELECT status FROM email_outbox WHERE clinic_id=$1 AND campaign_id=$2`, fx.clinicA, campID).Scan(&outboxStatus); err != nil {
+		t.Fatal(err)
+	}
+	if outboxStatus != "cancelled" {
+		t.Fatalf("expected queued outbox email cancelled, got %s", outboxStatus)
+	}
+	// Historical sale preserved.
+	var preservedID int64
+	if err := fx.db.QueryRowContext(ctx, `SELECT id FROM sales WHERE clinic_id=$1 AND id=$2 AND source_campaign_id=$3`, fx.clinicA, saleID, campID).Scan(&preservedID); err != nil || preservedID != saleID {
+		t.Fatalf("historical sale must be preserved after campaign delete: err=%v", err)
+	}
+	// Audit event recorded.
+	var auditCount int
+	if err := fx.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM audit_events WHERE clinic_id=$1 AND action='campaign.deleted' AND resource_id=$2`, fx.clinicA, campID).Scan(&auditCount); err != nil || auditCount != 1 {
+		t.Fatalf("expected 1 campaign.deleted audit event, got %d err=%v", auditCount, err)
+	}
+}

@@ -1,20 +1,16 @@
 {{define "billing-summary-inner"}}
 <div class="kpi-strip" aria-label="Resumo financeiro do período">
   <article class="kpi-cell">
-    <span class="kpi-cell__label">Faturado ({{.BillingIndicators.Month}})</span>
+    <span class="kpi-cell__label">Faturado ({{monthBR .BillingIndicators.Month}})</span>
     <span class="kpi-cell__value">{{moneyBRL .BillingIndicators.BilledCents}}</span>
-    <span class="kpi-cell__meta">{{.BillingIndicators.ValidSalesCount}} vendas · {{.BillingIndicators.DistinctBuyers}} compradoras</span>
+    {{if .BillingSalesTrend}}<span class="kpi-cell__meta">{{.BillingSalesTrend}}</span>{{end}}
+    <span class="kpi-cell__meta">{{.BillingIndicators.ValidSalesCount}} vendas e {{.BillingIndicators.DistinctBuyers}} compradoras</span>
   </article>
   <article class="kpi-cell">
-    <span class="kpi-cell__label">Recebido ({{.BillingIndicators.Month}})</span>
+    <span class="kpi-cell__label">Recebido ({{monthBR .BillingIndicators.Month}})</span>
     <span class="kpi-cell__value">{{moneyBRL .BillingIndicators.ReceivedCents}}</span>
-    {{if gt .BillingIndicators.BilledCents 0}}
-      {{$bp := pct .BillingIndicators.ReceivedCents .BillingIndicators.BilledCents}}
-      <progress class="meter meter--positive" value="{{$bp}}" max="100" aria-label="{{$bp}}% do faturamento recebido">{{$bp}}%</progress>
-      <span class="kpi-cell__meta">{{$bp}}% realizado no período</span>
-    {{else}}
-      <span class="kpi-cell__meta">Caixa líquido do período</span>
-    {{end}}
+    {{if .BillingReceivedTrend}}<span class="kpi-cell__meta">{{.BillingReceivedTrend}}</span>{{end}}
+    <span class="kpi-cell__meta">Caixa líquido do período</span>
   </article>
   <article class="kpi-cell">
     <span class="kpi-cell__label">A receber</span>
@@ -27,7 +23,7 @@
   </article>
   <article class="kpi-cell">
     <span class="kpi-cell__label">Ticket médio</span>
-    <span class="kpi-cell__value">{{if .BillingIndicators.HasAverageTicket}}{{moneyBRL .BillingIndicators.AverageTicketCents}}{{else}}—{{end}}</span>
+    <span class="kpi-cell__value">{{if .BillingIndicators.HasAverageTicket}}{{moneyBRL .BillingIndicators.AverageTicketCents}}{{else}}Sem dados{{end}}</span>
     <span class="kpi-cell__meta">Vendas líquidas positivas</span>
   </article>
 </div>
@@ -42,6 +38,7 @@
         <tr>
           <th scope="col">Cliente</th>
           <th scope="col">Profissional</th>
+          <th scope="col">Pagamento</th>
           <th scope="col" class="data-table__num">Líquido</th>
           <th scope="col" class="data-table__actions">Ação</th>
         </tr>
@@ -56,31 +53,39 @@
               </div>
             </td>
             <td data-label="Profissional"><bdi>{{.ProfessionalName}}</bdi></td>
+            <td data-label="Pagamento">
+              <div class="table-cell-stack">
+                <span class="badge" data-state="{{paymentStatusState .PaymentStatus}}">{{paymentStatusLabel .PaymentStatus}}</span>
+                {{$ml := paymentMethodLabel .PaymentMethod}}
+                {{if $ml}}<span class="data-table__sub">{{$ml}}</span>{{end}}
+              </div>
+            </td>
             <td data-label="Líquido" class="data-table__num">{{moneyBRL .NetCents}}</td>
             <td data-label="Ação" class="data-table__actions">
-              <a class="button button--sm button--quiet" href="/sales/{{.ID}}"
-                 data-focus-key="sale-detail-{{.ID}}"
-                 hx-get="/sales/{{.ID}}/detail"
-                 hx-include="#billing-filters"
-                 hx-target="#sheet-dialog [data-dialog-body]"
-                 hx-swap="innerHTML">Detalhes</a>
+              <div class="cluster table-actions">
+                <a class="button button--sm button--quiet" href="/sales/{{.ID}}"
+                   data-focus-key="sale-detail-{{.ID}}"
+                   hx-get="/sales/{{.ID}}/detail"
+                   hx-include="#billing-filters"
+                   hx-target="#sheet-dialog [data-dialog-body]"
+                   hx-swap="innerHTML">Detalhes</a>
+              </div>
             </td>
           </tr>
         {{end}}
       </tbody>
     </table>
   </div>
-  <nav class="table-pagination" aria-label="Paginação de vendas">
-    <span role="status">{{len .SalePage.Items}} vendas nesta página{{if .SalePage.HasNext}} · Mais resultados disponíveis{{end}}</span>
-    <div class="cluster">
-      {{if .SalePage.HasPrev}}
-        <a class="button button--sm" href="/billing?month={{.SaleFilter.Month}}&amp;professional_id={{.SaleFilter.ProfessionalID}}&amp;limit={{.SalePage.Limit}}&amp;before={{.SalePage.PrevCursor}}">Anterior</a>
-      {{end}}
-      {{if .SalePage.HasNext}}
-        <a class="button button--sm" href="/billing?month={{.SaleFilter.Month}}&amp;professional_id={{.SaleFilter.ProfessionalID}}&amp;limit={{.SalePage.Limit}}&amp;after={{.SalePage.NextCursor}}">Próximo</a>
-      {{end}}
-    </div>
-  </nav>
+  {{$summary := printf "%d vendas nesta página" (len .SalePage.Items)}}{{if .SalePage.HasNext}}{{$summary = printf "%s. Há mais resultados disponíveis." $summary}}{{end}}
+  {{template "table-pagination" (dict
+    "AriaLabel" "Paginação de vendas"
+    "Target" "#sales-results"
+    "Summary" $summary
+    "HasPrev" .SalePage.HasPrev
+    "HasNext" .SalePage.HasNext
+    "PrevURL" (printf "/billing?month=%s&professional_id=%d&limit=%d&before=%s" .SaleFilter.Month .SaleFilter.ProfessionalID .SalePage.Limit .SalePage.PrevCursor)
+    "NextURL" (printf "/billing?month=%s&professional_id=%d&limit=%d&after=%s" .SaleFilter.Month .SaleFilter.ProfessionalID .SalePage.Limit .SalePage.NextCursor)
+  )}}
 {{else}}
   <div class="empty">
     <h3>Nenhuma venda confirmada</h3>
@@ -91,16 +96,24 @@
 
 {{define "billing-workspace"}}
 <div id="billing-workspace" class="stack">
-  <div id="billing-summary" class="stack">
-    {{template "billing-summary-inner" .}}
-  </div>
-  <section class="panel stack" aria-labelledby="sales-heading">
-    <div class="table-toolbar">
-      <h2 id="sales-heading" data-list-heading tabindex="-1">Vendas confirmadas</h2>
+  <div class="table-toolbar"><nav class="period-filter" aria-label="Período financeiro">
+    <a class="period-filter__option"
+       href="/billing?month={{.BillingCurrentMonth}}&amp;professional_id={{.SaleFilter.ProfessionalID}}"
+       hx-get="/billing?month={{.BillingCurrentMonth}}&amp;professional_id={{.SaleFilter.ProfessionalID}}"
+       hx-target="#billing-workspace" hx-select="#billing-workspace" hx-select-oob="#billing-header" hx-swap="outerHTML"
+       hx-sync="#billing-workspace:replace" hx-replace-url="true"
+       {{if eq .SaleFilter.Month .BillingCurrentMonth}}aria-current="page"{{end}}>Este mês</a>
+    <a class="period-filter__option"
+       href="/billing?month={{.BillingPreviousMonth}}&amp;professional_id={{.SaleFilter.ProfessionalID}}"
+       hx-get="/billing?month={{.BillingPreviousMonth}}&amp;professional_id={{.SaleFilter.ProfessionalID}}"
+       hx-target="#billing-workspace" hx-select="#billing-workspace" hx-select-oob="#billing-header" hx-swap="outerHTML"
+       hx-sync="#billing-workspace:replace" hx-replace-url="true"
+       {{if eq .SaleFilter.Month .BillingPreviousMonth}}aria-current="page"{{end}}>Mês anterior</a>
+  </nav>
       <form id="billing-filters" class="filter-bar" method="get" action="/billing"
-            hx-get="/billing" hx-trigger="change, submit" hx-sync="this:replace"
+            hx-get="/billing" hx-trigger="change, submit" hx-sync="#billing-workspace:replace"
             hx-target="#billing-workspace" hx-select="#billing-workspace" hx-select-oob="#billing-header" hx-swap="outerHTML" hx-replace-url="true">
-        <label class="field field--inline">Mês
+        <label class="field field--inline">Escolher mês
           <input type="month" name="month" value="{{.SaleFilter.Month}}">
         </label>
         {{if .Professionals}}
@@ -115,6 +128,14 @@
         {{end}}
         <button class="button button--sm button--quiet filter-submit" type="submit">Aplicar</button>
       </form>
+</div>
+  <div id="billing-summary" class="stack">
+    {{template "billing-summary-inner" .}}
+  </div>
+  <section class="panel stack" aria-labelledby="sales-heading">
+    <div class="table-toolbar">
+      <h2 id="sales-heading" data-list-heading tabindex="-1">Vendas confirmadas</h2>
+
     </div>
     <div id="sales-results" class="stack">
       {{template "sales-results-inner" .}}
@@ -135,17 +156,25 @@
 {{define "sale-create-form"}}
 <div data-dialog-title="Registrar venda" class="stack">
   {{if .Error}}<p role="alert" class="notice notice--danger">{{.Error}}</p>{{end}}
-  <form class="form form--wide" method="post" action="/sales"
+  <form class="form form--wide sale-form" method="post" action="/sales"
         hx-post="/sales"
         hx-target="#billing-workspace"
         hx-swap="outerHTML">
     <input type="hidden" name="idempotency_key" value="{{.SaleIdempotencyKey}}">
     <input type="hidden" name="filter_month" value="{{.SaleFilter.Month}}">
     <input type="hidden" name="filter_professional_id" value="{{.SaleFilter.ProfessionalID}}">
+    {{if gt .SaleForm.AppointmentID 0}}<input type="hidden" name="appointment_id" value="{{.SaleForm.AppointmentID}}">{{end}}
     <div class="field">
       <label for="sale-client-input">Cliente</label>
       {{template "client-combobox" (dict "ID" "sale-client" "Clients" .AgendaClients "SelectedID" .SaleForm.ClientID "SelectedName" .SaleForm.ClientName)}}
     </div>
+    <label class="field" for="sale-item">Item do catálogo
+      <select id="sale-item" name="catalog_item_id" required>
+        {{range .CatalogItems}}
+          <option value="{{.ID}}"{{if eq .ID $.SaleForm.CatalogItemID}} selected{{end}}>{{.Name}} ({{moneyBRL .PriceCents}})</option>
+        {{end}}
+      </select>
+    </label>
     <div class="form-grid">
       <label class="field" for="sale-prof">Profissional
         <select id="sale-prof" name="professional_id" required>
@@ -154,28 +183,59 @@
           {{end}}
         </select>
       </label>
-      <label class="field" for="sale-item">Item do catálogo
-        <select id="sale-item" name="catalog_item_id" required>
-          {{range .CatalogItems}}
-            <option value="{{.ID}}"{{if eq .ID $.SaleForm.CatalogItemID}} selected{{end}}>{{.Name}} ({{moneyBRL .PriceCents}})</option>
-          {{end}}
-        </select>
-      </label>
-    </div>
-    <div class="form-grid">
       <label class="field" for="sale-qty">Quantidade
         <input id="sale-qty" type="number" name="quantity" min="1" value="{{if .SaleForm.Quantity}}{{.SaleForm.Quantity}}{{else}}1{{end}}" required>
       </label>
-      <label class="field" for="sale-discount">Desconto (R$)
-        <input id="sale-discount" name="discount" value="{{if .SaleForm.Discount}}{{.SaleForm.Discount}}{{else}}0,00{{end}}">
-      </label>
-      <label class="field" for="sale-installments">Parcelas (1–24)
-        <input id="sale-installments" type="number" name="installments" min="1" max="24" value="{{if .SaleForm.Installments}}{{.SaleForm.Installments}}{{else}}1{{end}}" required>
-      </label>
-      <label class="field" for="sale-first-due">1º vencimento
-        <input id="sale-first-due" type="date" name="first_due_on" value="{{.SaleForm.FirstDueOn}}">
-      </label>
     </div>
+    <div class="field">
+      <label for="sale-discount">Desconto</label>
+      <div class="sale-discount-row">
+        <div class="segmented sale-unit-toggle" role="radiogroup" aria-label="Tipo de desconto">
+          <label class="segmented__item">
+            <input class="sr-only" type="radio" name="discount_kind" value="amount"{{if ne .SaleForm.DiscountKind "percent"}} checked{{end}}>
+            <span>R$</span>
+          </label>
+          <label class="segmented__item">
+            <input class="sr-only" type="radio" name="discount_kind" value="percent"{{if eq .SaleForm.DiscountKind "percent"}} checked{{end}}>
+            <span>%</span>
+          </label>
+        </div>
+        <input id="sale-discount" name="discount" inputmode="decimal" value="{{if .SaleForm.Discount}}{{.SaleForm.Discount}}{{else}}0,00{{end}}" placeholder="0,00">
+      </div>
+    </div>
+    <fieldset class="sale-payment-group">
+      <legend class="sale-payment-group__legend">Pagamento</legend>
+      <div class="segmented sale-timing-toggle" role="radiogroup" aria-label="Momento do pagamento">
+        <label class="segmented__item">
+          <input class="sr-only" type="radio" name="payment_timing" value="paid_now"{{if ne .SaleForm.PaymentTiming "credit"}} checked{{end}}>
+          <span>Pago agora</span>
+        </label>
+        <label class="segmented__item">
+          <input class="sr-only" type="radio" name="payment_timing" value="credit"{{if eq .SaleForm.PaymentTiming "credit"}} checked{{end}}>
+          <span>Fiado / A prazo</span>
+        </label>
+      </div>
+      <div class="sale-paid-fields">
+        <label class="field" for="sale-method">Forma de pagamento
+          <select id="sale-method" name="payment_method">
+            <option value="pix"{{if or (eq .SaleForm.PaymentMethod "") (eq .SaleForm.PaymentMethod "pix")}} selected{{end}}>Pix</option>
+            <option value="cash"{{if eq .SaleForm.PaymentMethod "cash"}} selected{{end}}>Dinheiro</option>
+            <option value="debit_card"{{if eq .SaleForm.PaymentMethod "debit_card"}} selected{{end}}>Cartão de débito</option>
+            <option value="credit_card"{{if eq .SaleForm.PaymentMethod "credit_card"}} selected{{end}}>Cartão de crédito</option>
+            <option value="transfer"{{if eq .SaleForm.PaymentMethod "transfer"}} selected{{end}}>Transferência</option>
+            <option value="other"{{if eq .SaleForm.PaymentMethod "other"}} selected{{end}}>Outro</option>
+          </select>
+        </label>
+      </div>
+      <div class="form-grid sale-credit-fields">
+        <label class="field" for="sale-installments">Parcelas (1 a 24)
+          <input id="sale-installments" type="number" name="installments" min="1" max="24" value="{{if .SaleForm.Installments}}{{.SaleForm.Installments}}{{else}}1{{end}}">
+        </label>
+        <label class="field" for="sale-first-due">1º vencimento
+          <input id="sale-first-due" type="date" name="first_due_on" value="{{.SaleForm.FirstDueOn}}">
+        </label>
+      </div>
+    </fieldset>
     <label class="field" for="sale-notes">Observação (opcional)
       <input id="sale-notes" name="notes" value="{{.SaleForm.Notes}}" maxlength="1000">
     </label>

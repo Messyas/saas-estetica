@@ -41,7 +41,7 @@
       <h3>Histórico de transições</h3>
       <ul>
         {{range .AppointmentEvents}}
-          <li>{{.OccurredLabel}} · {{if .FromStatus}}{{stateLabel .FromStatus}} → {{end}}{{stateLabel .ToStatus}}{{if .Note}} — <bdi>{{.Note}}</bdi>{{end}}</li>
+          <li>{{.OccurredLabel}}: {{if .FromStatus}}de {{stateLabel .FromStatus}} para {{end}}{{stateLabel .ToStatus}}{{if .Note}}. Observação: <bdi>{{.Note}}</bdi>{{end}}</li>
         {{end}}
       </ul>
     </div>
@@ -50,17 +50,17 @@
      hx-target="#modal-dialog [data-dialog-body]" hx-swap="innerHTML">Voltar ao atendimento</a>
 </div>
 {{else}}
-<div data-dialog-title="Atendimento · {{.Appointment.ClientName}}" class="stack">
+<div data-dialog-title="Atendimento de {{.Appointment.ClientName}}" class="stack">
   <div class="cluster">
-    <h2 id="appt-card-heading"><bdi>{{.Appointment.ClientName}}</bdi> · <bdi>{{.Appointment.ServiceName}}</bdi></h2>
+    <h2 id="appt-card-heading"><bdi>{{.Appointment.ClientName}}</bdi>: <bdi>{{.Appointment.ServiceName}}</bdi></h2>
     <span class="badge" data-state="{{.Appointment.Status}}">{{stateLabel .Appointment.Status}}</span>
   {{if and .CareEnabled (eq .Appointment.Status "waiting" "in_progress" "completed")}}<a class="button button--sm" href="/clients/{{.Appointment.ClientID}}/care?appointment={{.Appointment.ID}}">Atendimento</a>{{end}}
   </div>
   {{if .Error}}<p role="alert" class="notice notice--danger">{{.Error}}</p>{{end}}
   {{if .Notice}}<p role="status" class="notice notice--positive">{{.Notice}}</p>{{end}}
-  <p>Profissional: <bdi>{{.Appointment.ProfessionalName}}</bdi> · {{.Appointment.StartLabel}}–{{.Appointment.EndLabel}}</p>
-  <p>Chegada registrada: {{if .Appointment.CameLabel}}{{.Appointment.CameLabel}}{{else}}—{{end}}{{if .Appointment.PreviousID}} · <a href="/appointments/{{.Appointment.PreviousID}}">Ver reserva anterior (#{{.Appointment.PreviousID}})</a>{{end}}</p>
-  <p>Observações: {{if .Appointment.Notes}}<bdi>{{.Appointment.Notes}}</bdi>{{else}}—{{end}}</p>
+  <p>Profissional: <bdi>{{.Appointment.ProfessionalName}}</bdi>, horário de {{.Appointment.StartLabel}} até {{.Appointment.EndLabel}}</p>
+  <p>Chegada registrada: {{if .Appointment.CameLabel}}{{.Appointment.CameLabel}}{{else}}Não registrada{{end}}{{if .Appointment.PreviousID}}. <a href="/appointments/{{.Appointment.PreviousID}}">Ver reserva anterior (#{{.Appointment.PreviousID}})</a>{{end}}</p>
+  <p>Observações: {{if .Appointment.Notes}}<bdi>{{.Appointment.Notes}}</bdi>{{else}}Nenhuma{{end}}</p>
   {{if and .Roles.CanOperate (appointmentEditable .Appointment.Status)}}
     {{$query := ""}}
     {{if .AppointmentDialog}}{{$query = printf "?view=%s&date=%s&professional_id=%d" .AgendaView (urlquery .AgendaDate) .AgendaProfID}}{{end}}

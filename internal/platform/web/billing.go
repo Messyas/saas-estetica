@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -40,8 +41,12 @@ type SaleFormView struct {
 	ClientName     string
 	ProfessionalID int64
 	CatalogItemID  int64
+	AppointmentID  int64
 	Quantity       int
 	Discount       string
+	DiscountKind   string // "amount" | "percent"
+	PaymentTiming  string // "paid_now" | "credit"
+	PaymentMethod  string
 	Installments   int
 	FirstDueOn     string
 	Notes          string
@@ -86,12 +91,38 @@ func (a *app) buildBillingView(r *http.Request, account identity.AccountSummary,
 	v := a.baseClinicView(account)
 	v.Billing = true
 	v.BillingIndicators = ind
+	nowLocal := time.Now().In(dashboard.LoadLocation(account.Timezone))
+	v.BillingCurrentMonth = nowLocal.Format("2006-01")
+	v.BillingPreviousMonth = time.Date(nowLocal.Year(), nowLocal.Month(), 1, 0, 0, 0, 0, nowLocal.Location()).AddDate(0, -1, 0).Format("2006-01")
+	selectedMonth, parseErr := time.Parse("2006-01", filter.Month)
+	if parseErr == nil {
+		previous, previousErr := a.billing.Indicators(r.Context(), account.ClinicID, account.Timezone, selectedMonth.AddDate(0, -1, 0).Format("2006-01"), time.Now())
+		if previousErr != nil {
+			return view{}, previousErr
+		}
+		v.BillingSalesTrend = billingTrend(ind.BilledCents, previous.BilledCents)
+		v.BillingReceivedTrend = billingTrend(ind.ReceivedCents, previous.ReceivedCents)
+	}
 	v.SalePage = page
 	v.SaleFilter = filter
 	v.Professionals = profs
 	v.CatalogItems = items
 	v.AgendaClients = cliList.Items
 	return v, nil
+}
+
+func billingTrend(current, previous int64) string {
+	if previous <= 0 || current < 0 {
+		return ""
+	}
+	change := (float64(current) - float64(previous)) * 100 / float64(previous)
+	if change > 0 {
+		return fmt.Sprintf("↑ %.1f%% em relação ao mês anterior", change)
+	}
+	if change < 0 {
+		return fmt.Sprintf("↓ %.1f%% em relação ao mês anterior", -change)
+	}
+	return "→ Sem variação em relação ao mês anterior"
 }
 
 func (a *app) billingPage(w http.ResponseWriter, r *http.Request) {
@@ -190,6 +221,9 @@ func (a *app) saleNewPage(w http.ResponseWriter, r *http.Request) {
 		ProfessionalID: profID,
 		Quantity:       1,
 		Discount:       "0,00",
+		DiscountKind:   "amount",
+		PaymentTiming:  "paid_now",
+		PaymentMethod:  "pix",
 		Installments:   1,
 	}
 	if r.Header.Get("HX-Request") == "true" {
@@ -296,12 +330,37 @@ func (a *app) saleCreate(w http.ResponseWriter, r *http.Request) {
 			installments = 0
 		}
 	}
+	discountKind := strings.TrimSpace(r.PostForm.Get("discount_kind"))
+	if discountKind == "" {
+		discountKind = "amount"
+	}
+	paymentTiming := strings.TrimSpace(r.PostForm.Get("payment_timing"))
+	if paymentTiming == "" {
+		paymentTiming = "credit"
+	}
+	paymentMethod := strings.TrimSpace(r.PostForm.Get("payment_method"))
+	if paymentTiming == "paid_now" {
+		installments = 1
+	}
+	var apptID int64
+	if raw := strings.TrimSpace(r.PostForm.Get("appointment_id")); raw != "" {
+		var err error
+		apptID, err = strconv.ParseInt(raw, 10, 64)
+		if err != nil || apptID < 0 {
+			reject(w, fault.CodeInvalidForm, "billing.create_sale", http.StatusBadRequest)
+			return
+		}
+	}
 	form := SaleFormView{
 		ClientID:       clientID,
 		ProfessionalID: profID,
 		CatalogItemID:  itemID,
+		AppointmentID:  apptID,
 		Quantity:       qty,
 		Discount:       strings.TrimSpace(r.PostForm.Get("discount")),
+		DiscountKind:   discountKind,
+		PaymentTiming:  paymentTiming,
+		PaymentMethod:  paymentMethod,
 		Installments:   installments,
 		FirstDueOn:     r.PostForm.Get("first_due_on"),
 		Notes:          r.PostForm.Get("notes"),
@@ -333,28 +392,70 @@ func (a *app) saleCreate(w http.ResponseWriter, r *http.Request) {
 		respond(w, issue)
 		return
 	}
-	var discount int64
-	if form.Discount != "" {
-		var err error
-		discount, err = catalog.ParseMoneyBRL(form.Discount)
-		if err != nil {
-			var fe *fault.Error
-			if errors.As(err, &fe) {
-				if isHTMX {
-					a.renderSaleCreateError(w, r, account, form, filter, idemKey, fe)
-					return
-				}
-				respond(w, fe)
-				return
-			}
-			issue := fault.New(fault.CodeInvalidMoney, "billing.create_sale", http.StatusBadRequest, err)
-			if isHTMX {
-				a.renderSaleCreateError(w, r, account, form, filter, idemKey, issue)
-				return
-			}
-			respond(w, issue)
+	if discountKind != "amount" && discountKind != "percent" {
+		issue := fault.New(fault.CodeInvalidForm, "billing.create_sale", http.StatusBadRequest, nil)
+		if isHTMX {
+			a.renderSaleCreateError(w, r, account, form, filter, idemKey, issue)
 			return
 		}
+		respond(w, issue)
+		return
+	}
+	var discount int64
+	var discountBps int
+	if form.Discount != "" {
+		if discountKind == "percent" {
+			var err error
+			discountBps, err = billing.ParsePercentBps(form.Discount)
+			if err != nil {
+				var fe *fault.Error
+				if errors.As(err, &fe) {
+					if isHTMX {
+						a.renderSaleCreateError(w, r, account, form, filter, idemKey, fe)
+						return
+					}
+					respond(w, fe)
+					return
+				}
+				issue := fault.New(fault.CodeInvalidForm, "billing.create_sale", http.StatusBadRequest, err)
+				if isHTMX {
+					a.renderSaleCreateError(w, r, account, form, filter, idemKey, issue)
+					return
+				}
+				respond(w, issue)
+				return
+			}
+		} else {
+			var err error
+			discount, err = catalog.ParseMoneyBRL(form.Discount)
+			if err != nil {
+				var fe *fault.Error
+				if errors.As(err, &fe) {
+					if isHTMX {
+						a.renderSaleCreateError(w, r, account, form, filter, idemKey, fe)
+						return
+					}
+					respond(w, fe)
+					return
+				}
+				issue := fault.New(fault.CodeInvalidMoney, "billing.create_sale", http.StatusBadRequest, err)
+				if isHTMX {
+					a.renderSaleCreateError(w, r, account, form, filter, idemKey, issue)
+					return
+				}
+				respond(w, issue)
+				return
+			}
+		}
+	}
+	if paymentTiming != "paid_now" && paymentTiming != "credit" {
+		issue := fault.New(fault.CodeInvalidForm, "billing.create_sale", http.StatusBadRequest, nil)
+		if isHTMX {
+			a.renderSaleCreateError(w, r, account, form, filter, idemKey, issue)
+			return
+		}
+		respond(w, issue)
+		return
 	}
 	if installments < 1 || installments > 24 {
 		issue := fault.New(fault.CodeInvalidInstallments, "billing.create_sale", http.StatusBadRequest, nil)
@@ -365,25 +466,19 @@ func (a *app) saleCreate(w http.ResponseWriter, r *http.Request) {
 		respond(w, issue)
 		return
 	}
-	var apptID int64
-	if raw := strings.TrimSpace(r.PostForm.Get("appointment_id")); raw != "" {
-		var err error
-		apptID, err = strconv.ParseInt(raw, 10, 64)
-		if err != nil || apptID < 0 {
-			reject(w, fault.CodeInvalidForm, "billing.create_sale", http.StatusBadRequest)
-			return
-		}
-	}
 	saleID, err := a.billing.CreateAndConfirmSale(r.Context(), account.ClinicID, account.AccountID, billing.CreateSaleInput{
-		ClientID:       clientID,
-		ProfessionalID: profID,
-		AppointmentID:  apptID,
-		Items:          []billing.SaleItemInput{{CatalogItemID: itemID, Quantity: qty}},
-		DiscountCents:  discount,
-		Installments:   installments,
-		FirstDueOn:     form.FirstDueOn,
-		Notes:          form.Notes,
-		IdempotencyKey: idemKey,
+		ClientID:           clientID,
+		ProfessionalID:     profID,
+		AppointmentID:      apptID,
+		Items:              []billing.SaleItemInput{{CatalogItemID: itemID, Quantity: qty}},
+		DiscountCents:      discount,
+		DiscountPercentBps: discountBps,
+		Installments:       installments,
+		FirstDueOn:         form.FirstDueOn,
+		SettleImmediately:  paymentTiming == "paid_now",
+		PaymentMethod:      paymentMethod,
+		Notes:              form.Notes,
+		IdempotencyKey:     idemKey,
 	})
 	if err != nil {
 		var fe *fault.Error

@@ -2,6 +2,9 @@
 package billing
 
 import (
+	"math/big"
+	"strconv"
+	"strings"
 	"time"
 
 	"estetica/internal/platform/fault"
@@ -18,17 +21,20 @@ type SaleItemInput struct {
 }
 
 type CreateSaleInput struct {
-	ClientID         int64
-	ProfessionalID   int64
-	AppointmentID    int64
-	SourceCampaignID int64
-	Items            []SaleItemInput
-	DiscountCents    int64
-	Installments     int
-	FirstDueOn       string // YYYY-MM-DD
-	ConfirmedAt      time.Time
-	Notes            string
-	IdempotencyKey   string
+	ClientID           int64
+	ProfessionalID     int64
+	AppointmentID      int64
+	SourceCampaignID   int64
+	Items              []SaleItemInput
+	DiscountCents      int64
+	DiscountPercentBps int // 0..10000 (100% = 10000); mutually exclusive with DiscountCents
+	Installments       int
+	FirstDueOn         string // YYYY-MM-DD
+	SettleImmediately  bool   // true = "Pago agora" (requires Installments == 1 and valid PaymentMethod)
+	PaymentMethod      string
+	ConfirmedAt        time.Time
+	Notes              string
+	IdempotencyKey     string
 }
 
 type SaleSummary struct {
@@ -37,6 +43,8 @@ type SaleSummary struct {
 	ClientName       string
 	ProfessionalName string
 	Status           string
+	PaymentStatus    string // "paid", "partial", "overdue", "open"
+	PaymentMethod    string
 	GrossCents       int64
 	DiscountCents    int64
 	NetCents         int64
@@ -170,9 +178,75 @@ func SplitInstallments(netCents int64, count int) ([]int64, error) {
 
 func validMethod(method string) bool {
 	switch method {
-	case "pix", "cash", "card", "transfer", "other":
+	case "pix", "cash", "card", "credit_card", "debit_card", "transfer", "other":
 		return true
 	default:
 		return false
 	}
+}
+
+// ParsePercentBps parses a percentage string (0 to 100, up to 2 decimal places) into integer basis points.
+func ParsePercentBps(raw string) (int, error) {
+	const op = "billing.parse_percent"
+	s := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(raw), "%"))
+	if s == "" {
+		return 0, nil
+	}
+	if strings.HasPrefix(s, "-") || strings.HasPrefix(s, "+") {
+		return 0, fault.New(fault.CodeInvalidForm, op, 400, nil)
+	}
+	s = strings.ReplaceAll(s, ",", ".")
+	parts := strings.Split(s, ".")
+	if len(parts) > 2 {
+		return 0, fault.New(fault.CodeInvalidForm, op, 400, nil)
+	}
+	wholeStr := parts[0]
+	if wholeStr == "" {
+		wholeStr = "0"
+	}
+	whole, err := strconv.Atoi(wholeStr)
+	if err != nil || whole < 0 || whole > 100 {
+		return 0, fault.New(fault.CodeInvalidForm, op, 400, nil)
+	}
+	frac := 0
+	if len(parts) == 2 && parts[1] != "" {
+		if len(parts[1]) > 2 {
+			return 0, fault.New(fault.CodeInvalidForm, op, 400, nil)
+		}
+		fStr := parts[1]
+		if len(fStr) == 1 {
+			fStr += "0"
+		}
+		frac, err = strconv.Atoi(fStr)
+		if err != nil || frac < 0 || frac > 99 {
+			return 0, fault.New(fault.CodeInvalidForm, op, 400, nil)
+		}
+	}
+	bps := whole*100 + frac
+	if bps < 0 || bps > 10000 {
+		return 0, fault.New(fault.CodeInvalidForm, op, 400, nil)
+	}
+	return bps, nil
+}
+
+// DiscountFromBps computes round-half-up discount cents from grossCents and basis points without floats.
+func DiscountFromBps(grossCents int64, bps int) (int64, error) {
+	const op = "billing.discount_from_bps"
+	if grossCents < 0 || bps < 0 || bps > 10000 {
+		return 0, fault.New(fault.CodeInvalidForm, op, 400, nil)
+	}
+	if grossCents == 0 || bps == 0 {
+		return 0, nil
+	}
+	num := new(big.Int).Mul(big.NewInt(grossCents), big.NewInt(int64(bps)))
+	num.Add(num, big.NewInt(5000))
+	num.Quo(num, big.NewInt(10000))
+	if !num.IsInt64() {
+		return 0, fault.New(fault.CodeInvalidMoney, op, 400, nil)
+	}
+	d := num.Int64()
+	if d > grossCents {
+		d = grossCents
+	}
+	return d, nil
 }

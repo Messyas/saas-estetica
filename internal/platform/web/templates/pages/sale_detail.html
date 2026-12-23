@@ -1,13 +1,13 @@
 {{define "sale-detail-card"}}
 <div data-dialog-title="Venda #{{.Sale.ID}}" class="stack">
   <div class="cluster">
-    <h2 id="sale-card-heading">Venda #{{.Sale.ID}} · <bdi>{{.Sale.ClientName}}</bdi></h2>
+    <h2 id="sale-card-heading">Venda #{{.Sale.ID}} de <bdi>{{.Sale.ClientName}}</bdi></h2>
     <span class="badge" data-state="confirmed">Confirmada</span>
   </div>
   {{if .Error}}<p role="alert" class="notice notice--danger">{{.Error}}</p>{{end}}
   {{if .Notice}}<p role="status" class="notice notice--positive">{{.Notice}}</p>{{end}}
   <p>Profissional: <bdi>{{.Sale.ProfessionalName}}</bdi></p>
-  <p>Bruto: <span class="tabular">{{moneyBRL .Sale.GrossCents}}</span> · Desconto: <span class="tabular">{{moneyBRL .Sale.DiscountCents}}</span> · Líquido: <strong class="tabular">{{moneyBRL .Sale.NetCents}}</strong></p>
+  <p>Bruto: <span class="tabular">{{moneyBRL .Sale.GrossCents}}</span>, desconto: <span class="tabular">{{moneyBRL .Sale.DiscountCents}}</span> e líquido: <strong class="tabular">{{moneyBRL .Sale.NetCents}}</strong></p>
   {{if .Sale.Items}}
     <div class="data-table-wrap">
       <table class="data-table">
@@ -52,7 +52,7 @@
           {{range .Sale.Installments}}
             <tr data-installment-row="{{.ID}}">
               <td data-label="#">{{.SequenceNo}}</td>
-              <td data-label="Vencimento">{{.DueOn}}</td>
+              <td data-label="Vencimento" class="nowrap tnum">{{dateBR .DueOn}}</td>
               <td data-label="Valor" class="data-table__num">{{moneyBRL .AmountCents}}</td>
               <td data-label="Pago" class="data-table__num">{{moneyBRL .PaidCents}}</td>
               <td data-label="Cancelado" class="data-table__num">{{moneyBRL .CancelledCents}}</td>
@@ -67,13 +67,15 @@
                     <input type="hidden" name="sale_id" value="{{$.Sale.ID}}">
                     <input type="hidden" name="filter_month" value="{{$.SaleFilter.Month}}">
                     <input type="hidden" name="filter_professional_id" value="{{$.SaleFilter.ProfessionalID}}">
-                    <div class="cluster">
+                    <div class="cluster table-actions">
                       <input name="amount" placeholder="200,00" required aria-label="Valor do pagamento">
                       <select name="method" aria-label="Forma de pagamento">
                         <option value="pix">Pix</option>
                         <option value="cash">Dinheiro</option>
-                        <option value="card">Cartão</option>
+                        <option value="debit_card">Cartão de débito</option>
+                        <option value="credit_card">Cartão de crédito</option>
                         <option value="transfer">Transferência</option>
+                        <option value="other">Outro</option>
                       </select>
                       <button class="button button--sm button--primary" type="submit">Receber</button>
                     </div>
@@ -93,7 +95,7 @@
       <h3>Pacotes liberados</h3>
       {{range .Sale.Entitlements}}
         <div class="cluster">
-          <p><bdi>{{.PackageName}}</bdi> · {{.RemainingSessions}} de {{.TotalSessions}} sessões restantes</p>
+          <p><bdi>{{.PackageName}}</bdi>: {{.RemainingSessions}} de {{.TotalSessions}} sessões restantes</p>
           {{if and $.Roles.CanOperate (gt .RemainingSessions 0)}}
             <form method="post" action="/packages/{{.ID}}/consume"
                   hx-post="/packages/{{.ID}}/consume"
@@ -115,13 +117,13 @@
       <h3>Devoluções e reembolsos</h3>
       <ul>
         {{range .Sale.Adjustments}}
-          <li>{{if eq .Kind "refund"}}Reembolso{{else}}Devolução{{end}} · <span class="tabular">{{moneyBRL .AmountCents}}</span>{{if .Reason}} — <bdi>{{.Reason}}</bdi>{{end}}</li>
+          <li>{{if eq .Kind "refund"}}Reembolso{{else}}Devolução{{end}} de <span class="tabular">{{moneyBRL .AmountCents}}</span>{{if .Reason}}. Motivo: <bdi>{{.Reason}}</bdi>{{end}}</li>
         {{end}}
       </ul>
     </div>
   {{end}}
   <details class="disclosure">
-    <summary>Registrar devolução / cancelamento</summary>
+    <summary>Registrar devolução ou cancelamento</summary>
     <form class="form form--wide" method="post" action="/sales/{{.Sale.ID}}/adjustments"
           hx-post="/sales/{{.Sale.ID}}/adjustments"
           hx-target="#sheet-dialog [data-dialog-body]"

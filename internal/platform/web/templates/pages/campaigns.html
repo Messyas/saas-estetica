@@ -4,7 +4,7 @@
     <h1>Campanhas</h1>
   </div>
   <div class="page-header__actions">
-    <form class="filter-bar" method="get" action="/campaigns">
+    <form class="filter-bar" method="get" action="/campaigns" hx-get="/campaigns" hx-target="#campaigns-list" hx-select="#campaigns-list" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace">
       <label class="field field--inline">Ano
         <input type="number" name="year" value="{{.CampaignYear}}" min="2000" max="2100">
       </label>
@@ -19,7 +19,7 @@
   </div>
 </div>
 {{template "feedback" .}}
-<section class="stack" aria-labelledby="campaigns-list-heading">
+<section id="campaigns-list" class="stack" aria-labelledby="campaigns-list-heading">
   <div class="table-toolbar">
     <h2 id="campaigns-list-heading">Planejamento anual ({{.CampaignYear}})</h2>
     <span class="badge badge--count">{{len .CampaignList}}</span>
@@ -42,24 +42,26 @@
           {{range .CampaignList}}
             <tr>
               <td data-label="Campanha"><span class="data-table__primary"><bdi>{{.Name}}</bdi></span></td>
-              <td data-label="Período" class="nowrap tnum">{{.StartsOn}} – {{.EndsOn}}</td>
-              <td data-label="Objetivo">{{if eq .Objective "recover_clients"}}Recuperar clientes{{else if eq .Objective "fill_slots"}}Preencher horários{{else if eq .Objective "repurchase"}}Estimular recompra{{else}}{{.Objective}}{{end}}</td>
-              <td data-label="Canal"><span class="badge badge--plain">{{if eq .Channel "whatsapp"}}WhatsApp{{else if eq .Channel "email"}}E-mail{{else}}{{.Channel}}{{end}}</span></td>
-              <td data-label="Estado"><span class="badge" data-state="{{.Status}}">{{if eq .Status "draft"}}Rascunho{{else if eq .Status "active"}}Ativa{{else if eq .Status "paused"}}Pausada{{else if eq .Status "scheduled"}}Agendada{{else if eq .Status "ended"}}Encerrada{{end}}</span></td>
+              <td data-label="Período" class="nowrap tnum">{{dateBR .StartsOn}} a {{dateBR .EndsOn}}</td>
+              <td data-label="Objetivo">{{if eq .Objective "recover_clients"}}Recuperar clientes{{else if eq .Objective "fill_slots"}}Preencher horários{{else if eq .Objective "repurchase"}}Estimular recompra{{else}}Não informado{{end}}</td>
+              <td data-label="Canal"><span class="badge badge--plain">{{if eq .Channel "whatsapp"}}WhatsApp{{else if eq .Channel "email"}}E-mail{{else}}Não informado{{end}}</span></td>
+              <td data-label="Estado"><span class="badge" data-state="{{.Status}}">{{if eq .Status "draft"}}Rascunho{{else if eq .Status "active"}}Ativa{{else if eq .Status "paused"}}Pausada{{else if eq .Status "scheduled"}}Agendada{{else if eq .Status "ended"}}Encerrada{{else}}Indisponível{{end}}</span></td>
               <td data-label="Ações" class="data-table__actions">
-                <div class="cluster campaign-actions">
+                <div class="cluster table-actions">
                   <a class="button button--sm button--quiet" href="/campaigns/{{.ID}}">Abrir</a>
                   {{if ne .Status "ended"}}
                     <a class="button button--sm button--quiet" href="/campaigns/{{.ID}}/edit?year={{$.CampaignYear}}"
+                       hx-get="/campaigns/{{.ID}}/edit?year={{$.CampaignYear}}"
+                       hx-target="#modal-dialog [data-dialog-body]" hx-swap="innerHTML"
+                       data-focus-key="campaign-edit-{{.ID}}"
                        aria-label="Editar campanha {{.Name}}">Editar</a>
                   {{end}}
-                  {{if eq .Status "draft"}}
-                    <a class="button button--sm button--quiet campaign-actions__delete"
-                       href="/campaigns/{{.ID}}/discard?year={{$.CampaignYear}}"
-                       hx-get="/campaigns/{{.ID}}/discard?year={{$.CampaignYear}}"
-                       hx-target="#modal-dialog [data-dialog-body]" hx-swap="innerHTML"
-                       data-focus-key="campaign-discard-{{.ID}}" aria-label="Descartar rascunho {{.Name}}">Descartar rascunho</a>
-                  {{end}}
+                  <a class="button button--sm button--quiet table-actions__delete"
+                     href="/campaigns/{{.ID}}/delete?year={{$.CampaignYear}}"
+                     hx-get="/campaigns/{{.ID}}/delete?year={{$.CampaignYear}}"
+                     hx-target="#modal-dialog [data-dialog-body]" hx-swap="innerHTML"
+                     data-focus-key="campaign-delete-{{.ID}}"
+                     aria-label="Excluir campanha {{.Name}}">Excluir</a>
                 </div>
               </td>
             </tr>

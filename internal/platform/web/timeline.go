@@ -22,7 +22,7 @@ type timelineView struct {
 
 func eventTitle(event clients.TimelineEvent) string {
 	if event.Source == 2 {
-		return "Agendamento · " + stateLabel(event.Action)
+		return "Agendamento: " + stateLabel(event.Action)
 	}
 	switch event.Action {
 	case "client.created":
@@ -73,7 +73,7 @@ func (a *app) clientTimeline(r *http.Request, account identity.AccountSummary, i
 	}
 	for _, event := range page.Items {
 		at := event.At.In(loc)
-		v.Items = append(v.Items, timelineRow{TimelineEvent: event, Title: eventTitle(event), LocalTime: at.Format("02/01/2006 · 15:04"), Timestamp: at.Format(time.RFC3339)})
+		v.Items = append(v.Items, timelineRow{TimelineEvent: event, Title: eventTitle(event), LocalTime: at.Format("02/01/2006 às 15:04"), Timestamp: at.Format(time.RFC3339)})
 	}
 	// The same query string is used for the full page and its sheet fragment.
 	link := func(direction, token string) string {

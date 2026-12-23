@@ -93,7 +93,7 @@
         <svg aria-hidden="true" viewBox="0 0 24 24"><path pathLength="1" d="M12 3a6 6 0 0 0-6 6v4l-2 3h16l-2-3V9a6 6 0 0 0-6-6z"/><path pathLength="1" d="M10 19a2 2 0 0 0 4 0"/></svg>
         <span class="sidebar__text">Alertas</span>
         {{if .OpenAlertCountUnknown}}
-          <span class="badge badge--count" id="nav-alert-badge" title="Contagem indisponível">—</span>
+          <span class="badge badge--count" id="nav-alert-badge" title="Contagem indisponível">?</span>
         {{else if gt .OpenAlertCount 0}}
           <span class="badge badge--count" id="nav-alert-badge">{{.OpenAlertCount}}</span>
         {{else}}
