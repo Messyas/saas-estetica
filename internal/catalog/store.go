@@ -51,9 +51,23 @@ func (s Store) CreateProfessional(ctx context.Context, clinicID, actorID int64, 
 }
 
 func (s Store) ListProfessionals(ctx context.Context, clinicID int64, activeOnly bool) ([]Professional, error) {
-	query := `SELECT id, clinic_id, COALESCE(member_account_id, 0), name, active FROM professionals WHERE clinic_id = $1`
+	scope := ""
 	if activeOnly {
+		scope = "active"
+	}
+	return s.listProfessionals(ctx, clinicID, scope)
+}
+
+func (s Store) ListArchivedProfessionals(ctx context.Context, clinicID int64) ([]Professional, error) {
+	return s.listProfessionals(ctx, clinicID, "archived")
+}
+
+func (s Store) listProfessionals(ctx context.Context, clinicID int64, scope string) ([]Professional, error) {
+	query := `SELECT id, clinic_id, COALESCE(member_account_id, 0), name, active FROM professionals WHERE clinic_id = $1`
+	if scope == "active" {
 		query += ` AND active`
+	} else if scope == "archived" {
+		query += ` AND NOT active`
 	}
 	query += ` ORDER BY active DESC, name ASC, id ASC`
 	rows, err := s.db.QueryContext(ctx, query, clinicID)
@@ -74,39 +88,14 @@ func (s Store) ListProfessionals(ctx context.Context, clinicID int64, activeOnly
 }
 
 func (s Store) SetProfessionalActive(ctx context.Context, clinicID, actorID, id int64, active bool) error {
-	const op = "catalog.set_professional_active"
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fault.New(fault.CodeTransactionBeginFailed, op, 503, err)
-	}
-	defer func() { _ = tx.Rollback() }()
-
-	res, err := tx.ExecContext(ctx, `UPDATE professionals SET active=$3 WHERE clinic_id=$1 AND id=$2`, clinicID, id, active)
-	if err != nil {
-		return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
-	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
-	}
-	if n == 0 {
-		return fault.New(fault.CodeResourceNotFound, op, 404, nil)
-	}
 	action := "professional.archived"
 	if active {
 		action = "professional.restored"
 	}
-	var actor sql.NullInt64
-	if actorID > 0 {
-		actor = sql.NullInt64{Int64: actorID, Valid: true}
-	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO audit_events(clinic_id, actor_account_id, action, resource_type, resource_id) VALUES($1,$2,$3,'professional',$4)`, clinicID, actor, action, id); err != nil {
-		return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
-	}
-	if err := tx.Commit(); err != nil {
-		return fault.New(fault.CodeTransactionCommitFailed, op, 503, err)
-	}
-	return nil
+	return s.updateCatalog(ctx, "catalog.set_professional_active", clinicID, actorID, id, "professional", action,
+		`WITH changed AS (
+		  UPDATE professionals SET active=$3 WHERE clinic_id=$1 AND id=$2 AND active<>$3 RETURNING id
+		) SELECT EXISTS (SELECT 1 FROM professionals WHERE clinic_id=$1 AND id=$2), EXISTS (SELECT 1 FROM changed)`, active)
 }
 
 func (s Store) CreateItem(ctx context.Context, clinicID, actorID int64, in ItemInput) (int64, error) {
@@ -145,9 +134,23 @@ VALUES($1, $2, $3, $4, $5, $6, true) RETURNING id`,
 }
 
 func (s Store) ListItems(ctx context.Context, clinicID int64, activeOnly bool) ([]Item, error) {
-	query := `SELECT id, clinic_id, kind, name, price_cents, duration_minutes, session_count, active FROM catalog_items WHERE clinic_id = $1`
+	scope := ""
 	if activeOnly {
+		scope = "active"
+	}
+	return s.listItems(ctx, clinicID, scope)
+}
+
+func (s Store) ListArchivedItems(ctx context.Context, clinicID int64) ([]Item, error) {
+	return s.listItems(ctx, clinicID, "archived")
+}
+
+func (s Store) listItems(ctx context.Context, clinicID int64, scope string) ([]Item, error) {
+	query := `SELECT id, clinic_id, kind, name, price_cents, duration_minutes, session_count, active FROM catalog_items WHERE clinic_id = $1`
+	if scope == "active" {
 		query += ` AND active`
+	} else if scope == "archived" {
+		query += ` AND NOT active`
 	}
 	query += ` ORDER BY active DESC, kind ASC, name ASC, id ASC`
 	rows, err := s.db.QueryContext(ctx, query, clinicID)
@@ -168,37 +171,12 @@ func (s Store) ListItems(ctx context.Context, clinicID int64, activeOnly bool) (
 }
 
 func (s Store) SetItemActive(ctx context.Context, clinicID, actorID, id int64, active bool) error {
-	const op = "catalog.set_item_active"
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fault.New(fault.CodeTransactionBeginFailed, op, 503, err)
-	}
-	defer func() { _ = tx.Rollback() }()
-
-	res, err := tx.ExecContext(ctx, `UPDATE catalog_items SET active=$3 WHERE clinic_id=$1 AND id=$2`, clinicID, id, active)
-	if err != nil {
-		return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
-	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
-	}
-	if n == 0 {
-		return fault.New(fault.CodeResourceNotFound, op, 404, nil)
-	}
 	action := "catalog_item.archived"
 	if active {
 		action = "catalog_item.restored"
 	}
-	var actor sql.NullInt64
-	if actorID > 0 {
-		actor = sql.NullInt64{Int64: actorID, Valid: true}
-	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO audit_events(clinic_id, actor_account_id, action, resource_type, resource_id) VALUES($1,$2,$3,'catalog_item',$4)`, clinicID, actor, action, id); err != nil {
-		return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
-	}
-	if err := tx.Commit(); err != nil {
-		return fault.New(fault.CodeTransactionCommitFailed, op, 503, err)
-	}
-	return nil
+	return s.updateCatalog(ctx, "catalog.set_item_active", clinicID, actorID, id, "catalog_item", action,
+		`WITH changed AS (
+		  UPDATE catalog_items SET active=$3 WHERE clinic_id=$1 AND id=$2 AND active<>$3 RETURNING id
+		) SELECT EXISTS (SELECT 1 FROM catalog_items WHERE clinic_id=$1 AND id=$2), EXISTS (SELECT 1 FROM changed)`, active)
 }

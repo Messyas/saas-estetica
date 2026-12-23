@@ -197,3 +197,57 @@ RUN_BROWSER=1 go test -tags nodynamic -count=1 -timeout=6m -v ./internal/platfor
 - No RED, `TestWorkspaceShell` falhou nos painéis da clínica e da plataforma pela ausência da área de rolagem focável e dos contornos SVG normalizados. O teste passou após a alteração do layout.
 - `TestBrowserAcceptance` verificou rolagem interna com cabeçalho fixo a 360, 768 e 1440 px, animação no hover e no foco, movimento reduzido, menu recolhido após Voltar e F5, navegação HTMX no celular e rolagem do documento no modo HTML. `TestDenseCalendar` e `TestCareBrowser` também passaram. A rodada com detector de corrida executou 24 verificações do axe nos estados percorridos.
 - A suíte normal e a suíte com detector de corrida passaram nos 16 pacotes. Os dois benchmarks de escala passaram na rodada normal e ficaram desativados na rodada com detector de corrida. O benchmark HTTP mediu 9,79 KiB de CSS e 28,53 KiB de JavaScript inicial em gzip. `go vet ./...`, `go mod verify` e `go build ./...` passaram.
+
+## Atualização parcial e estado da interface
+
+21/12/2026 · No teste de navegador, a alteração do mês em Clientes reescrevia atributos da barra lateral e do tema sem mudança de estado. A verificação falhou antes da correção e passou após limitar a sincronização da barra à substituição do shell e evitar a reaplicação do tema. A execução corrigida incluiu desaceleração de CPU de 4× durante essa interação. A jornada completa, a suíte Go com detector de corrida e `go vet ./...` passaram. A verificação conta mutações observadas e não mede o tempo de layout ou LCP.
+
+## Ações de cadastro em Clientes e na Agenda
+
+- CL-01 e LAZY-01. O teste `TestClientActionsAreDiscoverable` detectou a falta de ações diretas na lista, na ficha e no detalhe do horário. `TestClientsPaginationSearchLazyAndAuthzHTTP` detectou eventos de auditoria duplicados no reenvio de arquivamento. As ações agora carregam os dados de edição sob demanda, exigem confirmação para arquivar e registram cada mudança de situação uma vez.
+- O percurso focado em Chromium verificou 360, 768 e 1440 px, foco e Escape, dados inválidos preservados, edição na lista da Agenda, arquivamento e restauração na semana, F5, Voltar e gravações com JavaScript desligado. As reservas de teste ficaram acessíveis após arquivar. O filtro de situação foi movido para a barra principal para facilitar a restauração.
+- `TestBrowserAcceptance`, `go test -race -count=1 -shuffle=on ./...` com PostgreSQL descartável, `go vet ./...` e `git diff --check` passaram.
+- Sem migrações ou novas dependências. A edição de cadastro usa o mesmo conjunto de campos da criação.
+
+## Navegação, diálogos e busca assistida
+
+- No Chromium, a verificação inicial identificou saída abrupta da gaveta, foco fora do menu ao usar Shift+Tab e resultados da busca sobre outros controles. O percurso corrigido verificou toque e teclado, retorno de foco, hover, movimento reduzido e formulários sem rolagem horizontal em 360, 768 e 1440 px.
+- A busca de clientes permanece paginada no servidor. Os resultados aparecem abaixo do campo e o Escape invalida a requisição em andamento para evitar reabertura da lista.
+- Os assets iniciais da Agenda pesaram 10,25 KiB de CSS e 28,86 KiB de JavaScript em gzip, dentro dos limites de 20 e 30 KiB. A medição comprime cada arquivo separadamente. Sem novas dependências.
+
+## Paleta verde-lima
+
+- O teste de navegador detectou a cor primária vermelha antes da troca. A verificação final confirmou a cor e os pares de contraste de texto, controles, foco e estados nos temas claro e escuro.
+- O login, a Agenda e o diálogo de agendamento foram verificados em Chromium a 360, 768 e 1440 px. O dashboard foi conferido no Chrome com a paleta nova aplicada.
+
+## Revisão do painel com Impeccable
+
+- Varredura renderizada no painel da clínica em desktop claro e celular escuro. As correções incluem contornos de calendário e tabelas, hierarquia dos indicadores, contraste dos textos de busca e navegação por subseções. O aviso sobre a grade da Agenda corresponde às linhas usadas para ler os horários.
+- Verificação de mês, data, horário e navegação do Catálogo em Chromium a 360, 768 e 1440 px. Os seletores de data e horário mantêm os campos HTML como alternativa e o menu de opções conserva o comportamento nativo fora de navegadores com `::picker(select)`.
+- Medição gzip da Agenda com 11,19 KiB de CSS e 29,37 KiB de JavaScript inicial. O seletor temporal adiciona cerca de 2,31 KiB no primeiro uso.
+
+## Edição e arquivamento do Catálogo
+
+- CAT-01. O teste HTTP falhou inicialmente com 404 no formulário de edição. Com a implementação, verificou edição de profissionais e itens, erros com valores preservados, papéis, isolamento entre clínicas, arquivamento repetido com um evento de auditoria por mudança e restauração.
+- A jornada Chromium confirmou edição, cancelamento, exclusão da lista de ativos e restauração nas duas listas a 360 px. A conferência final verificou os botões a 360, 768 e 1440 px, a confirmação também sem JavaScript e o alinhamento da faixa cinza no desktop.
+- `TestBrowserAcceptance`, `go test -race -count=1 -shuffle=on ./...` em banco descartável, `go vet ./...` e `git diff --check` passaram. Sem migrações ou dependências novas.
+
+## Cartões de Clientes e seletores
+
+- O teste de listagem falhou com a tabela antiga. Os cartões mantêm 25 registros na primeira página e deixam as ações fora dos detalhes expansíveis.
+- O teste em Chromium abriu o seletor pelo próprio campo de mês em Clientes, Financeiro e Dashboard, e pelo de data na Agenda. Verificou teclado e largura em 360, 768 e 1440 px, além dos cartões e do campo nativo sem JavaScript.
+
+## Regras de notificação
+
+- O teste HTTP detectou a rota de edição ausente. Com a implementação, verificou preenchimento, salvamento sem JavaScript, dados inválidos, bloqueio entre clínicas, bloqueio para o papel financeiro e desativação repetida. Editar uma regra inativa preserva esse estado.
+- A jornada Chromium a 360 px confirmou edição, desativação e reativação direto na lista. Desativar uma regra preserva a fila já existente.
+
+## Ações na lista de Campanhas
+
+- O teste HTTP falhou inicialmente porque o formulário de edição retornava 405. A cobertura verifica a edição, o retorno ao ano selecionado, o recálculo das ocorrências de um rascunho, a confirmação de descarte, a repetição do envio, o isolamento entre clínicas e a recusa de descarte para uma campanha ativa.
+
+## Edição de agendamentos
+
+- AG-01 e AG-02. O teste HTTP detectou o 404 do editor ausente. A cobertura verifica a ação na lista, pré-preenchimento, troca de serviço e observação, duração reservada, erro com observação preservada, retorno aos filtros, bloqueio entre clínicas e para o papel financeiro, bloqueio após finalização e um único registro de auditoria por alteração repetida.
+- Chromium confirmou abertura por teclado, retorno de foco e reflow a 360, 768 e 1440 px. No cartão diário a 360 px, confirmou edição, persistência após recarregar e retorno com Voltar. O formulário em página inteira também salvou sem JavaScript.
+- `go test -race -count=1 -shuffle=on ./...` em banco descartável, `go vet ./...` e `git diff --check` passaram. CSS inicial de 11,55 KiB em gzip. Sem migrações ou dependências novas.

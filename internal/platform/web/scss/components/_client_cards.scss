@@ -1,0 +1,52 @@
+.client-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  gap: var(--md);
+  align-items: start;
+}
+
+.client-card {
+  display: grid;
+  gap: var(--sm);
+  min-width: 0;
+  padding: var(--md);
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+  background: var(--surface);
+
+  &__identity {
+    display: flex;
+    align-items: center;
+    gap: var(--sm);
+    overflow-wrap: anywhere;
+    p { font-size: var(--micro); }
+    .avatar { flex: none; }
+  }
+
+  &__status {
+    font-size: var(--micro);
+    color: var(--muted);
+    &:empty { display: none; }
+  }
+
+  &__actions {
+    gap: var(--xs);
+    .button { min-height: var(--touch); }
+  }
+
+  &__details {
+    border-top: 1px solid var(--line);
+    padding-top: var(--xs);
+    font-size: var(--micro);
+    summary { padding-block: var(--xs); color: var(--accent); }
+    dl { margin: var(--xs) 0 0; }
+    dl > div {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: var(--xs) var(--sm);
+    }
+    dt { color: var(--muted); }
+    dd { margin: 0; font-variant-numeric: tabular-nums; }
+  }
+}

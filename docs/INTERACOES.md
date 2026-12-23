@@ -32,7 +32,7 @@ Comece por Equipe. Compare o [case da Otther](https://otther.co/works/abacate-pa
 | Campanhas e alertas | Prévia limitada com total real, tarefas paginadas. Abrir WhatsApp não comprova envio. Atualizar contador ao confirmar leitura |
 | Painéis da clínica e admin | Revalidar projeção pendente sem trocar navegação. Separar escopos, inclusive nas rotas de fragmentos |
 
-**Composição** — Sidebar inset, superfície sólida, título e uma ação principal por contexto. Crimson sólido para destaque, sem roxo. Use tokens existentes. Reduza bordas aninhadas. Valores monetários alinhados com `font-variant-numeric: tabular-nums`. Na lista densa, priorize nome, estado e próxima ação. No celular, mostre campos essenciais e uma ação acessível sem hover. Gaveta longa pode ocupar a tela. Teste teclado virtual, rolagem interna e rodapé sem ocultar o campo ativo. Respeite `prefers-reduced-motion`.
+**Composição** — Sidebar inset, superfície sólida, título e uma ação principal por contexto. Use os tokens da paleta verde-lima para ações e seleção. Reduza bordas aninhadas. Valores monetários alinhados com `font-variant-numeric: tabular-nums`. Na lista densa, priorize nome, estado e próxima ação. No celular, mostre campos essenciais e uma ação acessível sem hover. Gaveta longa pode ocupar a tela. Teste teclado virtual, rolagem interna e rodapé sem ocultar o campo ativo. Respeite `prefers-reduced-motion`.
 
 ## 3. Modal, validação e preservação de contexto
 

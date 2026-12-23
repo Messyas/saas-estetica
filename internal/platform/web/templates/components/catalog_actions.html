@@ -1,0 +1,80 @@
+{{define "catalog-actions"}}
+  {{$base := printf "/catalog/%s/%d" .Collection .ID}}
+  {{$query := ""}}{{if .Archived}}{{$query = "?status=archived"}}{{end}}
+  <div class="cluster catalog-actions">
+    <a class="button button--sm button--quiet" href="{{$base}}/edit{{$query}}"
+       hx-get="{{$base}}/edit{{$query}}" hx-target="#modal-dialog [data-dialog-body]" hx-swap="innerHTML"
+       data-focus-key="catalog-{{.Collection}}-{{.ID}}-edit" aria-label="Editar {{.Name}}">Editar</a>
+    {{if .Active}}
+      <a class="button button--sm button--quiet catalog-actions__delete" href="{{$base}}/archive"
+         hx-get="{{$base}}/archive" hx-target="#modal-dialog [data-dialog-body]" hx-swap="innerHTML"
+         data-focus-key="catalog-{{.Collection}}-{{.ID}}-status" aria-label="Excluir {{.Name}}">Excluir</a>
+    {{else}}
+      <form method="post" action="{{$base}}/toggle{{$query}}" hx-post="{{$base}}/toggle{{$query}}"
+            hx-target="#catalog-results" hx-swap="outerHTML" hx-disabled-elt="find button[type=submit]">
+        <input type="hidden" name="active" value="true">
+        <button class="button button--sm button--quiet" type="submit"
+                data-focus-key="catalog-{{.Collection}}-{{.ID}}-status" aria-label="Restaurar {{.Name}}">Restaurar</button>
+      </form>
+    {{end}}
+  </div>
+{{end}}
+
+{{define "catalog-mutation-form"}}
+  {{$record := .CatalogMutation}}
+  {{$operation := "edit"}}{{if eq $record.Action "archive"}}{{$operation = "toggle"}}{{end}}
+  {{$query := ""}}{{if .CatalogArchived}}{{$query = "?status=archived"}}{{end}}
+  {{$action := printf "/catalog/%s/%d/%s%s" $record.Collection $record.ID $operation $query}}
+  <div class="stack" data-dialog-title="{{$record.Title}}">
+    {{if .Error}}<p role="alert" class="notice notice--danger">{{.Error}}</p>{{end}}
+    {{if eq $record.Action "archive"}}
+      <p><strong><bdi>{{$record.RecordName}}</bdi></strong> sairá da lista de ativos. O histórico será preservado e o cadastro poderá ser restaurado.</p>
+    {{end}}
+    <form class="form form--wide" method="post" action="{{$action}}"
+          {{if not .Standalone}}hx-post="{{$action}}" hx-target="#modal-dialog [data-dialog-body]" hx-swap="innerHTML"
+          hx-disabled-elt="find button[type=submit]"{{end}}>
+      {{if eq $record.Action "archive"}}
+        <input type="hidden" name="active" value="false">
+      {{else}}
+        <label class="field">Nome
+          <input name="name" value="{{$record.Name}}" maxlength="160" required autofocus>
+        </label>
+        {{if eq $record.Collection "items"}}
+          <div class="form-grid">
+            <label class="field">Preço de referência (R$)
+              <input name="price" inputmode="decimal" value="{{$record.Price}}" required>
+            </label>
+            {{if eq $record.Kind "service"}}
+              <label class="field">Duração (minutos)
+                <input name="duration_minutes" type="number" min="1" value="{{$record.Duration}}" required>
+              </label>
+            {{else if eq $record.Kind "package"}}
+              <label class="field">Quantidade de sessões
+                <input name="session_count" type="number" min="1" value="{{$record.Sessions}}" required>
+              </label>
+            {{end}}
+          </div>
+        {{end}}
+      {{end}}
+      <div class="dialog__footer">
+        {{if .Standalone}}
+          <a class="button button--quiet" href="/catalog/{{$record.Collection}}{{$query}}">Cancelar</a>
+        {{else}}
+          <button type="button" class="button button--quiet" data-dialog-close {{if eq $record.Action "archive"}}autofocus{{end}}>Cancelar</button>
+        {{end}}
+        {{if eq $record.Action "archive"}}
+          <button type="submit" class="button button--danger">Excluir</button>
+        {{else}}
+          <button type="submit" class="button button--primary">Salvar alterações</button>
+        {{end}}
+      </div>
+    </form>
+  </div>
+{{end}}
+
+{{define "catalog-mutation-page"}}
+  <div class="page-header">
+    <div class="page-header__titles"><h1>{{.CatalogMutation.Title}}</h1></div>
+  </div>
+  <section class="panel stack">{{template "catalog-mutation-form" .}}</section>
+{{end}}

@@ -3,10 +3,12 @@ package web
 import (
 	"errors"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
 
+	"estetica/internal/catalog"
 	"estetica/internal/clients"
 	"estetica/internal/dashboard"
 	"estetica/internal/identity"
@@ -471,10 +473,7 @@ func (a *app) buildClientDetailView(r *http.Request, account identity.AccountSum
 		}
 	case "profile":
 		if account.Roles.CanOperate() {
-			v.Professionals, err = a.catalog.ListProfessionals(ctx, clinic, true)
-			if err == nil {
-				v.Duplicates, err = a.clients.FindPotentialDuplicates(ctx, clinic, v.Client.PhoneE164, v.Client.Email, id)
-			}
+			v.Duplicates, err = a.clients.FindPotentialDuplicates(ctx, clinic, v.Client.PhoneE164, v.Client.Email, id)
 		}
 	case "visits":
 		aps, e := a.appointments.ListByClient(ctx, clinic, id, 10)
@@ -533,130 +532,185 @@ func (a *app) clientDetailFragment(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) clientEdit(w http.ResponseWriter, r *http.Request) {
-	account, ok := a.requireClinicRole(w, r, "clients.edit", identity.Roles.CanOperate)
+	a.clientAction(w, r, "edit")
+}
+
+func (a *app) clientArchive(w http.ResponseWriter, r *http.Request) {
+	a.clientAction(w, r, "archive")
+}
+
+func (a *app) clientRestore(w http.ResponseWriter, r *http.Request) {
+	a.clientAction(w, r, "restore")
+}
+
+func (a *app) clientAction(w http.ResponseWriter, r *http.Request, action string) {
+	op := "clients." + action
+	account, ok := a.requireClinicRole(w, r, op, identity.Roles.CanOperate)
 	if !ok {
 		return
 	}
-	isHTMX := r.Header.Get("HX-Request") == "true"
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id <= 0 {
-		reject(w, fault.CodeInvalidForm, "clients.edit", http.StatusBadRequest)
+		reject(w, fault.CodeInvalidForm, op, http.StatusBadRequest)
+		return
+	}
+	v := a.baseClinicView(account)
+	v.ClientAction = action
+	v.Standalone = r.Header.Get("HX-Request") != "true"
+	v.ClientReturnURL = "/clients/" + strconv.FormatInt(id, 10)
+	if err := a.setClientActionOrigin(r, account, id, &v); err != nil {
+		respondClientActionError(w, op, err)
+		return
+	}
+	if action == "edit" {
+		v.Client, err = a.clients.GetDetail(r.Context(), account.ClinicID, id)
+	} else {
+		v.Client, err = a.clients.Header(r.Context(), account.ClinicID, id)
+	}
+	if err != nil {
+		respondClientActionError(w, op, err)
+		return
+	}
+	if r.Method == http.MethodGet {
+		d := v.Client
+		v.ClientForm = clients.Input{
+			Name: d.Name, Phone: d.PhoneE164, Email: d.Email, PreferredChannel: d.PreferredChannel,
+			MarketingConsent: d.MarketingConsent, MarketingOptOut: d.MarketingOptOut,
+			OwnerProfessionalID: d.OwnerProfessionalID, ReturnDueOn: d.ReturnDueOn, Notes: d.Notes,
+		}
+		a.renderClientAction(w, r, account, v, nil)
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 8192)
 	if err := r.ParseForm(); err != nil {
-		reject(w, fault.CodeInvalidForm, "clients.edit", http.StatusBadRequest)
+		reject(w, fault.CodeInvalidForm, op, http.StatusBadRequest)
 		return
 	}
-	in, err := parseClientForm(r)
-	if err != nil {
-		var fe *fault.Error
-		if errors.As(err, &fe) {
-			if isHTMX {
-				if v, vErr := a.buildClientDetailView(r, account, id); vErr == nil {
-					v.Error = publicMessage(fe.Code, fe.Status)
-					w.Header().Set("X-Error-Code", string(fe.Code))
-					w.Header().Set("X-Error-Fragment", "1")
-					renderFragment(w, fe.Status, "client-detail-card", v)
-					return
-				}
-			}
-			respond(w, fe)
-			return
-		}
-		reject(w, fault.CodeInvalidForm, "clients.edit", http.StatusBadRequest)
-		return
-	}
-	if err := a.clients.Update(r.Context(), account.ClinicID, account.AccountID, id, in); err != nil {
-		var fe *fault.Error
-		if errors.As(err, &fe) {
-			if isHTMX && fe.Status < 500 {
-				if v, vErr := a.buildClientDetailView(r, account, id); vErr == nil {
-					v.Error = publicMessage(fe.Code, fe.Status)
-					w.Header().Set("X-Error-Code", string(fe.Code))
-					w.Header().Set("X-Error-Fragment", "1")
-					renderFragment(w, fe.Status, "client-detail-card", v)
-					return
-				}
-			}
-			respond(w, fe)
-			return
-		}
-		unavailable(w, fault.CodeDatabaseQueryFailed, "clients.edit", err)
-		return
-	}
-	if isHTMX {
-		v, err := a.buildClientDetailView(r, account, id)
-		if err != nil {
-			unavailable(w, fault.CodeDatabaseQueryFailed, "clients.detail", err)
-			return
-		}
-		filter := parseClientFiltersFromPostForm(r)
-		listV, listErr := a.buildClientTrackingView(r, account, filter)
-		if listErr != nil {
-			unavailable(w, fault.CodeDatabaseQueryFailed, "clients.list", listErr)
-			return
-		}
-		v.ClientTracking = listV.ClientTracking
-		v.ClientTrackingFilter = listV.ClientTrackingFilter
-		v.ClientTrackingRows = listV.ClientTrackingRows
-		v.Notice = "Alterações salvas."
-		setHXTriggerAfterSwap(w, false, "Cliente atualizado.", "success")
-		renderFragment(w, http.StatusOK, "client-detail-with-results-oob", v)
-		return
-	}
-	http.Redirect(w, r, "/clients/"+strconv.FormatInt(id, 10)+"?section=profile", http.StatusSeeOther)
-}
 
-func (a *app) clientToggleActive(w http.ResponseWriter, r *http.Request, active bool) {
-	account, ok := a.requireClinicRole(w, r, "clients.toggle_active", identity.Roles.CanOperate)
-	if !ok {
-		return
-	}
-	isHTMX := r.Header.Get("HX-Request") == "true"
-	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	if err != nil || id <= 0 {
-		reject(w, fault.CodeInvalidForm, "clients.toggle_active", http.StatusBadRequest)
-		return
-	}
-	r.Body = http.MaxBytesReader(w, r.Body, 4096)
-	if err := r.ParseForm(); err != nil {
-		reject(w, fault.CodeInvalidForm, "clients.toggle_active", http.StatusBadRequest)
-		return
-	}
-	if err := a.clients.SetActive(r.Context(), account.ClinicID, account.AccountID, id, active); err != nil {
-		var fe *fault.Error
-		if errors.As(err, &fe) {
-			respond(w, fe)
-			return
+	message := "Cliente atualizado."
+	if action == "edit" {
+		v.ClientForm, err = parseClientForm(r)
+		if err == nil {
+			err = a.clients.Update(r.Context(), account.ClinicID, account.AccountID, id, v.ClientForm)
 		}
-		unavailable(w, fault.CodeDatabaseQueryFailed, "clients.toggle_active", err)
-		return
-	}
-	if isHTMX {
-		filter := parseClientFiltersFromPostForm(r)
-		v, err := a.buildClientTrackingView(r, account, filter)
-		if err != nil {
-			unavailable(w, fault.CodeDatabaseQueryFailed, "clients.list", err)
-			return
-		}
-		msg := "Cliente arquivado."
+	} else {
+		active := action == "restore"
+		err = a.clients.SetActive(r.Context(), account.ClinicID, account.AccountID, id, active)
+		message = "Cliente arquivado."
 		if active {
-			msg = "Cliente restaurado."
+			message = "Cliente restaurado."
 		}
-		setHXTriggerAfterSwap(w, true, msg, "success")
-		renderFragment(w, http.StatusOK, "client-results", v)
+	}
+	if err != nil {
+		var issue *fault.Error
+		if action == "edit" && errors.As(err, &issue) && (issue.Status == http.StatusBadRequest || issue.Status == http.StatusNotFound) {
+			a.renderClientAction(w, r, account, v, issue)
+			return
+		}
+		respondClientActionError(w, op, err)
 		return
 	}
-	http.Redirect(w, r, "/clients", http.StatusSeeOther)
+	if v.Standalone {
+		http.Redirect(w, r, v.ClientReturnURL, http.StatusSeeOther)
+		return
+	}
+	if v.ClientFromList {
+		list, err := a.buildClientTrackingView(r, account, parseClientFiltersFromPostForm(r))
+		if err != nil {
+			respondClientActionError(w, "clients.list", err)
+			return
+		}
+		w.Header().Set("HX-Retarget", "#clients-results")
+		w.Header().Set("HX-Reswap", "outerHTML")
+		setHXTriggerAfterSwap(w, true, message, "success")
+		renderFragment(w, http.StatusOK, "client-results", list)
+		return
+	}
+	w.Header().Set("HX-Refresh", "true")
+	w.WriteHeader(http.StatusNoContent)
 }
 
-func (a *app) clientArchive(w http.ResponseWriter, r *http.Request) {
-	a.clientToggleActive(w, r, false)
+func (a *app) setClientActionOrigin(r *http.Request, account identity.AccountSummary, clientID int64, v *view) error {
+	q := r.URL.Query()
+	origin := make(url.Values)
+	if q.Get("from") == "list" {
+		origin.Set("from", "list")
+		v.ClientFromList = true
+		v.ClientReturnURL = "/clients"
+	} else if raw := q.Get("appointment"); raw != "" {
+		id, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || id <= 0 {
+			return fault.New(fault.CodeInvalidForm, "clients.action_origin", http.StatusBadRequest, err)
+		}
+		appointment, _, err := a.appointments.GetDetail(r.Context(), account.ClinicID, id)
+		if err != nil {
+			return err
+		}
+		if appointment.ClientID != clientID {
+			return fault.New(fault.CodeResourceNotFound, "clients.action_origin", http.StatusNotFound, nil)
+		}
+		origin.Set("appointment", strconv.FormatInt(id, 10))
+		v.ClientReturnURL = "/appointments/" + strconv.FormatInt(id, 10)
+		if q.Get("from") == "appointment" {
+			origin.Set("from", "appointment")
+			filter := make(url.Values)
+			for _, key := range []string{"view", "date", "professional_id"} {
+				if value := q.Get(key); value != "" {
+					filter.Set(key, value)
+					origin.Set(key, value)
+				}
+			}
+			v.ClientReturnFragment = v.ClientReturnURL + "/detail?" + filter.Encode()
+		}
+	}
+	if len(origin) > 0 {
+		v.ClientActionQuery = "?" + origin.Encode()
+	}
+	return nil
 }
 
-func (a *app) clientRestore(w http.ResponseWriter, r *http.Request) {
-	a.clientToggleActive(w, r, true)
+func (a *app) renderClientAction(w http.ResponseWriter, r *http.Request, account identity.AccountSummary, v view, issue *fault.Error) {
+	if v.ClientAction == "edit" {
+		profs, err := a.catalog.ListProfessionals(r.Context(), account.ClinicID, true)
+		if err != nil {
+			respondClientActionError(w, "clients.list_professionals", err)
+			return
+		}
+		v.Professionals = profs
+		if id := v.Client.OwnerProfessionalID; id != 0 {
+			found := false
+			for _, prof := range profs {
+				found = found || prof.ID == id
+			}
+			if !found {
+				v.Professionals = append(profs, catalog.Professional{ID: id, Name: v.Client.OwnerProfessionalName})
+			}
+		}
+	}
+	status := http.StatusOK
+	if issue != nil {
+		status = issue.Status
+		v.Error = publicMessage(issue.Code, status)
+		if issue.Code == fault.CodeNameRequired {
+			v.ClientNameError = v.Error
+		}
+		w.Header().Set("X-Error-Code", string(issue.Code))
+		w.Header().Set("X-Error-Fragment", "1")
+	}
+	if v.Standalone {
+		render(w, status, v)
+		return
+	}
+	renderFragment(w, status, "client-action-form", v)
+}
+
+func respondClientActionError(w http.ResponseWriter, op string, err error) {
+	var issue *fault.Error
+	if errors.As(err, &issue) {
+		respond(w, issue)
+		return
+	}
+	unavailable(w, fault.CodeDatabaseQueryFailed, op, err)
 }
 
 // clientsLookup serves bounded server-side combobox options (25/page, cursor-paginated)

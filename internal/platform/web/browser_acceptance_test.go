@@ -72,7 +72,7 @@ func TestBrowserAcceptance(t *testing.T) {
 
 	var bookings, sales, payments int
 	if err := db.QueryRowContext(ctx, `SELECT
- (SELECT count(*) FROM appointments WHERE client_id=c.id AND notes='No-JS booking persisted'),
+ (SELECT count(*) FROM appointments WHERE client_id=c.id AND notes='No-JS appointment edited'),
  (SELECT count(*) FROM sales WHERE client_id=c.id),
  (SELECT count(*) FROM payments p JOIN sales s ON s.id=p.sale_id WHERE s.client_id=c.id)
  FROM clients c WHERE clinic_id=$1 AND name='Cliente 0140'`, clinicID).Scan(&bookings, &sales, &payments); err != nil {

@@ -157,10 +157,10 @@ func TestClientsMonthlyTrackingHTTPAndRoleGating(t *testing.T) {
 	}
 	for _, suffix := range []string{"", "/detail"} {
 		base := path + suffix + "?section="
-		for section, text := range map[string]string{"overview": "Próxima visita", "profile": "Editar cliente", "visits": "Histórico recente", "finance": "R$ 250,00", "packages": "Nenhum pacote", "communication": "Canal preferido"} {
+		for section, text := range map[string]string{"overview": "Próxima visita", "profile": "Dados pessoais", "visits": "Histórico recente", "finance": "R$ 250,00", "packages": "Nenhum pacote", "communication": "Canal preferido"} {
 			resp := webReq(h, "GET", base+section, nil, cA, suffix != "")
 			html := resp.Body.String()
-			if resp.Code != 200 || !strings.Contains(html, text) || strings.Contains(html, "private-concern") || strings.Contains(html, "R$ 250,00") != (section == "finance" || section == "overview") || strings.Contains(html, "Histórico recente") != (section == "visits") || strings.Contains(html, "Editar cliente") != (section == "profile") {
+			if resp.Code != 200 || !strings.Contains(html, text) || strings.Contains(html, "private-concern") || strings.Contains(html, "R$ 250,00") != (section == "finance" || section == "overview") || strings.Contains(html, "Histórico recente") != (section == "visits") || strings.Contains(html, `name="notes"`) || !strings.Contains(html, path+"/edit") {
 				t.Fatalf("wrong section %s%s: %d", section, suffix, resp.Code)
 			}
 			if r := webReq(h, "GET", base+section, nil, cB, false); r.Code != 404 {

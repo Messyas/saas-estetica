@@ -39,6 +39,7 @@
   gap: var(--sm);
   padding: var(--sm) var(--lg) 0;
   min-width: 0;
+  background: var(--sidebar-surface);
 
   &__header {
     display: flex;
@@ -68,7 +69,7 @@
   }
 
   &__group-label {
-    font-size: .65rem;
+    font-size: var(--micro);
     font-weight: 700;
     letter-spacing: .06em;
     text-transform: uppercase;
@@ -97,7 +98,7 @@
     }
   }
 
-  a {
+  a, &__section > summary {
     display: flex;
     align-items: center;
     gap: var(--md);
@@ -131,7 +132,38 @@
     }
 
     &:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+    &[aria-current="page"]:focus-visible { outline-color: var(--on-primary); }
   }
+
+  &__section > summary {
+    list-style: none;
+    &::-webkit-details-marker { display: none; }
+    &::after {
+      content: "";
+      width: .45rem;
+      height: .45rem;
+      margin-inline: auto var(--xs);
+      border: solid currentColor;
+      border-width: 0 1.5px 1.5px 0;
+      transform: rotate(45deg);
+    }
+  }
+
+  &__section[open] > summary { background: var(--surface-subtle); }
+  &__section[open] > summary::after { transform: rotate(225deg); }
+
+  &__subnav {
+    display: grid;
+    gap: var(--xs);
+    margin: var(--xs) 0 var(--xs) var(--xl);
+    padding-inline-start: var(--xs);
+    border-inline-start: 1px solid var(--line-strong);
+    a { min-height: var(--control-sm); }
+    a[aria-current="page"] { background: var(--tint); color: var(--accent); }
+    a[aria-current="page"]:focus-visible { outline-color: var(--focus-ring); }
+  }
+
+  a.sidebar__catalog-compact { display: none; }
 
   &__text {
     overflow: hidden;
@@ -154,18 +186,6 @@
   }
 
   .badge--count { margin-inline-start: auto; }
-
-  @media (prefers-reduced-motion: no-preference) {
-    a svg > [pathLength] { stroke-dasharray: 1 1; }
-
-    a:is(:hover, :focus-visible) svg > [pathLength] {
-      animation: sidebar-icon-draw var(--dur-nav-icon) var(--ease) both;
-
-      &:nth-child(2) { animation-delay: 60ms; }
-      &:nth-child(3) { animation-delay: 120ms; }
-      &:nth-child(4) { animation-delay: 180ms; }
-    }
-  }
 
   @media (min-width: calc(#{tokens.$compact} + 0.01rem)) {
     :is(.shell--collapsed, :root[data-sidebar-collapsed] .shell--app) & {
@@ -195,6 +215,8 @@
         margin-bottom: var(--space-12);
       }
       &__footer form { display: flex; }
+      &__section { display: none; }
+      a.sidebar__catalog-compact { display: flex; }
     }
 
   }
@@ -206,13 +228,15 @@
     z-index: var(--z-nav);
     width: min(17.5rem, 84vw);
     max-height: 100dvh;
-    background: var(--surface);
     border-inline-end: 1px solid var(--line);
     box-shadow: var(--shadow-overlay);
     padding: var(--md) var(--sm);
     transform: translateX(-105%);
     visibility: hidden;
+    transition: transform var(--dur-sheet) var(--ease-out),
+      visibility var(--dur-sheet);
     [data-close-nav] { display: inline-flex; }
+    a, &__section > summary { min-height: var(--touch); }
 
     &[data-drawer-open="true"] {
       visibility: visible;
@@ -226,19 +250,14 @@
   .shell--app .topbar #toggle {
     position: absolute;
     z-index: var(--z-sticky);
-    inset-block-start: calc(var(--md) + var(--sm) + (var(--space-12) - var(--control-sm)) / 2);
+    inset-block-start: calc(var(--sm) + (var(--space-12) - var(--control-sm)) / 2);
     inset-inline-start: calc(16.5rem - var(--lg) - var(--md) - var(--control-sm));
   }
 
   :is(.shell--collapsed, :root[data-sidebar-collapsed] .shell--app) .topbar #toggle {
-    inset-block-start: calc(var(--md) + var(--sm) + var(--space-12) + var(--md));
+    inset-block-start: calc(var(--sm) + var(--space-12) + var(--md));
     inset-inline-start: calc((4.5rem - var(--control-sm)) / 2);
   }
-}
-
-@keyframes sidebar-icon-draw {
-  from { stroke-dashoffset: 1; }
-  to { stroke-dashoffset: 0; }
 }
 
 .topbar {
@@ -284,7 +303,7 @@
 
   .shell--app & {
     flex: none;
-    min-height: var(--space-12);
+    min-height: 4.75rem;
     padding-inline: var(--workspace-padding);
     border: 0;
     background: transparent;
@@ -293,6 +312,7 @@
   @media (max-width: tokens.$compact) {
     border-radius: 0;
     &__path { display: none; }
+    .shell--app & { min-height: var(--space-12); }
   }
 }
 
@@ -313,6 +333,8 @@
       &__group, &__footer { display: flex; flex: none; align-items: center; }
       &__footer { padding: 0; border: 0; }
       &__header, &__group-label { display: none; }
+      &__section { display: none; }
+      a.sidebar__catalog-compact { display: flex; }
     }
     #toggle, #cmd-trigger, .mobile-nav { display: none; }
   }

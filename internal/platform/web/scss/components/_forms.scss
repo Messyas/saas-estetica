@@ -9,6 +9,7 @@
 
 .form-grid {
   display: grid;
+  align-items: start;
   grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
   gap: var(--md);
 }
@@ -57,6 +58,10 @@
   }
 
   textarea { min-height: 5.5rem; padding-block: var(--sm); resize: vertical; }
+  :is(input, textarea)::placeholder { color: var(--muted); opacity: 1; }
+
+  select:enabled { cursor: pointer; }
+  select:open { border-color: var(--focus-ring); }
 
   &__help { font-size: var(--micro); color: var(--muted); font-weight: 400; }
   &__error { font-size: var(--micro); color: var(--danger); font-weight: 600; }
@@ -68,6 +73,42 @@
     gap: var(--xs) var(--sm);
     color: var(--muted);
     input, select { width: auto; min-height: var(--control-sm); font-size: var(--caption); }
+  }
+}
+
+@supports (appearance: base-select) and selector(select::picker(select)) {
+  select:not([multiple], [size]),
+  select:not([multiple], [size])::picker(select) {
+    appearance: base-select;
+  }
+
+  select:not([multiple], [size]) {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  select::picker(select) {
+    margin-block: var(--xs);
+    max-block-size: min(18rem, 50dvh);
+    overflow: auto;
+    overscroll-behavior: contain;
+    color: var(--text);
+    background: var(--surface-elevated);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-overlay);
+    padding: var(--xs);
+    font: inherit;
+  }
+
+  select::picker-icon { color: var(--muted); }
+  select:open::picker-icon { transform: rotate(180deg); }
+  select option {
+    min-block-size: var(--control-sm);
+    padding: var(--xs) var(--sm);
+    border-radius: var(--radius-sm);
+    &:checked, &:hover, &:focus-visible { background: var(--tint); color: var(--accent); }
+    &:disabled { color: var(--muted); }
   }
 }
 
@@ -99,7 +140,7 @@
     width: 1.0625rem;
     height: 1.0625rem;
     min-height: 0;
-    accent-color: var(--primary);
+    accent-color: var(--accent);
   }
 }
 

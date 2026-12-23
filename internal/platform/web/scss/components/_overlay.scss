@@ -13,8 +13,7 @@ dialog.dialog {
   overflow: hidden;
 
   &::backdrop {
-    background: rgb(10 10 16 / .48);
-    backdrop-filter: blur(2px);
+    background: var(--scrim);
   }
 
   &[open] {
@@ -55,6 +54,53 @@ dialog.dialog {
   }
 }
 
+@supports (overlay: auto) and (transition-behavior: allow-discrete) {
+  @media (prefers-reduced-motion: no-preference) {
+    dialog.dialog {
+      --dialog-motion: var(--dur-dialog);
+      --dialog-offset: translateY(6px);
+      opacity: 0;
+      transform: var(--dialog-offset);
+      transition: opacity var(--dialog-motion) var(--ease-out),
+        transform var(--dialog-motion) var(--ease-out),
+        display var(--dialog-motion) allow-discrete,
+        overlay var(--dialog-motion) allow-discrete;
+
+      &::backdrop {
+        opacity: 0;
+        transition: opacity var(--dialog-motion) var(--ease-out),
+          display var(--dialog-motion) allow-discrete,
+          overlay var(--dialog-motion) allow-discrete;
+      }
+
+      &:not([open]), &:not([open])::backdrop { pointer-events: none; }
+
+      &[open] {
+        animation: none;
+        opacity: 1;
+        transform: none;
+        &::backdrop { opacity: 1; }
+      }
+
+      &--sheet {
+        --dialog-motion: var(--dur-sheet);
+        --dialog-offset: translateX(18px);
+        @media (max-width: tokens.$mobile) {
+          --dialog-offset: translateY(24px);
+        }
+      }
+
+      @starting-style {
+        &[open] {
+          opacity: 0;
+          transform: var(--dialog-offset);
+          &::backdrop { opacity: 0; }
+        }
+      }
+    }
+  }
+}
+
 .dialog__header {
   display: flex;
   align-items: center;
@@ -70,6 +116,7 @@ dialog.dialog {
 .dialog__body {
   padding: var(--lg);
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   display: grid;
   gap: var(--md);
   align-content: start;

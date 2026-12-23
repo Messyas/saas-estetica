@@ -29,7 +29,7 @@
     &:hover { color: var(--text); }
     &[aria-selected="true"], &[aria-current="page"] {
       color: var(--accent);
-      border-bottom-color: var(--primary);
+      border-bottom-color: var(--accent);
       font-weight: 600;
     }
   }

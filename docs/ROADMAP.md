@@ -107,7 +107,7 @@ Aplicar isolamento e classificação de acesso desde R01. Manter o módulo clín
 - [ ] R05.3 Mostrar prévia e progresso por foto, distinguir transmissão de conversão, tratar fila cheia, falha parcial e nova tentativa sem reenvio de itens concluídos.
 - [ ] R05.4 Padronizar carregamento, vazio, falha, conflito, rascunho salvo, atividades recentes e desfazer ações reversíveis. Evitar confirmação otimista de pagamento, assinatura ou finalização.
 - [ ] R05.5 Preservar foco, filtros, rolagem e histórico após trocas parciais. Testar voltar, recarregar, resposta fora de ordem, duplo clique, conexão lenta, interrupção e fallback HTML.
-- [ ] R05.6 Revisar telas preenchidas em celular, tablet físico e desktop, temas claro e escuro, crimson, zoom, textos longos, formatos locais, movimento reduzido, contraste e leitor de tela. Anexar capturas sintéticas e medir CSS ≤ 20 KiB e JS inicial ≤ 30 KiB gzip.
+- [ ] R05.6 Revisar telas preenchidas em celular, tablet físico e desktop, temas claro e escuro, paleta de marca, zoom, textos longos, formatos locais, movimento reduzido, contraste e leitor de tela. Anexar capturas sintéticas e medir CSS ≤ 20 KiB e JS inicial ≤ 30 KiB gzip.
 
 ## P1 · Operação e preparação do piloto
 

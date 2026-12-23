@@ -56,11 +56,13 @@
 
 .shell--app {
   --workspace-padding: var(--xl);
+  --workspace-gap: clamp(.875rem, 1.45vw, 1.75rem);
   position: relative;
   height: 100dvh;
   grid-template: minmax(0, 1fr) / 16.5rem minmax(0, 1fr);
-  gap: 0;
-  padding: var(--md) var(--lg) var(--xl) 0;
+  gap: var(--workspace-gap);
+  padding: 0 var(--workspace-gap) 0 0;
+  background: var(--workspace-frame);
   transition: grid-template-columns var(--dur-sidebar) var(--ease);
 
   &.shell--collapsed, :root[data-sidebar-collapsed] & {
@@ -69,6 +71,7 @@
 
   .workspace {
     min-height: 0;
+    margin-block-end: var(--workspace-gap);
     background: transparent;
     border: 0;
     box-shadow: none;
@@ -93,6 +96,8 @@
   }
 
   @media (max-width: tokens.$compact) {
+    --workspace-gap: 0px;
+
     &,
     &.shell--collapsed {
       grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);

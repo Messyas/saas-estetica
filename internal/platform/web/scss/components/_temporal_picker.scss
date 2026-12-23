@@ -1,0 +1,105 @@
+.temporal-field {
+  position: relative;
+  min-inline-size: 0;
+
+  input {
+    padding-inline-end: calc(var(--touch) + var(--xs));
+    &::-webkit-calendar-picker-indicator { display: none; }
+  }
+
+  &__trigger {
+    position: absolute;
+    inset-inline-end: 1px;
+    inset-block-end: 1px;
+    display: grid;
+    place-items: center;
+    inline-size: var(--touch);
+    block-size: calc(var(--touch) - 2px);
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--accent);
+
+    &:hover, &:focus-visible { background: var(--tint); }
+    &:focus-visible { outline-offset: -2px; }
+
+    &::before {
+      content: "";
+      inline-size: 1rem;
+      block-size: .875rem;
+      border: 1.5px solid;
+      border-radius: .1875rem;
+    }
+
+    &::after {
+      content: "";
+      position: absolute;
+      inline-size: .75rem;
+      border-block-start: 1.5px solid;
+      transform: translateY(-.15rem);
+    }
+
+    &[data-picker="time"]::before {
+      block-size: 1rem;
+      border-radius: 50%;
+    }
+
+    &[data-picker="time"]::after {
+      inline-size: .25rem;
+      block-size: .3rem;
+      border: solid;
+      border-width: 0 0 1.5px 1.5px;
+      transform: translate(50%, -50%);
+    }
+  }
+
+  &:has(.field--inline) &__trigger {
+    block-size: calc(var(--control-sm) - 2px);
+  }
+}
+
+dialog.temporal-picker {
+  inline-size: min(calc(100% - 1.5rem), 23rem);
+
+  .button { min-block-size: var(--touch); }
+  .dialog__footer { justify-content: space-between; }
+  .dialog__footer > .button--primary { margin-inline-start: auto; }
+}
+
+.temporal-picker {
+  &__header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--sm);
+    strong { text-align: center; }
+    strong::first-letter { text-transform: uppercase; }
+  }
+
+  &__days, &__months, &__time {
+    display: grid;
+    gap: 2px;
+  }
+
+  &__days { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  &__months { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  &__time { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--md); }
+
+  &__weekday {
+    text-align: center;
+    color: var(--muted);
+    font-size: var(--micro);
+    padding-block-end: var(--xs);
+  }
+
+  .button[data-value] {
+    padding-inline: 0;
+    border-color: transparent;
+    &[aria-current="date"] { border-color: var(--accent); color: var(--accent); }
+    &[aria-pressed="true"] {
+      color: var(--on-primary);
+      background: var(--primary);
+      border-color: var(--primary-line);
+    }
+  }
+}

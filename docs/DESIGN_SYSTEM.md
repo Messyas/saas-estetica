@@ -10,9 +10,9 @@ Referência visual, não cópia de interface proprietária: [case Otther / Abaca
 
 | Conceito | Contrato |
 |---|---|
-| Paleta | Light e dark; neutros, crimson sólido para destaque, verde/âmbar para significado. Sem roxo, arco-íris ou gradientes por padrão. Cor não é único sinal. |
+| Paleta | Verde-lima sólido para ações, neutros oliva nos dois temas. Estados usam texto e cor semântica, com esmeralda para sucesso, âmbar para atenção e terracota para erros. Preferir superfícies sólidas. |
 | Tokens | [scss/base/_tokens.scss](../internal/platform/web/scss/base/_tokens.scss). --canvas, --surface, --text, --muted, --line, --control, --accent, --primary, --on-primary, --tint, --positive/--waiting e fundos associados. Usar tokens existentes e estender semanticamente quando houver caso real. |
-| Identidade atual | Light canvas #f5f5f6/surface #fff/primary #ab173d; dark canvas #121214/surface #1b1b20/primary #bb2047. Contraste verificar para cada par/estado; se precisar corrigir, mudar token global com teste. |
+| Identidade atual | Claro com fundo #eef0e6, superfície #fdfdf8 e primário #c3e86a. Escuro com fundo #10130d, superfície #181c14 e primário #cee983. Usar `--on-primary` em ações e `--accent` para texto ou indicadores finos sobre superfícies neutras. |
 | Tipo e espaço | Font stack do sistema e tamanhos em rem, corpo legível, legendas ~.9rem, espaçamentos --xs a --xxl, --gutter fluido, --touch 2.75rem; --radius .625rem, --panel-radius .875rem. Evitar métricas minúsculas. |
 | Breakpoints | $compact 54rem, $mobile 40rem, mobile-first na composição nova; evitar dezenas de breakpoints por tela. |
 | Estrutura | Um #shell e main semântico, sidebar inset, canvas neutro, workspace de fundo sólido e borda sutil, topo contextual, h1 e área principal de rolagem. Sem caixas dentro de caixas, uma ação principal por contexto. |

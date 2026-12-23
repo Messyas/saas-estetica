@@ -12,48 +12,7 @@
         hx-include="#clients-filters"
         hx-target="#clients-results"
         hx-swap="outerHTML">
-    <label class="field" for="client-name">Nome
-      <input id="client-name" name="name" value="{{.ClientForm.Name}}" required maxlength="160"
-             {{if .ClientNameError}}aria-invalid="true" aria-describedby="client-name-error"{{else}}autofocus{{end}}>
-      {{if .ClientNameError}}<span id="client-name-error" class="field__error" role="alert">{{.ClientNameError}}</span>{{end}}
-    </label>
-    <div class="form-grid">
-      <label class="field" for="client-phone">Telefone internacional (opcional)
-        <input id="client-phone" name="phone" value="{{.ClientForm.Phone}}" placeholder="+55 92 99999-9999">
-      </label>
-      <label class="field" for="client-email">E-mail (opcional)
-        <input id="client-email" type="email" name="email" value="{{.ClientForm.Email}}">
-      </label>
-    </div>
-    <div class="form-grid">
-      <label class="field" for="client-channel">Canal preferido
-        <select id="client-channel" name="preferred_channel">
-          <option value="whatsapp"{{if or (eq .ClientForm.PreferredChannel "") (eq .ClientForm.PreferredChannel "whatsapp")}} selected{{end}}>WhatsApp</option>
-          <option value="email"{{if eq .ClientForm.PreferredChannel "email"}} selected{{end}}>E-mail</option>
-          <option value="none"{{if eq .ClientForm.PreferredChannel "none"}} selected{{end}}>Nenhum</option>
-        </select>
-      </label>
-      <label class="field" for="client-return">Data prevista de retorno (opcional)
-        <input id="client-return" type="date" name="return_due_on" value="{{.ClientForm.ReturnDueOn}}">
-      </label>
-    </div>
-    <div class="cluster">
-      <label class="checkbox-row"><input type="checkbox" name="marketing_consent"{{if .ClientForm.MarketingConsent}} checked{{end}}> Consentimento de marketing</label>
-      <label class="checkbox-row"><input type="checkbox" name="marketing_opt_out"{{if .ClientForm.MarketingOptOut}} checked{{end}}> Opt-out</label>
-    </div>
-    {{if .Professionals}}
-      <label class="field" for="client-prof">Profissional responsável (opcional)
-        <select id="client-prof" name="owner_professional_id">
-          <option value="0">Sem vínculo</option>
-          {{range .Professionals}}
-            <option value="{{.ID}}"{{if eq .ID $.ClientForm.OwnerProfessionalID}} selected{{end}}>{{.Name}}</option>
-          {{end}}
-        </select>
-      </label>
-    {{end}}
-    <label class="field" for="client-notes">Observação operacional (opcional)
-      <input id="client-notes" name="notes" value="{{.ClientForm.Notes}}" maxlength="2000">
-    </label>
+    {{template "client-fields" .}}
     <div class="dialog__footer">
       {{if .Standalone}}<a class="button button--quiet" href="/clients">Cancelar</a>{{else}}<button type="button" class="button button--quiet" data-dialog-close>Cancelar</button>{{end}}
       <button type="submit" class="button button--primary">Salvar cliente</button>
@@ -74,81 +33,103 @@
 </section>
 {{end}}
 
-{{define "client-results-oob"}}
-<div id="clients-results" hx-swap-oob="outerHTML" class="stack stack--md">
-  {{template "client-results-inner" .}}
-</div>
+{{define "client-fields"}}
+    <label class="field" for="client-name">Nome
+      <input id="client-name" name="name" value="{{.ClientForm.Name}}" required maxlength="160"
+             {{if .ClientNameError}}aria-invalid="true" aria-describedby="client-name-error"{{else}}autofocus{{end}}>
+      {{if .ClientNameError}}<span id="client-name-error" class="field__error" role="alert">{{.ClientNameError}}</span>{{end}}
+    </label>
+    <div class="form-grid">
+      <label class="field" for="client-phone">Telefone internacional (opcional)
+        <input id="client-phone" type="tel" name="phone" value="{{.ClientForm.Phone}}" placeholder="+55 92 99999-9999">
+      </label>
+      <label class="field" for="client-email">E-mail (opcional)
+        <input id="client-email" type="email" name="email" value="{{.ClientForm.Email}}">
+      </label>
+    </div>
+    <div class="form-grid">
+      <label class="field" for="client-channel">Canal preferido
+        <select id="client-channel" name="preferred_channel">
+          <option value="whatsapp"{{if or (eq .ClientForm.PreferredChannel "") (eq .ClientForm.PreferredChannel "whatsapp")}} selected{{end}}>WhatsApp</option>
+          <option value="email"{{if eq .ClientForm.PreferredChannel "email"}} selected{{end}}>E-mail</option>
+          <option value="none"{{if eq .ClientForm.PreferredChannel "none"}} selected{{end}}>Nenhum</option>
+        </select>
+      </label>
+      <label class="field" for="client-return">Data prevista de retorno (opcional)
+        <input id="client-return" type="date" name="return_due_on" value="{{.ClientForm.ReturnDueOn}}">
+      </label>
+    </div>
+    <div class="cluster">
+      <label class="checkbox-row"><input type="checkbox" name="marketing_consent"{{if .ClientForm.MarketingConsent}} checked{{end}}> Autorizou mensagens de marketing</label>
+      <label class="checkbox-row"><input type="checkbox" name="marketing_opt_out"{{if .ClientForm.MarketingOptOut}} checked{{end}}> Bloquear mensagens de marketing</label>
+    </div>
+    {{if .Professionals}}
+      <label class="field" for="client-prof">Profissional responsável (opcional)
+        <select id="client-prof" name="owner_professional_id">
+          <option value="0">Sem vínculo</option>
+          {{range .Professionals}}
+            <option value="{{.ID}}"{{if eq .ID $.ClientForm.OwnerProfessionalID}} selected{{end}}>{{.Name}}</option>
+          {{end}}
+        </select>
+      </label>
+    {{end}}
+    <label class="field" for="client-notes">Observação operacional (opcional)
+      <input id="client-notes" name="notes" value="{{.ClientForm.Notes}}" maxlength="2000">
+    </label>
 {{end}}
 
 {{define "client-results-inner"}}
-  {{if or .ClientTrackingFilter.Query (and .ClientTrackingFilter.Activity (ne .ClientTrackingFilter.Activity "all")) (and .ClientTrackingFilter.Overdue (ne .ClientTrackingFilter.Overdue "all")) (and .ClientTrackingFilter.Status (ne .ClientTrackingFilter.Status "active"))}}
+  {{if or .ClientTrackingFilter.Query (and .ClientTrackingFilter.Activity (ne .ClientTrackingFilter.Activity "all")) (and .ClientTrackingFilter.Overdue (ne .ClientTrackingFilter.Overdue "all"))}}
     <div class="cluster" aria-label="Filtros ativos">
       {{if .ClientTrackingFilter.Query}}<a class="filter-chip" href="/clients">Busca ativa <span class="filter-chip__x" aria-hidden="true">×</span></a>{{end}}
       {{if and .ClientTrackingFilter.Activity (ne .ClientTrackingFilter.Activity "all")}}<a class="filter-chip" href="/clients">Atividade filtrada <span class="filter-chip__x" aria-hidden="true">×</span></a>{{end}}
       {{if and .ClientTrackingFilter.Overdue (ne .ClientTrackingFilter.Overdue "all")}}<a class="filter-chip" href="/clients">Com vencido <span class="filter-chip__x" aria-hidden="true">×</span></a>{{end}}
-      {{if and .ClientTrackingFilter.Status (ne .ClientTrackingFilter.Status "active")}}<a class="filter-chip" href="/clients">Situação: {{.ClientTrackingFilter.Status}} <span class="filter-chip__x" aria-hidden="true">×</span></a>{{end}}
     </div>
   {{end}}
   {{if .ClientTrackingRows}}
-    <div class="data-table-wrap">
-      <table class="data-table">
-        <caption>Clientes no período {{.ClientTracking.Month}}</caption>
-        <thead>
-          <tr>
-            <th scope="col"{{if eq .ClientTracking.Sort "name"}} aria-sort="ascending"{{end}}>Cliente</th>
-            <th scope="col">Última visita</th>
-            <th scope="col">Próxima reserva</th>
-            <th scope="col">No mês</th>
-            {{if or .Roles.Owner .Roles.Finance}}
-              <th scope="col" class="data-table__num">Comprado</th>
-              <th scope="col" class="data-table__num">Saldo aberto</th>
+    <div class="client-cards">
+      {{range .ClientTrackingRows}}
+        <article class="client-card" data-client-row="{{.ID}}" aria-labelledby="client-name-{{.ID}}">
+          <div class="client-card__identity">
+            <span class="avatar avatar--sm" aria-hidden="true">{{nameInitials .Name}}</span>
+            <div>
+              <h3 id="client-name-{{.ID}}"><bdi>{{.Name}}</bdi></h3>
+              {{if .PhoneE164}}<p><bdi>{{.PhoneE164}}</bdi></p>{{else if .Email}}<p><bdi>{{.Email}}</bdi></p>{{end}}
+            </div>
+            {{if not .Active}}<span class="badge" data-state="cancelled">Arquivado</span>{{end}}
+          </div>
+          <div class="cluster client-card__status">
+            {{if not $.ClientTracking.IsFuture}}
+              {{if .CameInMonth}}<span class="badge" data-state="confirmed">Compareceu</span>{{else if .NoShowInMonth}}<span class="badge" data-state="cancelled">Faltou</span>{{else}}<span class="badge badge--plain">Sem visita no mês</span>{{end}}
+              {{if .BoughtInMonth}}<span class="badge" data-state="info">Comprou</span>{{end}}
             {{end}}
-            <th scope="col" class="data-table__actions">Ações</th>
-          </tr>
-        </thead>
-        <tbody>
-          {{range .ClientTrackingRows}}
-            <tr data-client-row="{{.ID}}">
-              <td data-label="Cliente">
-                <div class="person-cell">
-                  <span class="avatar avatar--sm" aria-hidden="true">{{nameInitials .Name}}</span>
-                  <div class="person-cell__body">
-                    <span class="data-table__primary"><bdi>{{.Name}}</bdi>{{if not .Active}} <span class="badge" data-state="cancelled">Arquivado</span>{{end}}</span>
-                    <span class="data-table__sub tnum">{{if .PhoneE164}}{{.PhoneE164}}{{if .Email}} · {{.Email}}{{end}}{{else if .Email}}{{.Email}}{{else}}Sem contato cadastrado{{end}}</span>
-                  </div>
-                </div>
-              </td>
-              <td data-label="Última visita" class="nowrap tnum">{{.LastVisitLabel}}</td>
-              <td data-label="Próxima reserva" class="nowrap tnum">{{.NextApptLabel}}</td>
-              <td data-label="No mês">
-                {{if $.ClientTracking.IsFuture}}—{{else}}
-                  <div class="cluster">
-                    {{if .CameInMonth}}<span class="badge" data-state="confirmed">Compareceu</span>{{else if .NoShowInMonth}}<span class="badge" data-state="cancelled">Faltou</span>{{else}}<span class="badge badge--plain">Sem visita</span>{{end}}
-                    {{if .BoughtInMonth}}<span class="badge" data-state="info">Comprou</span>{{end}}
-                  </div>
-                {{end}}
-              </td>
+            {{if ne .NextApptLabel "—"}}<span>Próxima reserva · {{.NextApptLabel}}</span>{{end}}
+          </div>
+          <div class="cluster client-card__actions">
+            <a class="button button--sm button--quiet" href="/clients/{{.ID}}"
+               data-focus-key="client-detail-{{.ID}}" hx-get="/clients/{{.ID}}/detail"
+               hx-target="#sheet-dialog [data-dialog-body]" hx-swap="innerHTML">Ver ficha</a>
+            {{if $.Roles.CanOperate}}
+              {{template "client-actions" (dict "ID" .ID "Name" .Name "Active" .Active "Query" "?from=list" "Key" (printf "client-row-%d" .ID))}}
+            {{end}}
+          </div>
+          <details class="client-card__details">
+            <summary>Detalhes</summary>
+            <dl>
+              {{if and .PhoneE164 .Email}}<div><dt>E-mail</dt><dd><bdi>{{.Email}}</bdi></dd></div>{{end}}
+              <div><dt>Última visita</dt><dd>{{.LastVisitLabel}}</dd></div>
               {{if or $.Roles.Owner $.Roles.Finance}}
-                <td data-label="Comprado" class="data-table__num">{{if $.ClientTracking.IsFuture}}—{{else}}{{moneyBRL .PurchasedCents}}{{end}}</td>
-                <td data-label="Saldo aberto" class="data-table__num">
-                  {{if $.ClientTracking.IsFuture}}—{{else}}
-                    {{moneyBRL .OpenBalanceCents}}
-                    {{if gt .OverdueCents 0}}<span class="data-table__sub kpi-cell__meta--danger">vencido {{moneyBRL .OverdueCents}}</span>{{end}}
-                    {{if gt .UpcomingCents 0}}<span class="data-table__sub">a vencer {{moneyBRL .UpcomingCents}}</span>{{end}}
-                  {{end}}
-                </td>
+                <div><dt>Comprado no mês</dt><dd>{{if $.ClientTracking.IsFuture}}—{{else}}{{moneyBRL .PurchasedCents}}{{end}}</dd></div>
+                <div><dt>Saldo aberto</dt><dd>{{if $.ClientTracking.IsFuture}}—{{else}}{{moneyBRL .OpenBalanceCents}}{{end}}</dd></div>
+                {{if not $.ClientTracking.IsFuture}}
+                  {{if gt .OverdueCents 0}}<div><dt>Vencido</dt><dd class="kpi-cell__meta--danger">{{moneyBRL .OverdueCents}}</dd></div>{{end}}
+                  {{if gt .UpcomingCents 0}}<div><dt>A vencer</dt><dd>{{moneyBRL .UpcomingCents}}</dd></div>{{end}}
+                {{end}}
               {{end}}
-              <td data-label="Ações" class="data-table__actions">
-                <a class="button button--sm button--quiet" href="/clients/{{.ID}}"
-                   data-focus-key="client-detail-{{.ID}}"
-                   hx-get="/clients/{{.ID}}/detail"
-                   hx-target="#sheet-dialog [data-dialog-body]"
-                   hx-swap="innerHTML">Ver ficha</a>
-              </td>
-            </tr>
-          {{end}}
-        </tbody>
-      </table>
+            </dl>
+          </details>
+        </article>
+      {{end}}
     </div>
     {{template "pagination" .}}
   {{else}}

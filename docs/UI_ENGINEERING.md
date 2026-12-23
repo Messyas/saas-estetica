@@ -8,7 +8,7 @@ No proprietary interfaces, brand assets, or copyrighted designs are copied verba
 
 ## Visual Direction
 
-- **Primary identity:** Crimson (`--primary: #ab173d` light, `#bb2047` dark) over neutral canvas/surfaces (`--canvas`, `--surface`, `--surface-subtle`).
+- **Primary identity** uses lime action fills and olive neutrals. See [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) for the current tokens and their roles.
 - **Restraint:** No purple identity, no default gradients, no neon, no indiscriminate glassmorphism, no decorative petals on KPI cards.
 - **Typography:** Local system font stack (`system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`) — zero external font CDN dependency; tabular numerals (`font-variant-numeric: tabular-nums`) for monetary values, counts, and tables.
 - **Themes:** Light and Dark (`data-theme` + `prefers-color-scheme`), semantic CSS custom properties.

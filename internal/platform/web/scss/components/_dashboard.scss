@@ -4,8 +4,7 @@
   .kpi-cell {
     gap: .5rem;
     padding: clamp(.75rem, 1.5vw, 1.375rem);
-    &:first-child { background: var(--tint); }
-    &:first-child svg { color: var(--accent); }
+    svg { color: var(--accent); }
     &:has(a:hover, a:focus-visible) { background: var(--surface-hover); }
   }
   .kpi-cell__label {

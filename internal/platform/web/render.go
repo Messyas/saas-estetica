@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"estetica/internal/alerts"
+	"estetica/internal/appointments"
 	"estetica/internal/billing"
 	"estetica/internal/campaigns"
 	"estetica/internal/care"
@@ -23,12 +24,13 @@ import (
 //go:embed assets/* templates
 var files embed.FS
 var tmpl = template.Must(template.New("layout.html").Funcs(template.FuncMap{
-	"nameInitials": nameInitials,
-	"intakeRows":   intakeRows,
-	"blankIntake":  func(n int) intakeRow { return intakeRow{Position: n, Blank: true} },
-	"nextPosition": func(n int) int { return n + 1 },
-	"stateLabel":   stateLabel,
-	"moneyBRL":     catalog.FormatMoneyBRL,
+	"nameInitials":        nameInitials,
+	"intakeRows":          intakeRows,
+	"blankIntake":         func(n int) intakeRow { return intakeRow{Position: n, Blank: true} },
+	"nextPosition":        func(n int) int { return n + 1 },
+	"stateLabel":          stateLabel,
+	"appointmentEditable": appointments.CanEditDetails,
+	"moneyBRL":            catalog.FormatMoneyBRL,
 	"pct": func(part, total int64) int {
 		if total <= 0 || part <= 0 {
 			return 0
@@ -77,11 +79,20 @@ type view struct {
 	TeamTarget                                 identity.Member
 	AdminClinics, ClinicDashboard              bool
 	Catalog, CatalogProfNew, CatalogItemNew    bool
+	CatalogShowItems                           bool
+	CatalogArchived                            bool
+	CatalogMutation                            *catalogMutationView
 	Clients, ClientNew, ClientDetail           bool
 	AppointmentNew, AppointmentDetail          bool
+	AppointmentEdit                            *appointmentEditView
+	AppointmentSection                         string
 	Billing, SaleNew, SaleDetail               bool
 	Campaigns, CampaignNew, CampaignDetail     bool
+	CampaignAction                             string
+	CampaignReturn                             string
 	Templates, TemplateNew                     bool
+	TemplateEditing, TemplateViewing           bool
+	MessageTemplate                            messaging.Template
 	Alerts, Notifications, NotificationRuleNew bool
 	ClientSearchPOST                           bool
 	HasClinic                                  bool
@@ -97,6 +108,12 @@ type view struct {
 	ClientTrackingRows                         []ClientTrackingRowView
 	Client                                     clients.Detail
 	ClientForm                                 clients.Input
+	ClientAction                               string
+	ClientActionQuery                          string
+	ClientReturnURL                            string
+	ClientReturnFragment                       string
+	ClientFromList                             bool
+	AppointmentDialog                          bool
 	ClientNameError                            string
 	ClientSection                              string
 	ClientSections                             []clientSection
@@ -157,7 +174,10 @@ type view struct {
 	AlertStatus                                string
 	AlertRule                                  string
 	NotificationRules                          []messaging.NotificationRule
+	NotificationRuleForm                       messaging.NotificationRule
+	NotificationCurrentTemplateMissing         bool
 	OutboxJobs                                 []messaging.OutboxJob
+	DashboardBalanceAsOf                       string
 	DashboardSnap                              dashboard.ClinicDashboard
 	DashboardFreshText                         string
 	DashboardUpcoming                          []UpcomingRowView
@@ -201,6 +221,10 @@ func (v view) PageTitle() string {
 		return "Nova profissional"
 	case v.CatalogItemNew:
 		return "Novo item"
+	case v.CatalogMutation != nil:
+		return v.CatalogMutation.Title
+	case v.Catalog && v.CatalogShowItems:
+		return "Catálogo · Itens"
 	case v.Catalog:
 		return "Catálogo"
 	case v.ClientNew:
@@ -211,6 +235,8 @@ func (v view) PageTitle() string {
 		return "Clientes"
 	case v.AppointmentNew:
 		return "Novo agendamento"
+	case v.AppointmentEdit != nil:
+		return "Editar agendamento"
 	case v.AppointmentDetail:
 		return "Atendimento"
 	case v.SaleNew:
@@ -221,6 +247,10 @@ func (v view) PageTitle() string {
 		return "Financeiro"
 	case v.CampaignNew:
 		return "Nova campanha"
+	case v.CampaignAction == "edit":
+		return "Editar campanha"
+	case v.CampaignAction == "discard":
+		return "Descartar rascunho"
 	case v.CampaignDetail:
 		return "Campanha"
 	case v.Campaigns:
@@ -231,6 +261,8 @@ func (v view) PageTitle() string {
 		return "Modelos"
 	case v.Alerts:
 		return "Alertas"
+	case v.NotificationRuleNew && v.NotificationRuleForm.ID > 0:
+		return "Editar regra de notificação"
 	case v.NotificationRuleNew:
 		return "Nova regra"
 	case v.Notifications:
@@ -260,13 +292,13 @@ func (v view) ActiveSection() string {
 		return "dashboard"
 	case v.Team || v.TeamNew || v.TeamRolesPage:
 		return "team"
-	case v.Catalog || v.CatalogProfNew || v.CatalogItemNew:
+	case v.Catalog || v.CatalogProfNew || v.CatalogItemNew || v.CatalogMutation != nil:
 		return "catalog"
 	case v.Clients || v.ClientNew || v.ClientDetail:
 		return "clients"
 	case v.Billing || v.SaleNew || v.SaleDetail:
 		return "billing"
-	case v.Campaigns || v.CampaignNew || v.CampaignDetail:
+	case v.Campaigns || v.CampaignNew || v.CampaignDetail || v.CampaignAction != "":
 		return "campaigns"
 	case v.Templates || v.TemplateNew:
 		return "templates"

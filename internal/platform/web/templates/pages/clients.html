@@ -18,7 +18,7 @@
 {{template "feedback" .}}
 {{if .Notice}}<p role="status" class="notice notice--positive">{{.Notice}}</p>{{end}}
 <div id="clients-period-notice">{{if .ClientTracking.IsFuture}}<p role="status" class="notice">Mês futuro selecionado: dados de presença, compra e saldo não são exibidos como realizados.</p>{{end}}</div>
-<section class="panel stack" aria-labelledby="clients-list-heading">
+<section class="stack" aria-labelledby="clients-list-heading">
   <div class="table-toolbar">
     <h2 id="clients-list-heading" data-list-heading tabindex="-1">Acompanhamento mensal</h2>
   </div>
@@ -31,6 +31,13 @@
       </label>
       <label class="field field--inline">Mês
         <input type="month" name="month" value="{{.ClientTracking.Month}}">
+      </label>
+      <label class="field field--inline">Situação
+        <select name="status">
+          <option value="active" {{if eq .ClientTrackingFilter.Status "active"}}selected{{end}}>Ativos</option>
+          <option value="archived" {{if eq .ClientTrackingFilter.Status "archived"}}selected{{end}}>Arquivados</option>
+          <option value="all" {{if eq .ClientTrackingFilter.Status "all"}}selected{{end}}>Todos</option>
+        </select>
       </label>
       <button class="button button--sm button--quiet filter-submit" type="submit">Filtrar</button>
     </div>
@@ -73,13 +80,6 @@
             </select>
           </label>
         {{end}}
-        <label class="field field--inline">Situação
-          <select name="status">
-            <option value="active" {{if eq .ClientTrackingFilter.Status "active"}}selected{{end}}>Ativos</option>
-            <option value="archived" {{if eq .ClientTrackingFilter.Status "archived"}}selected{{end}}>Arquivados</option>
-            <option value="all" {{if eq .ClientTrackingFilter.Status "all"}}selected{{end}}>Todos</option>
-          </select>
-        </label>
         <label class="field field--inline">Ordenar por
           <select name="sort">
             <option value="recent" {{if eq .ClientTracking.Sort "recent"}}selected{{end}}>Mais recentes</option>

@@ -28,6 +28,7 @@
             <th scope="col">Canal</th>
             <th scope="col">Versão</th>
             <th scope="col">Mensagem</th>
+            <th scope="col">Ações</th>
           </tr>
         </thead>
         <tbody>
@@ -36,7 +37,19 @@
               <td data-label="Título"><span class="data-table__primary"><bdi>{{.Title}}</bdi></span></td>
               <td data-label="Canal"><span class="badge badge--plain">{{if eq .Channel "whatsapp"}}WhatsApp{{else if eq .Channel "email"}}E-mail{{else}}{{.Channel}}{{end}}</span></td>
               <td data-label="Versão" class="tnum">v{{.Version}}</td>
-              <td data-label="Mensagem"><bdi>{{.Body}}</bdi></td>
+              <td data-label="Mensagem"><span class="template-preview"><bdi>{{.Body}}</bdi></span></td>
+              <td data-label="Ações">
+                <div class="cluster">
+                  <a class="button button--sm button--quiet" href="/templates/{{.ID}}/detail"
+                     hx-get="/templates/{{.ID}}/detail" hx-target="#modal-dialog [data-dialog-body]">Ver</a>
+                  <a class="button button--sm button--quiet" href="/templates/{{.ID}}/edit"
+                     hx-get="/templates/{{.ID}}/edit" hx-target="#modal-dialog [data-dialog-body]">Editar</a>
+                  <form method="post" action="/templates/{{.ID}}/delete" data-confirm-title="Excluir modelo"
+                        data-confirm="Deseja excluir este modelo?" data-confirm-label="Excluir">
+                    <button class="button button--sm button--quiet" type="submit">Excluir</button>
+                  </form>
+                </div>
+              </td>
             </tr>
           {{end}}
         </tbody>
@@ -45,7 +58,7 @@
   {{else}}
     <div class="empty">
       <h3>Nenhum modelo cadastrado ainda</h3>
-      <p>Salve mensagens prontas para agilizar confirmações e retornos.</p>
+
       <a class="button button--primary button--sm"
          href="/templates/new"
          hx-get="/templates/new"
@@ -54,4 +67,15 @@
     </div>
   {{end}}
 </section>
+{{end}}
+
+{{define "template-detail"}}
+<div class="stack" data-dialog-title="Modelo de mensagem">
+  <h3><bdi>{{.MessageTemplate.Title}}</bdi></h3>
+  <p>{{if eq .MessageTemplate.Channel "email"}}E-mail{{else}}WhatsApp{{end}} · v{{.MessageTemplate.Version}}</p>
+  <p class="care-text"><bdi>{{.MessageTemplate.Body}}</bdi></p>
+  <a class="button button--primary" href="/templates/{{.MessageTemplate.ID}}/edit"
+     hx-get="/templates/{{.MessageTemplate.ID}}/edit" hx-target="#modal-dialog [data-dialog-body]">Editar modelo</a>
+  <a href="/templates">Voltar aos modelos</a>
+</div>
 {{end}}

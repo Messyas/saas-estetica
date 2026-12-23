@@ -20,6 +20,8 @@ type AgendaRow struct {
 	ID               int64
 	DateLabel        string
 	TimeLabel        string
+	ClientID         int64
+	ClientArchived   bool
 	ClientName       string
 	ServiceName      string
 	ProfessionalName string
@@ -48,6 +50,7 @@ type AppointmentView struct {
 	ID               int64
 	ClientID         int64
 	ClientName       string
+	ClientArchived   bool
 	ProfessionalID   int64
 	ProfessionalName string
 	ServiceName      string
@@ -141,6 +144,8 @@ func (a *app) buildAgendaView(r *http.Request, account identity.AccountSummary, 
 			ID:               it.ID,
 			DateLabel:        localStart.Format("02/01"),
 			TimeLabel:        localStart.Format("15:04") + "–" + localEnd.Format("15:04"),
+			ClientID:         it.ClientID,
+			ClientArchived:   it.ClientArchived,
 			ClientName:       it.ClientName,
 			ServiceName:      it.ServiceName,
 			ProfessionalName: it.ProfessionalName,
@@ -519,6 +524,7 @@ func (a *app) buildAppointmentDetailView(r *http.Request, account identity.Accou
 		ID:               ap.ID,
 		ClientID:         ap.ClientID,
 		ClientName:       ap.ClientName,
+		ClientArchived:   ap.ClientArchived,
 		ProfessionalID:   ap.ProfessionalID,
 		ProfessionalName: ap.ProfessionalName,
 		ServiceName:      ap.ServiceName,
@@ -551,6 +557,7 @@ func (a *app) buildAppointmentDetailView(r *http.Request, account identity.Accou
 	}
 	v := a.baseClinicView(account)
 	v.AppointmentDetail = true
+	v.AppointmentDialog = r.Header.Get("HX-Request") == "true"
 	v.Appointment = av
 	v.CareEnabled = a.care.Enabled(account.ClinicID, account.AccountID)
 	v.AppointmentEvents = evRows
@@ -588,6 +595,10 @@ func (a *app) appointmentDetailView(w http.ResponseWriter, r *http.Request, frag
 		}
 		unavailable(w, fault.CodeDatabaseQueryFailed, "appointments.detail", err)
 		return
+	}
+	section := q.Get("section")
+	if section == "history" || section == "reschedule" && account.Roles.CanOperate() && (v.Appointment.Status == "scheduled" || v.Appointment.Status == "confirmed") {
+		v.AppointmentSection = section
 	}
 	if fragment {
 		renderFragment(w, http.StatusOK, "appointment-detail-card", v)

@@ -131,7 +131,7 @@ func (s Store) SetActive(ctx context.Context, clinicID, actorID, id int64, activ
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	res, err := tx.ExecContext(ctx, `UPDATE clients SET active=$3, updated_at=now() WHERE clinic_id=$1 AND id=$2`, clinicID, id, active)
+	res, err := tx.ExecContext(ctx, `UPDATE clients SET active=$3, updated_at=now() WHERE clinic_id=$1 AND id=$2 AND active <> $3`, clinicID, id, active)
 	if err != nil {
 		return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
 	}
@@ -140,7 +140,14 @@ func (s Store) SetActive(ctx context.Context, clinicID, actorID, id int64, activ
 		return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
 	}
 	if n == 0 {
-		return fault.New(fault.CodeResourceNotFound, op, 404, nil)
+		var exists bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM clients WHERE clinic_id=$1 AND id=$2)`, clinicID, id).Scan(&exists); err != nil {
+			return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+		}
+		if !exists {
+			return fault.New(fault.CodeResourceNotFound, op, 404, nil)
+		}
+		return nil
 	}
 	action := "client.archived"
 	if active {

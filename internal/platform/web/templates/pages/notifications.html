@@ -14,35 +14,8 @@
   </div>
 </div>
 {{template "feedback" .}}
-<section class="panel stack" aria-labelledby="rules-heading">
-  <div class="table-toolbar">
-    <h2 id="rules-heading">Regras de notificação</h2>
-    <span class="badge badge--count">{{len .NotificationRules}}</span>
-  </div>
-  {{if .NotificationRules}}
-    <div class="data-table-wrap">
-      <table class="data-table">
-        <caption>Regras configuradas de notificação</caption>
-        <thead><tr><th scope="col">Evento</th><th scope="col" class="data-table__num">Antecedência (min)</th><th scope="col" class="data-table__num">Limite diário</th><th scope="col">Situação</th></tr></thead>
-        <tbody>
-          {{range .NotificationRules}}
-            <tr>
-              <td data-label="Evento">{{.TriggerKind}}</td>
-              <td data-label="Antecedência" class="data-table__num">{{.LeadMinutes}}</td>
-              <td data-label="Limite diário" class="data-table__num">{{.DailyQuota}}</td>
-              <td data-label="Situação"><span class="badge" data-state="{{if .Enabled}}confirmed{{else}}cancelled{{end}}">{{if .Enabled}}Ativa{{else}}Inativa{{end}}</span></td>
-            </tr>
-          {{end}}
-        </tbody>
-      </table>
-    </div>
-  {{else}}
-    <div class="empty">
-      <p>Nenhuma regra configurada.</p>
-    </div>
-  {{end}}
-</section>
-<section class="panel stack" aria-labelledby="outbox-heading">
+{{template "notification-rules" .}}
+<section class="panel panel--section stack" aria-labelledby="outbox-heading">
   <h2 id="outbox-heading">Fila persistente de e-mails</h2>
   {{if .OutboxJobs}}
     <div class="data-table-wrap">
@@ -80,3 +53,51 @@
   {{end}}
 </section>
 {{end}}
+
+{{define "notification-rules"}}
+<section id="notification-rules" class="panel panel--section stack" aria-labelledby="rules-heading">
+  <div class="table-toolbar">
+    <h2 id="rules-heading">Regras de notificação</h2>
+    <span class="badge badge--count">{{len .NotificationRules}}</span>
+  </div>
+  {{if .NotificationRules}}
+    <div class="data-table-wrap">
+      <table class="data-table">
+        <caption>Regras configuradas de notificação</caption>
+        <thead><tr><th scope="col">Evento</th><th scope="col" class="data-table__num">Antecedência (min)</th><th scope="col" class="data-table__num">Limite diário</th><th scope="col">Situação</th><th scope="col" class="data-table__actions">Ações</th></tr></thead>
+        <tbody>
+          {{range .NotificationRules}}
+            <tr>
+              <td data-label="Evento"><strong class="data-table__primary">{{template "notification-trigger-label" .TriggerKind}}</strong></td>
+              <td data-label="Antecedência" class="data-table__num">{{.LeadMinutes}}</td>
+              <td data-label="Limite diário" class="data-table__num">{{.DailyQuota}}</td>
+              <td data-label="Situação"><span class="badge" data-state="{{if .Enabled}}confirmed{{else}}cancelled{{end}}">{{if .Enabled}}Ativa{{else}}Inativa{{end}}</span></td>
+              <td data-label="Ações" class="data-table__actions">
+                <div class="cluster notification-rule-actions">
+                  <a class="button button--sm button--quiet" href="/notifications/rules/{{.ID}}/edit"
+                     hx-get="/notifications/rules/{{.ID}}/edit" hx-target="#modal-dialog [data-dialog-body]"
+                     hx-swap="innerHTML" data-focus-key="rule-{{.ID}}-edit"
+                     aria-label="Editar regra de {{template "notification-trigger-label" .TriggerKind}}">Editar</a>
+                  {{$action := "enable"}}{{$label := "Reativar"}}{{if .Enabled}}{{$action = "disable"}}{{$label = "Desativar"}}{{end}}
+                  <form method="post" action="/notifications/rules/{{.ID}}/{{$action}}"
+                        hx-post="/notifications/rules/{{.ID}}/{{$action}}" hx-target="#notification-rules"
+                        hx-swap="outerHTML" hx-disabled-elt="find button">
+                    <button type="submit" id="rule-state-{{.ID}}" class="button button--sm button--quiet"
+                            aria-label="{{$label}} regra de {{template "notification-trigger-label" .TriggerKind}}">{{$label}}</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  {{else}}
+    <div class="empty">
+      <p>Nenhuma regra configurada.</p>
+    </div>
+  {{end}}
+</section>
+{{end}}
+
+{{define "notification-trigger-label"}}{{if eq . "appointment_confirm"}}Confirmação de agendamento{{else if eq . "appointment_reminder"}}Lembrete de agendamento{{else if eq . "appointment_change"}}Alteração de agendamento{{else if eq . "appointment_cancel"}}Cancelamento{{else if eq . "daily_summary"}}Resumo diário{{else if eq . "campaign_email"}}Campanha por e-mail{{else}}Evento indisponível{{end}}{{end}}

@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"database/sql"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -79,9 +80,20 @@ func New(db *sql.DB, log *slog.Logger, secure bool) http.Handler {
 		m.HandleFunc("GET /signing", a.signing)
 		m.HandleFunc("POST /signing", a.signing)
 	}
-	for _, name := range []string{"ui.css", "proposals.css", "theme.js", "ui.js", "htmx.min.js", "js/dialog.js", "js/combobox.js", "js/dashboard.js", "js/command.js", "js/care.js", "js/playground.js", "js/agenda.js"} {
+	for _, name := range []string{"ui.css", "proposals.css", "theme.js", "ui.js", "htmx.min.js", "js/dialog.js", "js/combobox.js", "js/dashboard.js", "js/command.js", "js/care.js", "js/playground.js", "js/agenda.js", "js/temporal-picker.js"} {
 		asset := name
+		content, err := files.ReadFile("assets/" + asset)
+		var etag string
+		if err != nil {
+			log.Error("static_asset_unavailable", "asset", asset, "error", err)
+		} else {
+			digest := sha256.Sum256(content)
+			etag = fmt.Sprintf("\"%x\"", digest)
+		}
 		m.HandleFunc("GET /assets/"+asset, func(w http.ResponseWriter, r *http.Request) {
+			if etag != "" {
+				w.Header().Set("ETag", etag)
+			}
 			if len(asset) > 3 && asset[len(asset)-3:] == ".js" {
 				w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 			}
@@ -135,6 +147,10 @@ func New(db *sql.DB, log *slog.Logger, secure bool) http.Handler {
 	m.HandleFunc("POST /team/{id}/disable", a.teamDisable)
 	m.HandleFunc("POST /team/{id}/enable", a.teamEnable)
 	m.HandleFunc("GET /catalog", a.catalogPage)
+	m.HandleFunc("GET /catalog/professionals", a.catalogPage)
+	m.HandleFunc("GET /catalog/items", a.catalogPage)
+	m.HandleFunc("GET /catalog/{collection}/{id}/{catalogAction}", a.catalogRecord)
+	m.HandleFunc("POST /catalog/{collection}/{id}/edit", a.catalogRecord)
 	m.HandleFunc("GET /catalog/professionals/new", a.catalogProfessionalNewPage)
 	m.HandleFunc("POST /catalog/professionals", a.catalogCreateProfessional)
 	m.HandleFunc("POST /catalog/professionals/{id}/toggle", a.catalogToggleProfessional)
@@ -149,6 +165,9 @@ func New(db *sql.DB, log *slog.Logger, secure bool) http.Handler {
 	m.HandleFunc("POST /clients", a.clientsCreate)
 	m.HandleFunc("GET /clients/{id}", a.clientDetailPage)
 	m.HandleFunc("GET /clients/{id}/detail", a.clientDetailFragment)
+	m.HandleFunc("GET /clients/{id}/edit", a.clientEdit)
+	m.HandleFunc("GET /clients/{id}/archive", a.clientArchive)
+	m.HandleFunc("GET /clients/{id}/restore", a.clientRestore)
 	m.HandleFunc("POST /clients/{id}/edit", a.clientEdit)
 	m.HandleFunc("POST /clients/{id}/archive", a.clientArchive)
 	m.HandleFunc("POST /clients/{id}/restore", a.clientRestore)
@@ -158,6 +177,8 @@ func New(db *sql.DB, log *slog.Logger, secure bool) http.Handler {
 	m.HandleFunc("POST /appointments", a.appointmentBook)
 	m.HandleFunc("GET /appointments/{id}", a.appointmentDetailPage)
 	m.HandleFunc("GET /appointments/{id}/detail", a.appointmentDetailFragment)
+	m.HandleFunc("GET /appointments/{id}/edit", a.appointmentEdit)
+	m.HandleFunc("POST /appointments/{id}/edit", a.appointmentEdit)
 	m.HandleFunc("POST /appointments/{id}/transition", a.appointmentTransition)
 	m.HandleFunc("POST /appointments/{id}/reschedule", a.appointmentReschedule)
 	m.HandleFunc("GET /billing", a.billingPage)
@@ -173,6 +194,9 @@ func New(db *sql.DB, log *slog.Logger, secure bool) http.Handler {
 	m.HandleFunc("GET /campaigns/new", a.campaignNewPage)
 	m.HandleFunc("POST /campaigns", a.campaignCreate)
 	m.HandleFunc("GET /campaigns/{id}", a.campaignDetailPage)
+	m.HandleFunc("GET /campaigns/{id}/edit", a.campaignActionPage)
+	m.HandleFunc("GET /campaigns/{id}/discard", a.campaignActionPage)
+	m.HandleFunc("POST /campaigns/{id}/discard", a.campaignDiscard)
 	m.HandleFunc("POST /campaigns/{id}/edit", a.campaignEdit)
 	m.HandleFunc("POST /campaigns/{id}/transition", a.campaignTransition)
 	m.HandleFunc("POST /campaigns/{id}/duplicate", a.campaignDuplicate)
@@ -180,6 +204,9 @@ func New(db *sql.DB, log *slog.Logger, secure bool) http.Handler {
 	m.HandleFunc("GET /templates", a.templatesPage)
 	m.HandleFunc("GET /templates/new", a.templateNewPage)
 	m.HandleFunc("POST /templates", a.templateCreate)
+	m.HandleFunc("GET /templates/{id}/detail", a.templateDetail)
+	m.HandleFunc("GET /templates/{id}/edit", a.templateDetail)
+	m.HandleFunc("POST /templates/{id}/delete", a.templateDelete)
 	m.HandleFunc("POST /templates/{id}/edit", a.templateEdit)
 	m.HandleFunc("POST /contacts/{task_id}/open-whatsapp", a.contactOpenWhatsApp)
 	m.HandleFunc("POST /contacts/{task_id}/mark-sent", a.contactMarkSent)
@@ -189,6 +216,8 @@ func New(db *sql.DB, log *slog.Logger, secure bool) http.Handler {
 	m.HandleFunc("GET /notifications", a.notificationsPage)
 	m.HandleFunc("GET /notifications/rules/new", a.notificationRuleNewPage)
 	m.HandleFunc("POST /notifications/rules", a.notificationRuleUpsert)
+	m.HandleFunc("GET /notifications/rules/{id}/edit", a.notificationRuleRecord)
+	m.HandleFunc("POST /notifications/rules/{id}/{action}", a.notificationRuleRecord)
 	m.HandleFunc("POST /outbox/{id}/resolve-unknown", a.outboxResolveUnknown)
 	m.HandleFunc("GET /admin/dashboard", a.adminDashboard)
 	m.HandleFunc("GET /admin/dashboard/summary", a.adminDashboardSummary)

@@ -58,7 +58,7 @@
                    href="/appointments/{{.ID}}"
                    data-focus-key="appt-detail-{{.ID}}"
                    hx-get="/appointments/{{.ID}}/detail?view={{$.AgendaView}}&amp;date={{$.AgendaDate}}&amp;professional_id={{$.AgendaProfID}}"
-                   hx-target="#sheet-dialog [data-dialog-body]"
+                   hx-target="#modal-dialog [data-dialog-body]"
                    hx-swap="innerHTML">
                   <span class="cal-event__time">{{.TimeLabel}}</span>
                   <span class="cal-event__client"><bdi>{{.ClientName}}</bdi></span>
@@ -84,17 +84,26 @@
       {{end}}
       {{if .AgendaItems}}
         {{range .AgendaItems}}
-          <a class="cal-mobile-card" data-state="{{.Status}}" href="/appointments/{{.ID}}"
-             hx-get="/appointments/{{.ID}}/detail?view={{$.AgendaView}}&amp;date={{$.AgendaDate}}&amp;professional_id={{$.AgendaProfID}}"
-             hx-target="#sheet-dialog [data-dialog-body]"
-             hx-swap="innerHTML">
-            <span class="cal-mobile-card__time">{{.TimeLabel}}</span>
-            <span class="cal-mobile-card__info">
-              <span class="cal-mobile-card__client"><bdi>{{.ClientName}}</bdi></span>
-              <span class="cal-mobile-card__sub"><bdi>{{.ServiceName}}</bdi> · <bdi>{{.ProfessionalName}}</bdi></span>
-            </span>
-            <span class="badge" data-state="{{.Status}}">{{stateLabel .Status}}</span>
-          </a>
+          <div class="cal-mobile-entry">
+            <a class="cal-mobile-card" data-state="{{.Status}}" href="/appointments/{{.ID}}"
+               data-focus-key="appt-mobile-detail-{{.ID}}"
+               hx-get="/appointments/{{.ID}}/detail?view={{$.AgendaView}}&amp;date={{$.AgendaDate}}&amp;professional_id={{$.AgendaProfID}}"
+               hx-target="#modal-dialog [data-dialog-body]"
+               hx-swap="innerHTML">
+              <span class="cal-mobile-card__time">{{.TimeLabel}}</span>
+              <span class="cal-mobile-card__info">
+                <span class="cal-mobile-card__client"><bdi>{{.ClientName}}</bdi></span>
+                <span class="cal-mobile-card__sub"><bdi>{{.ServiceName}}</bdi> · <bdi>{{.ProfessionalName}}</bdi></span>
+              </span>
+              <span class="badge" data-state="{{.Status}}">{{stateLabel .Status}}</span>
+            </a>
+            {{if and $.AgendaCanOperate (appointmentEditable .Status)}}
+              <div class="cal-mobile-entry__actions">
+                {{$query := printf "?view=%s&date=%s&professional_id=%d" $.AgendaView $.AgendaDate $.AgendaProfID}}
+                {{template "appointment-edit-link" (dict "ID" .ID "Name" .ClientName "Query" $query "Key" "mobile")}}
+              </div>
+            {{end}}
+          </div>
         {{end}}
       {{else}}
         <div class="panel empty">
@@ -119,7 +128,7 @@
                    href="/appointments/{{.ID}}"
                    data-focus-key="appt-detail-{{.ID}}"
                    hx-get="/appointments/{{.ID}}/detail?view={{$.AgendaView}}&amp;date={{$.AgendaDate}}&amp;professional_id={{$.AgendaProfID}}"
-                   hx-target="#sheet-dialog [data-dialog-body]"
+                   hx-target="#modal-dialog [data-dialog-body]"
                    hx-swap="innerHTML">
                   <span class="cal-event__time">{{.TimeLabel}}</span>
                   <span class="cal-event__client"><bdi>{{.ClientName}}</bdi></span>
@@ -145,7 +154,7 @@
             <th scope="col">Serviço</th>
             <th scope="col">Profissional</th>
             <th scope="col">Situação</th>
-            <th scope="col" class="data-table__actions">Ação</th>
+            <th scope="col" class="data-table__actions">Ações</th>
           </tr>
         </thead>
         <tbody>
@@ -156,12 +165,21 @@
               <td data-label="Serviço"><bdi>{{.ServiceName}}</bdi></td>
               <td data-label="Profissional"><bdi>{{.ProfessionalName}}</bdi></td>
               <td data-label="Situação"><span class="badge" data-state="{{.Status}}">{{stateLabel .Status}}</span></td>
-              <td data-label="Ação" class="data-table__actions">
+              <td data-label="Ações" class="data-table__actions">
+                <div class="cluster agenda-actions">
                 <a class="button button--sm button--quiet" href="/appointments/{{.ID}}"
                    data-focus-key="appt-detail-{{.ID}}"
                    hx-get="/appointments/{{.ID}}/detail?view={{$.AgendaView}}&amp;date={{$.AgendaDate}}&amp;professional_id={{$.AgendaProfID}}"
-                   hx-target="#sheet-dialog [data-dialog-body]"
+                   hx-target="#modal-dialog [data-dialog-body]"
                    hx-swap="innerHTML">Detalhes</a>
+                {{if and $.AgendaCanOperate (appointmentEditable .Status)}}
+                  {{$query := printf "?view=%s&date=%s&professional_id=%d" $.AgendaView $.AgendaDate $.AgendaProfID}}
+                  {{template "appointment-edit-link" (dict "ID" .ID "Name" .ClientName "Query" $query "Key" "list")}}
+                {{end}}
+                {{if $.Roles.CanOperate}}
+                  {{template "client-actions" (dict "ID" .ClientID "Name" .ClientName "Active" (not .ClientArchived) "Query" (printf "?appointment=%d" .ID) "Key" (printf "agenda-row-%d" .ID))}}
+                {{end}}
+                </div>
               </td>
             </tr>
           {{end}}

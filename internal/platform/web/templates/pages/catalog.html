@@ -5,26 +5,33 @@
   </div>
   {{if .Roles.Owner}}
     <div class="page-header__actions">
-      <a class="button button--quiet button--sm"
-         href="/catalog/professionals/new"
-         data-focus-key="catalog-prof-add-btn"
-         hx-get="/catalog/professionals/new"
-         hx-target="#modal-dialog [data-dialog-body]"
-         hx-swap="innerHTML">Nova profissional</a>
-      <a class="button button--primary button--sm"
-         href="/catalog/items/new"
-         data-focus-key="catalog-item-add-btn"
-         hx-get="/catalog/items/new"
-         hx-target="#modal-dialog [data-dialog-body]"
-         hx-swap="innerHTML">Novo item</a>
+      {{if .CatalogShowItems}}
+        <a class="button button--primary button--sm" href="/catalog/items/new"
+           data-focus-key="catalog-item-add-btn" hx-get="/catalog/items/new"
+           hx-target="#modal-dialog [data-dialog-body]" hx-swap="innerHTML">Novo item</a>
+      {{else}}
+        <a class="button button--primary button--sm" href="/catalog/professionals/new"
+           data-focus-key="catalog-prof-add-btn" hx-get="/catalog/professionals/new"
+           hx-target="#modal-dialog [data-dialog-body]" hx-swap="innerHTML">Nova profissional</a>
+      {{end}}
     </div>
   {{end}}
 </div>
+<nav class="cluster segmented catalog-sections" aria-label="Seções do catálogo" {{template "shell-navigation"}}>
+  <a class="segmented__item" href="/catalog/professionals" {{if not .CatalogShowItems}}aria-current="page"{{end}}>Profissionais</a>
+  <a class="segmented__item" href="/catalog/items" {{if .CatalogShowItems}}aria-current="page"{{end}}>Itens</a>
+</nav>
 {{template "feedback" .}}
-<section class="panel stack" aria-labelledby="professionals-heading">
+{{template "catalog-results" .}}
+{{end}}
+
+{{define "catalog-results"}}
+<div id="catalog-results" class="stack">
+{{if not .CatalogShowItems}}
+<section class="stack" aria-labelledby="professionals-heading">
   <div class="table-toolbar">
-    <h2 id="professionals-heading">Profissionais</h2>
-    <span class="badge badge--count">{{len .Professionals}}</span>
+    <h2 id="professionals-heading" data-list-heading>Profissionais</h2>
+    {{template "catalog-status" (dict "Path" "/catalog/professionals" "Archived" .CatalogArchived)}}
   </div>
   {{if .Professionals}}
     <div class="data-table-wrap">
@@ -34,7 +41,7 @@
           <tr>
             <th scope="col">Profissional</th>
             <th scope="col">Situação</th>
-            {{if .Roles.Owner}}<th scope="col" class="data-table__actions">Ação</th>{{end}}
+            {{if .Roles.Owner}}<th scope="col" class="data-table__actions">Ações</th>{{end}}
           </tr>
         </thead>
         <tbody>
@@ -48,11 +55,8 @@
               </td>
               <td data-label="Situação"><span class="badge" data-state="{{if .Active}}confirmed{{else}}cancelled{{end}}">{{if .Active}}Ativa{{else}}Arquivada{{end}}</span></td>
               {{if $.Roles.Owner}}
-                <td data-label="Ação" class="data-table__actions">
-                  <form method="post" action="/catalog/professionals/{{.ID}}/toggle">
-                    <input type="hidden" name="active" value="{{if .Active}}false{{else}}true{{end}}">
-                    <button class="button button--sm button--quiet" type="submit">{{if .Active}}Arquivar{{else}}Reativar{{end}}</button>
-                  </form>
+                <td data-label="Ações" class="data-table__actions">
+                  {{template "catalog-actions" (dict "Collection" "professionals" "ID" .ID "Name" .Name "Active" .Active "Archived" $.CatalogArchived)}}
                 </td>
               {{end}}
             </tr>
@@ -62,15 +66,16 @@
     </div>
   {{else}}
     <div class="empty">
-      <h3>Nenhuma profissional cadastrada</h3>
-      <p>Cadastre as profissionais para habilitar agendamentos e vendas.</p>
+      <h3>{{if .CatalogArchived}}Nenhuma profissional arquivada{{else}}Nenhuma profissional ativa{{end}}</h3>
+
     </div>
   {{end}}
 </section>
-<section class="panel stack" aria-labelledby="items-heading">
+{{else}}
+<section class="stack" aria-labelledby="items-heading">
   <div class="table-toolbar">
-    <h2 id="items-heading">Serviços, produtos e pacotes</h2>
-    <span class="badge badge--count">{{len .CatalogItems}}</span>
+    <h2 id="items-heading" data-list-heading>Serviços, produtos e pacotes</h2>
+    {{template "catalog-status" (dict "Path" "/catalog/items" "Archived" .CatalogArchived)}}
   </div>
   {{if .CatalogItems}}
     <div class="data-table-wrap">
@@ -83,7 +88,7 @@
             <th scope="col" class="data-table__num">Preço</th>
             <th scope="col">Detalhe</th>
             <th scope="col">Situação</th>
-            {{if .Roles.Owner}}<th scope="col" class="data-table__actions">Ação</th>{{end}}
+            {{if .Roles.Owner}}<th scope="col" class="data-table__actions">Ações</th>{{end}}
           </tr>
         </thead>
         <tbody>
@@ -95,11 +100,8 @@
               <td data-label="Detalhe" class="nowrap tnum">{{if eq .Kind "service"}}{{.DurationMinutes}} min{{else if eq .Kind "package"}}{{.SessionCount}} sessões{{else}}—{{end}}</td>
               <td data-label="Situação"><span class="badge" data-state="{{if .Active}}confirmed{{else}}cancelled{{end}}">{{if .Active}}Ativo{{else}}Arquivado{{end}}</span></td>
               {{if $.Roles.Owner}}
-                <td data-label="Ação" class="data-table__actions">
-                  <form method="post" action="/catalog/items/{{.ID}}/toggle">
-                    <input type="hidden" name="active" value="{{if .Active}}false{{else}}true{{end}}">
-                    <button class="button button--sm button--quiet" type="submit">{{if .Active}}Arquivar{{else}}Reativar{{end}}</button>
-                  </form>
+                <td data-label="Ações" class="data-table__actions">
+                  {{template "catalog-actions" (dict "Collection" "items" "ID" .ID "Name" .Name "Active" .Active "Archived" $.CatalogArchived)}}
                 </td>
               {{end}}
             </tr>
@@ -109,9 +111,18 @@
     </div>
   {{else}}
     <div class="empty">
-      <h3>Nenhum item cadastrado</h3>
-      <p>Adicione serviços, produtos ou pacotes para começar a vender.</p>
+      <h3>{{if .CatalogArchived}}Nenhum item arquivado{{else}}Nenhum item ativo{{end}}</h3>
+
     </div>
   {{end}}
 </section>
+{{end}}
+</div>
+{{end}}
+
+{{define "catalog-status"}}
+<nav class="cluster segmented" aria-label="Situação do cadastro" {{template "shell-navigation"}}>
+  <a class="segmented__item" href="{{.Path}}" {{if not .Archived}}aria-current="page"{{end}}>Ativos</a>
+  <a class="segmented__item" href="{{.Path}}?status=archived" {{if .Archived}}aria-current="page"{{end}}>Arquivados</a>
+</nav>
 {{end}}

@@ -1,43 +1,9 @@
 {{define "appointment-detail-card"}}
-<div data-dialog-title="Atendimento · {{.Appointment.ClientName}}" class="stack">
-  <div class="cluster">
-    <h2 id="appt-card-heading"><bdi>{{.Appointment.ClientName}}</bdi> · <bdi>{{.Appointment.ServiceName}}</bdi></h2>
-    <span class="badge" data-state="{{.Appointment.Status}}">{{stateLabel .Appointment.Status}}</span>
-  {{if and .CareEnabled (eq .Appointment.Status "waiting" "in_progress" "completed")}}<a class="button button--sm" href="/clients/{{.Appointment.ClientID}}/care?appointment={{.Appointment.ID}}">Atendimento</a>{{end}}
-  </div>
-  {{if .Error}}<p role="alert" class="notice notice--danger">{{.Error}}</p>{{end}}
-  {{if .Notice}}<p role="status" class="notice notice--positive">{{.Notice}}</p>{{end}}
-  <p>Profissional: <bdi>{{.Appointment.ProfessionalName}}</bdi> · {{.Appointment.StartLabel}}–{{.Appointment.EndLabel}}</p>
-  <p>Chegada registrada: {{if .Appointment.CameLabel}}{{.Appointment.CameLabel}}{{else}}—{{end}}{{if .Appointment.PreviousID}} · <a href="/appointments/{{.Appointment.PreviousID}}">Ver reserva anterior (#{{.Appointment.PreviousID}})</a>{{end}}</p>
-  <p>Observações: {{if .Appointment.Notes}}<bdi>{{.Appointment.Notes}}</bdi>{{else}}—{{end}}</p>
-  <p><a href="/clients/{{.Appointment.ClientID}}">Abrir ficha do cliente →</a></p>
-  {{if and (or .Roles.Owner .Roles.Operator) .AllowedTransitions}}
-    <div class="cluster">
-      {{range .AllowedTransitions}}
-        <form method="post" action="/appointments/{{$.Appointment.ID}}/transition"
-              hx-post="/appointments/{{$.Appointment.ID}}/transition"
-              hx-target="#sheet-dialog [data-dialog-body]"
-              hx-swap="innerHTML"
-              {{if or (eq . "cancelled") (eq . "no_show")}}
-              data-confirm-title="Confirmar {{stateLabel .}}"
-              data-confirm="Deseja alterar este atendimento para {{stateLabel .}}?"
-              data-confirm-label="Confirmar"
-              {{end}}>
-          <input type="hidden" name="status" value="{{.}}">
-          <input type="hidden" name="filter_view" value="{{$.AgendaView}}">
-          <input type="hidden" name="filter_date" value="{{$.AgendaDate}}">
-          <input type="hidden" name="filter_professional_id" value="{{$.AgendaProfID}}">
-          <button class="button button--sm{{if eq . "completed"}} button--primary{{else if or (eq . "cancelled") (eq . "no_show")}} button--quiet{{end}}" type="submit">{{stateLabel .}}</button>
-        </form>
-      {{end}}
-    </div>
-  {{end}}
-  {{if and (or .Roles.Owner .Roles.Operator) (or (eq .Appointment.Status "scheduled") (eq .Appointment.Status "confirmed"))}}
-    <details class="disclosure">
-      <summary>Reagendar horário</summary>
+{{if eq .AppointmentSection "reschedule"}}
+<div class="stack" data-dialog-title="Reagendar horário">
       <form class="form form--wide" method="post" action="/appointments/{{.Appointment.ID}}/reschedule"
             hx-post="/appointments/{{.Appointment.ID}}/reschedule"
-            hx-target="#sheet-dialog [data-dialog-body]"
+            hx-target="#modal-dialog [data-dialog-body]"
             hx-swap="innerHTML">
         <input type="hidden" name="filter_view" value="{{.AgendaView}}">
         <input type="hidden" name="filter_date" value="{{.AgendaDate}}">
@@ -65,8 +31,11 @@
         </label>
         <button class="button button--primary" type="submit">Confirmar reagendamento</button>
       </form>
-    </details>
-  {{end}}
+  <a href="/appointments/{{.Appointment.ID}}" hx-get="/appointments/{{.Appointment.ID}}/detail"
+     hx-target="#modal-dialog [data-dialog-body]" hx-swap="innerHTML">Voltar ao atendimento</a>
+</div>
+{{else if eq .AppointmentSection "history"}}
+<div class="stack" data-dialog-title="Histórico">
   {{if .AppointmentEvents}}
     <div class="stack">
       <h3>Histórico de transições</h3>
@@ -77,7 +46,66 @@
       </ul>
     </div>
   {{end}}
+  <a href="/appointments/{{.Appointment.ID}}" hx-get="/appointments/{{.Appointment.ID}}/detail"
+     hx-target="#modal-dialog [data-dialog-body]" hx-swap="innerHTML">Voltar ao atendimento</a>
 </div>
+{{else}}
+<div data-dialog-title="Atendimento · {{.Appointment.ClientName}}" class="stack">
+  <div class="cluster">
+    <h2 id="appt-card-heading"><bdi>{{.Appointment.ClientName}}</bdi> · <bdi>{{.Appointment.ServiceName}}</bdi></h2>
+    <span class="badge" data-state="{{.Appointment.Status}}">{{stateLabel .Appointment.Status}}</span>
+  {{if and .CareEnabled (eq .Appointment.Status "waiting" "in_progress" "completed")}}<a class="button button--sm" href="/clients/{{.Appointment.ClientID}}/care?appointment={{.Appointment.ID}}">Atendimento</a>{{end}}
+  </div>
+  {{if .Error}}<p role="alert" class="notice notice--danger">{{.Error}}</p>{{end}}
+  {{if .Notice}}<p role="status" class="notice notice--positive">{{.Notice}}</p>{{end}}
+  <p>Profissional: <bdi>{{.Appointment.ProfessionalName}}</bdi> · {{.Appointment.StartLabel}}–{{.Appointment.EndLabel}}</p>
+  <p>Chegada registrada: {{if .Appointment.CameLabel}}{{.Appointment.CameLabel}}{{else}}—{{end}}{{if .Appointment.PreviousID}} · <a href="/appointments/{{.Appointment.PreviousID}}">Ver reserva anterior (#{{.Appointment.PreviousID}})</a>{{end}}</p>
+  <p>Observações: {{if .Appointment.Notes}}<bdi>{{.Appointment.Notes}}</bdi>{{else}}—{{end}}</p>
+  {{if and .Roles.CanOperate (appointmentEditable .Appointment.Status)}}
+    {{$query := ""}}
+    {{if .AppointmentDialog}}{{$query = printf "?view=%s&date=%s&professional_id=%d" .AgendaView (urlquery .AgendaDate) .AgendaProfID}}{{end}}
+    <div class="cluster">
+      {{template "appointment-edit-link" (dict "ID" .Appointment.ID "Name" .Appointment.ClientName "Query" $query "Key" "details")}}
+    </div>
+  {{end}}
+  <div class="cluster" role="group" aria-label="Ações do cadastro do cliente">
+    <a class="button button--sm button--quiet" href="/clients/{{.Appointment.ClientID}}">Ver ficha</a>
+    {{if .Roles.CanOperate}}
+      {{$query := printf "?appointment=%d" .Appointment.ID}}
+      {{if .AppointmentDialog}}{{$query = printf "%s&from=appointment&view=%s&date=%s&professional_id=%d" $query (urlquery .AgendaView) (urlquery .AgendaDate) .AgendaProfID}}{{end}}
+      {{template "client-actions" (dict "ID" .Appointment.ClientID "Name" .Appointment.ClientName "Active" (not .Appointment.ClientArchived) "Query" $query "Key" (printf "appt-client-%d" .Appointment.ID))}}
+    {{end}}
+  </div>
+  {{if and (or .Roles.Owner .Roles.Operator) .AllowedTransitions}}
+    <form class="form" method="post" action="/appointments/{{.Appointment.ID}}/transition"
+          hx-post="/appointments/{{.Appointment.ID}}/transition"
+          hx-target="#modal-dialog [data-dialog-body]" hx-swap="innerHTML"
+          data-confirm-title="Alterar estado" data-confirm="Confirma a alteração do estado deste atendimento?"
+          data-confirm-label="Confirmar">
+      <input type="hidden" name="filter_view" value="{{.AgendaView}}">
+      <input type="hidden" name="filter_date" value="{{.AgendaDate}}">
+      <input type="hidden" name="filter_professional_id" value="{{.AgendaProfID}}">
+      <label class="field">Novo estado
+        <select name="status" required>
+          <option value="">Selecione um estado</option>
+          {{range .AllowedTransitions}}<option value="{{.}}">{{stateLabel .}}</option>{{end}}
+        </select>
+      </label>
+      <button class="button button--primary" type="submit">Atualizar estado</button>
+    </form>
+  {{end}}
+  {{if and (or .Roles.Owner .Roles.Operator) (or (eq .Appointment.Status "scheduled") (eq .Appointment.Status "confirmed"))}}
+    <a class="button button--quiet" href="/appointments/{{.Appointment.ID}}?section=reschedule"
+       hx-get="/appointments/{{.Appointment.ID}}/detail?section=reschedule"
+       hx-target="#modal-dialog [data-dialog-body]" hx-swap="innerHTML">Reagendar horário</a>
+  {{end}}
+  {{if .AppointmentEvents}}
+    <a href="/appointments/{{.Appointment.ID}}?section=history"
+       hx-get="/appointments/{{.Appointment.ID}}/detail?section=history"
+       hx-target="#modal-dialog [data-dialog-body]" hx-swap="innerHTML">Histórico</a>
+  {{end}}
+</div>
+{{end}}
 {{end}}
 
 {{define "appointment-detail"}}

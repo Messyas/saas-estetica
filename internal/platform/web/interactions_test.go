@@ -93,14 +93,14 @@ func TestStageDModalSheetAndOOBInteractions(t *testing.T) {
 	if err := db.QueryRowContext(ctx, `SELECT id FROM clients WHERE clinic_id=$1 AND name=$2`, sumOwner.ClinicID, "Helena Fora do Filtro").Scan(&clientID); err != nil {
 		t.Fatal(err)
 	}
-	// Sheet edit updates card + OOB #clients-results preserving filter.
-	wCliEdit := webReq(h, "POST", "/clients/"+strconv.FormatInt(clientID, 10)+"/edit", url.Values{
+	// Modal edit refreshes #clients-results while preserving the filter.
+	wCliEdit := webReq(h, "POST", "/clients/"+strconv.FormatInt(clientID, 10)+"/edit?from=list", url.Values{
 		"name":   {"Helena Editada"},
 		"phone":  {"+5592988881111"},
 		"status": {"active"},
 	}, cOwner, true)
-	if wCliEdit.Code != 200 || !strings.Contains(wCliEdit.Body.String(), `id="clients-results" hx-swap-oob="outerHTML"`) || !strings.Contains(wCliEdit.Body.String(), "Helena Editada") {
-		t.Fatalf("client sheet edit missing OOB refresh: code=%d", wCliEdit.Code)
+	if wCliEdit.Code != 200 || wCliEdit.Header().Get("HX-Retarget") != "#clients-results" || !strings.Contains(wCliEdit.Body.String(), `id="clients-results"`) || !strings.Contains(wCliEdit.Body.String(), "Helena Editada") {
+		t.Fatalf("client edit missing list refresh: code=%d", wCliEdit.Code)
 	}
 	// Cross-clinic client detail is rejected.
 	if w := webReq(h, "GET", "/clients/"+strconv.FormatInt(clientID, 10)+"/detail", nil, cOther, true); w.Code != 404 {

@@ -101,6 +101,9 @@ func (a *app) buildClinicDashboardView(r *http.Request, account identity.Account
 		DashboardFreshText: freshnessLabel(snap.Freshness, snap.RefreshedAt, loc),
 		DashboardUpcoming:  upcoming,
 	}
+	if snap.RefreshedAt != nil {
+		v.DashboardBalanceAsOf = snap.RefreshedAt.In(loc).Format("02/01/2006 15:04")
+	}
 	configureDashboardPoll(&v, "/dashboard/summary", snap.Month, snap.Freshness, attempt)
 	return v, nil
 }

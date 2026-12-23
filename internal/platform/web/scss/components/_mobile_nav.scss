@@ -6,9 +6,10 @@
   @media (max-width: tokens.$compact) {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--xs);
     background: var(--surface);
     border-top: 1px solid var(--line);
-    padding: var(--xs) var(--xs) calc(var(--xs) + env(safe-area-inset-bottom, 0px));
+    padding: var(--sm) var(--sm) calc(var(--sm) + env(safe-area-inset-bottom, 0px));
 
     a, button {
       display: grid;
@@ -26,7 +27,14 @@
       font-weight: 550;
       cursor: pointer;
 
-      &[aria-current="page"] { color: var(--accent); background: var(--tint); }
+      transition: background-color var(--dur-hover) var(--ease), color var(--dur-hover) var(--ease);
+
+      &[aria-current="page"], &[aria-expanded="true"], &[data-current-section] {
+        color: var(--accent);
+        background: var(--tint);
+        font-weight: 650;
+      }
+      &:active { background: var(--tint-strong); color: var(--accent); }
     }
 
     svg {

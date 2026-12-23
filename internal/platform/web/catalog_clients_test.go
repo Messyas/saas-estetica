@@ -85,11 +85,13 @@ func TestCatalogAuthorizationAndIsolationHTTP(t *testing.T) {
 	cOp := loginCookie(t, h, "op@example.test", pass)
 	cFin := loginCookie(t, h, "fin@example.test", pass)
 
-	// GET /catalog allowed for owner, operator, and finance.
+	// Both catalog sections are readable for active clinic roles.
 	for name, ck := range map[string]*http.Cookie{"owner": cA, "operator": cOp, "finance": cFin} {
-		w := webReq(h, "GET", "/catalog", nil, ck, false)
-		if w.Code != 200 {
-			t.Fatalf("%s GET /catalog expected 200, got %d", name, w.Code)
+		for _, path := range []string{"/catalog", "/catalog/professionals", "/catalog/items"} {
+			w := webReq(h, "GET", path, nil, ck, false)
+			if w.Code != 200 {
+				t.Fatalf("%s GET %s expected 200, got %d", name, path, w.Code)
+			}
 		}
 	}
 
@@ -114,13 +116,40 @@ func TestCatalogAuthorizationAndIsolationHTTP(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	profPath := "/catalog/professionals/" + strconv.FormatInt(profID, 10)
+	itemPath := "/catalog/items/" + strconv.FormatInt(itemID, 10)
+	for _, path := range []string{profPath, itemPath} {
+		if w := webReq(h, "GET", path+"/edit", nil, cA, true); w.Code != 200 {
+			t.Fatalf("expected edit form for %s, got %d", path, w.Code)
+		}
+		if w := webReq(h, "GET", path+"/edit", nil, cB, true); w.Code != 404 {
+			t.Fatalf("expected foreign edit form denial, got %d", w.Code)
+		}
+		if w := webReq(h, "GET", path+"/archive", nil, cA, false); w.Code != 200 || !strings.Contains(w.Body.String(), "histórico") {
+			t.Fatalf("expected standalone archive confirmation, got %d", w.Code)
+		}
+	}
+
 	// XSS must be escaped.
 	catView := webReq(h, "GET", "/catalog", nil, cA, false)
-	if strings.Contains(catView.Body.String(), "<script>alert(1)</script>") || strings.Contains(catView.Body.String(), "<img src=x>") {
+	itemsView := webReq(h, "GET", "/catalog/items", nil, cA, false)
+	if itemsView.Code != 200 || !strings.Contains(itemsView.Body.String(), "R$ 180,00") || strings.Contains(itemsView.Body.String(), "Dra. &lt;script&gt;") {
+		t.Fatalf("items must have a separate catalog page: status=%d", itemsView.Code)
+	}
+	if strings.Contains(catView.Body.String(), `id="items-heading"`) {
+		t.Fatal("professionals and items must no longer share a catalog page")
+	}
+	if strings.Contains(catView.Body.String(), "<script>alert(1)</script>") || strings.Contains(itemsView.Body.String(), "<img src=x>") {
 		t.Fatal("unescaped HTML in /catalog")
 	}
-	if !strings.Contains(catView.Body.String(), "&lt;script&gt;") || !strings.Contains(catView.Body.String(), "R$ 180,00") {
-		t.Fatal("expected escaped name and formatted BRL price on /catalog")
+	if !strings.Contains(catView.Body.String(), "&lt;script&gt;") || !strings.Contains(itemsView.Body.String(), "R$ 180,00") {
+		t.Fatal("expected escaped name and formatted BRL price in catalog sections")
+	}
+	for path, privateText := range map[string]string{"/catalog/professionals": "Dra.", "/catalog/items": "Limpeza"} {
+		foreign := webReq(h, "GET", path, nil, cB, false)
+		if foreign.Code != 200 || strings.Contains(foreign.Body.String(), privateText) {
+			t.Fatalf("catalog section %s exposed data from another clinic", path)
+		}
 	}
 
 	// Operator and finance forbidden from catalog writes.
@@ -131,6 +160,8 @@ func TestCatalogAuthorizationAndIsolationHTTP(t *testing.T) {
 		}{
 			{"/catalog/professionals", url.Values{"name": {"Hack"}}},
 			{"/catalog/items", url.Values{"kind": {"product"}, "name": {"Hack"}, "price": {"10,00"}}},
+			{profPath + "/edit", url.Values{"name": {"Hack"}}},
+			{itemPath + "/edit", url.Values{"name": {"Hack"}, "price": {"10,00"}}},
 			{"/catalog/professionals/" + strconv.FormatInt(profID, 10) + "/toggle", url.Values{"active": {"false"}}},
 			{"/catalog/items/" + strconv.FormatInt(itemID, 10) + "/toggle", url.Values{"active": {"false"}}},
 		} {
@@ -147,6 +178,49 @@ func TestCatalogAuthorizationAndIsolationHTTP(t *testing.T) {
 	}
 	if w := webReq(h, "POST", "/catalog/items/"+strconv.FormatInt(itemID, 10)+"/toggle", url.Values{"active": {"false"}}, cB, false); w.Code != 404 {
 		t.Fatalf("expected 404 toggling foreign item, got %d", w.Code)
+	}
+	if w := webReq(h, "POST", profPath+"/edit", url.Values{"name": {"Other clinic edit"}}, cB, false); w.Code != 404 {
+		t.Fatalf("expected 404 editing foreign professional, got %d", w.Code)
+	}
+	invalid := webReq(h, "POST", itemPath+"/edit", url.Values{"name": {"Draft service"}, "price": {"invalid"}}, cA, true)
+	if invalid.Code != 400 || invalid.Header().Get("X-Error-Fragment") != "1" || !strings.Contains(invalid.Body.String(), "Draft service") {
+		t.Fatalf("invalid edit should preserve draft: status=%d", invalid.Code)
+	}
+	editedProf := webReq(h, "POST", profPath+"/edit", url.Values{"name": {"Professional updated"}}, cA, false)
+	if editedProf.Code != 303 || editedProf.Header().Get("Location") != "/catalog/professionals" {
+		t.Fatalf("expected standalone edit redirect, got %d", editedProf.Code)
+	}
+	editedItem := webReq(h, "POST", itemPath+"/edit", url.Values{
+		"name": {"Service updated"}, "kind": {"product"}, "price": {"225,50"}, "duration_minutes": {"45"},
+	}, cA, true)
+	if editedItem.Code != 200 || editedItem.Header().Get("HX-Retarget") != "#catalog-results" || !strings.Contains(editedItem.Body.String(), "R$ 225,50") {
+		t.Fatalf("expected updated item list, got %d: %s", editedItem.Code, editedItem.Header().Get("X-Error-Code"))
+	}
+	var kind string
+	var duration int
+	if err := db.QueryRowContext(ctx, "SELECT kind, duration_minutes FROM catalog_items WHERE clinic_id=$1 AND id=$2", sumA.ClinicID, itemID).Scan(&kind, &duration); err != nil || kind != "service" || duration != 45 {
+		t.Fatalf("immutable kind or duration mismatch: kind=%s duration=%d err=%v", kind, duration, err)
+	}
+	for path, name := range map[string]string{profPath: "Professional updated", itemPath: "Service updated"} {
+		for range 2 {
+			w := webReq(h, "POST", path+"/toggle", url.Values{"active": {"false"}}, cA, true)
+			if w.Code != 200 || strings.Contains(w.Body.String(), name) {
+				t.Fatalf("archived record should leave active list: status=%d", w.Code)
+			}
+		}
+		list := path[:strings.LastIndex(path, "/")]
+		archive := webReq(h, "GET", list+"?status=archived", nil, cA, false)
+		if !strings.Contains(archive.Body.String(), name) || !strings.Contains(archive.Body.String(), "Restaurar") {
+			t.Fatal("archived row missing restore action")
+		}
+		restored := webReq(h, "POST", path+"/toggle?status=archived", url.Values{"active": {"true"}}, cA, false)
+		if restored.Code != 303 || restored.Header().Get("Location") != list+"?status=archived" {
+			t.Fatalf("unexpected restore redirect: status=%d", restored.Code)
+		}
+	}
+	var archiveEvents int
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM audit_events WHERE clinic_id=$1 AND action IN ('professional.archived', 'catalog_item.archived')`, sumA.ClinicID).Scan(&archiveEvents); err != nil || archiveEvents != 2 {
+		t.Fatalf("archive actions should record one event each: count=%d err=%v", archiveEvents, err)
 	}
 }
 
@@ -230,6 +304,9 @@ func TestClientsPaginationSearchLazyAndAuthzHTTP(t *testing.T) {
 	if strings.Count(listBody, "data-client-row") != 25 {
 		t.Fatalf("expected 25 rows on default page, got %d", strings.Count(listBody, "data-client-row"))
 	}
+	if !strings.Contains(listBody, `<article class="client-card" data-client-row=`) {
+		t.Fatal("clients should render as compact cards")
+	}
 
 	// Invalid page size, sort, and cursor rejections.
 	for _, bad := range []struct {
@@ -270,10 +347,10 @@ func TestClientsPaginationSearchLazyAndAuthzHTTP(t *testing.T) {
 		t.Fatal("PII search query leaked into JSON logs")
 	}
 
-	// LAZY-01: only the explicit profile section may render notes and editing controls.
+	// LAZY-01: notes load on demand and the overview does not preload edit fields.
 	for _, suffix := range []string{"", "/detail"} {
 		summary := webReq(h, "GET", "/clients/"+strconv.FormatInt(clientID, 10)+suffix, nil, cA, suffix != "")
-		if summary.Code != 200 || strings.Contains(summary.Body.String(), "NOTA_LAZY_UNICA_123") || strings.Contains(summary.Body.String(), "Editar cliente") {
+		if summary.Code != 200 || strings.Contains(summary.Body.String(), "NOTA_LAZY_UNICA_123") || strings.Contains(summary.Body.String(), `name="notes"`) {
 			t.Fatal("profile data in client overview")
 		}
 	}
@@ -295,11 +372,50 @@ func TestClientsPaginationSearchLazyAndAuthzHTTP(t *testing.T) {
 	}
 
 	// Cross-clinic edit/archive rejected 404.
+	clientPath := "/clients/" + strconv.FormatInt(clientID, 10)
+	for _, action := range []string{"edit", "archive", "restore"} {
+		path := clientPath + "/" + action
+		if w := webReq(h, "GET", path, nil, cB, true); w.Code != 404 {
+			t.Fatalf("foreign clinic action form %s returned %d", action, w.Code)
+		}
+		if w := webReq(h, "GET", path, nil, cFin, true); w.Code != 403 {
+			t.Fatalf("finance-only action form %s returned %d", action, w.Code)
+		}
+	}
+	edit := webReq(h, "GET", clientPath+"/edit?from=list", nil, cA, false)
+	if edit.Code != 200 || !strings.Contains(edit.Body.String(), `action="`+clientPath+`/edit?from=list"`) || !strings.Contains(edit.Body.String(), "NOTA_LAZY_UNICA_123") {
+		t.Fatalf("standalone edit form status=%d", edit.Code)
+	}
+	invalid := webReq(h, "POST", clientPath+"/edit?from=list", url.Values{"name": {"Draft name"}, "phone": {"wrong phone"}}, cA, true)
+	if invalid.Code != 400 || invalid.Header().Get("X-Error-Fragment") != "1" || !strings.Contains(invalid.Body.String(), "Draft name") {
+		t.Fatalf("invalid edit status=%d", invalid.Code)
+	}
+	confirmation := webReq(h, "GET", clientPath+"/archive?from=list", nil, cA, false)
+	if confirmation.Code != 200 || !strings.Contains(confirmation.Body.String(), "O histórico e os agendamentos existentes serão preservados") {
+		t.Fatalf("standalone confirmation status=%d", confirmation.Code)
+	}
+	active := webReq(h, "GET", clientPath, nil, cA, false)
+	if active.Code != 200 || !strings.Contains(active.Body.String(), clientPath+"/archive") {
+		t.Fatal("opening the archive confirmation changed client state")
+	}
 	if w := webReq(h, "POST", "/clients/"+strconv.FormatInt(clientID, 10)+"/archive", nil, cB, false); w.Code != 404 {
 		t.Fatalf("expected 404 cross-clinic archive, got %d", w.Code)
 	}
 	if w := webReq(h, "POST", "/clients/"+strconv.FormatInt(clientID, 10)+"/archive", nil, cA, false); w.Code != 303 {
 		t.Fatalf("expected 303 archiving client, got %d", w.Code)
+	}
+	if w := webReq(h, "POST", clientPath+"/archive", nil, cA, false); w.Code != 303 {
+		t.Fatalf("expected safe archive replay, got %d", w.Code)
+	}
+	var archiveEvents int
+	err := db.QueryRowContext(ctx, `SELECT count(*) FROM audit_events WHERE clinic_id=$1 AND resource_type='client' AND resource_id=$2 AND action='client.archived'`,
+		sumA.ClinicID, clientID).Scan(&archiveEvents)
+	if err != nil || archiveEvents != 1 {
+		t.Fatalf("archive replay must leave one audit event: count=%d err=%v", archiveEvents, err)
+	}
+	archived := webReq(h, "GET", clientPath, nil, cA, false)
+	if archived.Code != 200 || !strings.Contains(archived.Body.String(), clientPath+"/restore") || strings.Contains(archived.Body.String(), clientPath+"/archive") {
+		t.Fatal("archived client should expose the restore action")
 	}
 	if w := webReq(h, "POST", "/clients/"+strconv.FormatInt(clientID, 10)+"/restore", nil, cA, false); w.Code != 303 {
 		t.Fatalf("expected 303 restoring client, got %d", w.Code)

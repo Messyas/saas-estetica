@@ -1,0 +1,104 @@
+{{define "campaign-action-page"}}
+<div class="page-header">
+  <div class="page-header__titles">
+    <small><a href="{{.CampaignReturn}}">← Voltar</a></small>
+    <h1>{{if eq .CampaignAction "edit"}}Editar campanha{{else}}Descartar rascunho{{end}}</h1>
+  </div>
+</div>
+{{template "feedback" .}}
+<section class="panel stack">
+  {{if eq .CampaignAction "edit"}}
+      <form class="form form--wide" method="post" action="/campaigns/{{.Campaign.ID}}/edit{{if .CampaignYear}}?year={{.CampaignYear}}{{end}}">
+        <label class="field">Nome
+          <input name="name" value="{{.Campaign.Name}}" required maxlength="160">
+        </label>
+        <label class="field">Objetivo
+          <select name="objective">
+            <option value="recover_clients"{{if eq .Campaign.Objective "recover_clients"}} selected{{end}}>Recuperar clientes</option>
+            <option value="fill_slots"{{if eq .Campaign.Objective "fill_slots"}} selected{{end}}>Preencher horários livres</option>
+            <option value="repurchase"{{if eq .Campaign.Objective "repurchase"}} selected{{end}}>Estimular recompra</option>
+          </select>
+        </label>
+        <div class="form-grid">
+          <label class="field">Início
+            <input type="date" name="starts_on" value="{{.Campaign.StartsOn}}" required>
+          </label>
+          <label class="field">Fim
+            <input type="date" name="ends_on" value="{{.Campaign.EndsOn}}" required>
+          </label>
+        </div>
+        <div class="form-grid">
+          <label class="field">Repetição
+            <select name="recurrence">
+              <option value="once"{{if eq .Campaign.Recurrence "once"}} selected{{end}}>Única</option>
+              <option value="monthly"{{if eq .Campaign.Recurrence "monthly"}} selected{{end}}>Mensal</option>
+              <option value="yearly"{{if eq .Campaign.Recurrence "yearly"}} selected{{end}}>Anual</option>
+            </select>
+          </label>
+          <label class="field">Dia (mensal)
+            <input type="number" name="recurrence_day" min="1" max="31" value="{{if gt .Campaign.RecurrenceDay 0}}{{.Campaign.RecurrenceDay}}{{end}}">
+          </label>
+          <label class="field">Fim da série
+            <input type="date" name="series_ends_on" value="{{.Campaign.SeriesEndsOn}}">
+          </label>
+        </div>
+        <div class="form-grid">
+          <label class="field">Dias sem visita (recuperar)
+            <input type="number" name="inactive_days" value="{{.Campaign.InactiveDays}}" min="0" max="3650">
+          </label>
+          <label class="checkbox-row"><input type="checkbox" name="include_never_visited"{{if .Campaign.IncludeNeverVisited}} checked{{end}}> Incluir quem nunca visitou</label>
+        </div>
+        <div class="form-grid">
+          <label class="field">Canal
+            <select name="channel">
+              <option value="whatsapp"{{if eq .Campaign.Channel "whatsapp"}} selected{{end}}>WhatsApp manual</option>
+              <option value="email"{{if eq .Campaign.Channel "email"}} selected{{end}}>E-mail</option>
+            </select>
+          </label>
+          {{if .MessageTemplates}}
+            <label class="field">Modelo
+              <select name="template_id">
+                <option value="0">Sem modelo</option>
+                {{range .MessageTemplates}}
+                  <option value="{{.ID}}"{{if eq .ID $.Campaign.TemplateID}} selected{{end}}>{{.Title}} (v{{.Version}})</option>
+                {{end}}
+              </select>
+            </label>
+          {{end}}
+          {{if .Professionals}}
+            <label class="field">Responsável
+              <select name="owner_professional_id">
+                <option value="0">Clínica</option>
+                {{range .Professionals}}
+                  <option value="{{.ID}}"{{if eq .ID $.Campaign.OwnerProfessionalID}} selected{{end}}>{{.Name}}</option>
+                {{end}}
+              </select>
+            </label>
+          {{end}}
+        </div>
+        <div class="dialog__footer">
+          <a class="button button--quiet" href="{{.CampaignReturn}}">Cancelar</a>
+          <button class="button button--primary" type="submit">Salvar alterações</button>
+        </div>
+      </form>
+  {{else}}
+    {{template "campaign-discard-form" .}}
+  {{end}}
+</section>
+{{end}}
+
+{{define "campaign-discard-form"}}
+  {{$path := printf "/campaigns/%d/discard" .Campaign.ID}}
+  {{if .CampaignYear}}{{$path = printf "%s?year=%d" $path .CampaignYear}}{{end}}
+  <div class="stack" data-dialog-title="Descartar rascunho">
+    <p>O rascunho <strong><bdi>{{.Campaign.Name}}</bdi></strong> será removido permanentemente.</p>
+    <form method="post" action="{{$path}}" {{if not .Standalone}}hx-post="{{$path}}"
+          hx-target="#modal-dialog [data-dialog-body]" hx-disabled-elt="find button[type=submit]"{{end}}>
+      <div class="dialog__footer">
+        {{if .Standalone}}<a class="button button--quiet" href="{{.CampaignReturn}}">Cancelar</a>
+        {{else}}<button class="button button--quiet" type="button" data-dialog-close autofocus>Cancelar</button>{{end}}
+        <button class="button button--danger" type="submit">Descartar rascunho</button>
+      </div>
+    </form>
+  </div>
+{{end}}

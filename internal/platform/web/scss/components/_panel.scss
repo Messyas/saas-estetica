@@ -8,6 +8,20 @@
   &--subtle {
     background: var(--surface-subtle);
   }
+
+  &--section {
+    background: transparent;
+    border: 0;
+    border-block-start: 1px solid var(--line);
+    border-radius: 0;
+    padding-inline: 0;
+  }
+
+  &:has(.data-table-wrap, .kpi-strip) {
+    background: transparent;
+    border: 0;
+    padding-inline: 0;
+  }
 }
 
 .page-header {
@@ -44,3 +58,5 @@
   gap: var(--sm);
   color: var(--muted);
 }
+
+.catalog-sections { justify-self: start; }

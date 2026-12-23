@@ -66,7 +66,7 @@
         <input type="hidden" name="key" value="{{.Key}}">
         <input type="hidden" name="draft_version" value="{{.Draft.Revision}}">
         <input type="hidden" name="appointment" value="{{.Appointment}}">
-        <small>Somente você pode retomar este rascunho. Salve antes de sair. Cada queixa cria um caso ao finalizar.</small>
+        <small>Salve antes de sair.</small>
         {{$rows := intakeRows .Draft.Concerns}}
         <div data-concerns class="stack">{{range $rows}}{{template "concern" .}}{{end}}</div>
         <template data-concern>{{template "concern" (blankIntake 2)}}</template>
@@ -144,7 +144,7 @@
           {{if .Ratings}}<details><summary>Satisfação · Últimas avaliações</summary>
             <ol>{{range .Ratings}}<li>{{.When}} · {{.Value}} de 5</li>{{end}}</ol>
           </details>{{end}}
-          <small>Somente visitas vinculadas e concluídas. O saldo de pacotes fica na ficha financeira.</small>
+
         </div>
         {{if and (not .ReadOnly) (eq .Role "owner")}}
           {{if .Review}}<p role="alert" class="notice">Outra pessoa atualizou o plano. Confira a versão salva acima e revise sua proposta antes de salvar.</p>{{end}}
@@ -186,7 +186,7 @@
           <label class="field">Comentário da cliente<input name="feedback"></label>
           <label class="field">Comentário profissional<textarea name="comment" required></textarea></label>
           <label class="field">Orientações e retorno<input name="followup"></label>
-          <small>O registro é definitivo. Alterações posteriores exigem adendo com motivo.</small>
+          <small>Registro definitivo.</small>
           <button class="button button--primary">Registrar no histórico</button>
         </form>
       </details>

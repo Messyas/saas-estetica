@@ -159,6 +159,39 @@ func (s Store) ListNotificationRules(ctx context.Context, clinicID int64) ([]Not
 	return out, rows.Err()
 }
 
+func (s Store) UpdateNotificationRule(ctx context.Context, clinicID int64, r NotificationRule) error {
+	const op = "messaging.update_rule"
+	if r.LeadMinutes < 0 || r.LeadMinutes > 43200 || r.DailyQuota < 0 || r.DailyQuota > 10000 || r.TemplateID < 0 {
+		return fault.New(fault.CodeInvalidForm, op, 400, nil)
+	}
+	res, err := s.db.ExecContext(ctx, `UPDATE notification_rules
+		SET lead_minutes=$3, daily_quota=$4, template_id=NULLIF($5::bigint,0), updated_at=$6
+		WHERE clinic_id=$1 AND id=$2`, clinicID, r.ID, r.LeadMinutes, r.DailyQuota, r.TemplateID, s.now().UTC())
+	return notificationRuleWriteResult(op, res, err)
+}
+
+func (s Store) SetNotificationRuleEnabled(ctx context.Context, clinicID, id int64, enabled bool) error {
+	const op = "messaging.set_rule_enabled"
+	res, err := s.db.ExecContext(ctx, `UPDATE notification_rules SET enabled=$3,
+		updated_at=CASE WHEN enabled<>$3 THEN $4 ELSE updated_at END
+		WHERE clinic_id=$1 AND id=$2`, clinicID, id, enabled, s.now().UTC())
+	return notificationRuleWriteResult(op, res, err)
+}
+
+func notificationRuleWriteResult(op string, result sql.Result, err error) error {
+	if err != nil {
+		return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+	}
+	count, err := result.RowsAffected()
+	if err != nil {
+		return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+	}
+	if count == 0 {
+		return fault.New(fault.CodeResourceNotFound, op, 404, nil)
+	}
+	return nil
+}
+
 // Enqueue persists an idempotent email intent. Missing recipient opens an operational alert instead of failing silently.
 func (s Store) Enqueue(ctx context.Context, clinicID int64, alStore alerts.Store, in EnqueueInput) (int64, error) {
 	const op = "messaging.enqueue"

@@ -120,6 +120,43 @@ func TestPrivateMetrics(t *testing.T) {
 		}
 	}
 }
+
+func TestStaticAssetRevalidation(t *testing.T) {
+	h := New(nil, slog.Default(), false)
+	for _, path := range []string{"/assets/ui.css", "/assets/theme.js", "/assets/ui.js", "/assets/js/temporal-picker.js"} {
+		t.Run(path, func(t *testing.T) {
+			first := httptest.NewRecorder()
+			h.ServeHTTP(first, httptest.NewRequest(http.MethodGet, path, nil))
+			etag := first.Header().Get("ETag")
+			if first.Code != http.StatusOK || etag == "" || first.Body.Len() == 0 {
+				t.Fatalf("first response: status=%d etag=%q bytes=%d", first.Code, etag, first.Body.Len())
+			}
+			request := httptest.NewRequest(http.MethodGet, path, nil)
+			request.Header.Set("If-None-Match", etag)
+			cached := httptest.NewRecorder()
+			h.ServeHTTP(cached, request)
+			if cached.Code != http.StatusNotModified || cached.Body.Len() != 0 {
+				t.Fatalf("revalidation: status=%d bytes=%d", cached.Code, cached.Body.Len())
+			}
+			if cached.Header().Get("Cache-Control") != "no-cache" || cached.Header().Get("ETag") != etag {
+				t.Fatalf("revalidation headers: cache=%q etag=%q", cached.Header().Get("Cache-Control"), cached.Header().Get("ETag"))
+			}
+			head := httptest.NewRequest(http.MethodHead, path, nil)
+			head.Header.Set("If-None-Match", "W/"+etag)
+			headResponse := httptest.NewRecorder()
+			h.ServeHTTP(headResponse, head)
+			if headResponse.Code != http.StatusNotModified || headResponse.Body.Len() != 0 {
+				t.Fatalf("weak HEAD revalidation: status=%d bytes=%d", headResponse.Code, headResponse.Body.Len())
+			}
+			request.Header.Set("If-None-Match", `"outdated"`)
+			changed := httptest.NewRecorder()
+			h.ServeHTTP(changed, request)
+			if changed.Code != http.StatusOK || changed.Body.Len() == 0 {
+				t.Fatalf("outdated tag: status=%d bytes=%d", changed.Code, changed.Body.Len())
+			}
+		})
+	}
+}
 func TestSessionExpiredHTMX(t *testing.T) {
 	h := New(nil, slog.Default(), true)
 	r := httptest.NewRequest("GET", "/account", nil)

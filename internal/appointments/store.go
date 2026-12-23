@@ -370,7 +370,7 @@ VALUES($1, $2, $3, $4, 'rescheduled', $5, $6),
 }
 
 func (s Store) ListRange(ctx context.Context, clinicID, professionalID int64, startUTC, endUTC time.Time) ([]Appointment, error) {
-	query := `SELECT a.id, a.clinic_id, a.client_id, c.name, a.professional_id, p.name, a.service_id, i.name,
+	query := `SELECT a.id, a.clinic_id, a.client_id, c.name, NOT c.active, a.professional_id, p.name, a.service_id, i.name,
 	                 COALESCE(a.previous_id, 0), a.start_at, a.end_at, a.status, a.came_at, a.notes
 	          FROM appointments a
 	          JOIN clients c ON c.clinic_id = a.clinic_id AND c.id = a.client_id
@@ -395,7 +395,7 @@ func (s Store) ListRange(ctx context.Context, clinicID, professionalID int64, st
 		var ap Appointment
 		var came sql.NullTime
 		if err := rows.Scan(
-			&ap.ID, &ap.ClinicID, &ap.ClientID, &ap.ClientName, &ap.ProfessionalID, &ap.ProfessionalName,
+			&ap.ID, &ap.ClinicID, &ap.ClientID, &ap.ClientName, &ap.ClientArchived, &ap.ProfessionalID, &ap.ProfessionalName,
 			&ap.ServiceID, &ap.ServiceName, &ap.PreviousID, &ap.StartAt, &ap.EndAt, &ap.Status, &came, &ap.Notes,
 		); err != nil {
 			return nil, err
@@ -409,12 +409,12 @@ func (s Store) ListRange(ctx context.Context, clinicID, professionalID int64, st
 	return out, rows.Err()
 }
 
-func (s Store) GetDetail(ctx context.Context, clinicID, id int64) (Appointment, []Event, error) {
+func (s Store) Get(ctx context.Context, clinicID, id int64) (Appointment, error) {
 	var ap Appointment
 	var came sql.NullTime
 	err := s.db.QueryRowContext(
 		ctx,
-		`SELECT a.id, a.clinic_id, a.client_id, c.name, a.professional_id, p.name, a.service_id, i.name,
+		`SELECT a.id, a.clinic_id, a.client_id, c.name, NOT c.active, a.professional_id, p.name, a.service_id, i.name,
 		        COALESCE(a.previous_id, 0), a.start_at, a.end_at, a.status, a.came_at, a.notes
 		 FROM appointments a
 		 JOIN clients c ON c.clinic_id = a.clinic_id AND c.id = a.client_id
@@ -423,18 +423,26 @@ func (s Store) GetDetail(ctx context.Context, clinicID, id int64) (Appointment, 
 		 WHERE a.clinic_id = $1 AND a.id = $2`,
 		clinicID, id,
 	).Scan(
-		&ap.ID, &ap.ClinicID, &ap.ClientID, &ap.ClientName, &ap.ProfessionalID, &ap.ProfessionalName,
+		&ap.ID, &ap.ClinicID, &ap.ClientID, &ap.ClientName, &ap.ClientArchived, &ap.ProfessionalID, &ap.ProfessionalName,
 		&ap.ServiceID, &ap.ServiceName, &ap.PreviousID, &ap.StartAt, &ap.EndAt, &ap.Status, &came, &ap.Notes,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
-		return Appointment{}, nil, fault.New(fault.CodeResourceNotFound, "appointments.get_detail", 404, nil)
+		return Appointment{}, fault.New(fault.CodeResourceNotFound, "appointments.get", 404, nil)
 	}
 	if err != nil {
-		return Appointment{}, nil, fault.New(fault.CodeDatabaseQueryFailed, "appointments.get_detail", 503, err)
+		return Appointment{}, fault.New(fault.CodeDatabaseQueryFailed, "appointments.get", 503, err)
 	}
 	if came.Valid {
 		t := came.Time
 		ap.CameAt = &t
+	}
+	return ap, nil
+}
+
+func (s Store) GetDetail(ctx context.Context, clinicID, id int64) (Appointment, []Event, error) {
+	ap, err := s.Get(ctx, clinicID, id)
+	if err != nil {
+		return Appointment{}, nil, err
 	}
 
 	rows, err := s.db.QueryContext(

@@ -3,11 +3,7 @@
 .kpi-strip {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  border: 1px solid var(--line);
-  border-radius: var(--panel-radius);
-  background: var(--surface);
-  box-shadow: var(--shadow-xs);
-  overflow: hidden;
+  border-block: 1px solid var(--line);
 
   &--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   &--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -162,7 +158,7 @@
 
   &__fill {
     height: 100%;
-    background: var(--primary);
+    background: var(--accent);
     border-radius: 999px;
     &--positive { background: var(--positive); }
     &--waiting { background: var(--waiting); }
@@ -181,8 +177,8 @@ progress.meter {
   margin-top: .2rem;
 
   &::-webkit-progress-bar { background: var(--line); border-radius: 999px; }
-  &::-webkit-progress-value { background: var(--primary); border-radius: 999px; }
-  &::-moz-progress-bar { background: var(--primary); border-radius: 999px; }
+  &::-webkit-progress-value { background: var(--accent); border-radius: 999px; }
+  &::-moz-progress-bar { background: var(--accent); border-radius: 999px; }
 
   &--positive::-webkit-progress-value { background: var(--positive); }
   &--positive::-moz-progress-bar { background: var(--positive); }

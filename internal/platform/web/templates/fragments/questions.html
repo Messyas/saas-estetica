@@ -5,7 +5,7 @@
   {{else}}
     <section class="panel stack">
       <header><small>Questionário · Versão {{.Survey.Revision}}</small><h2>{{.Survey.Name}}</h2></header>
-      <p>Registre o relato da cliente. Quando ela não responder, indique o motivo.</p>
+
       {{if .Survey.Retry}}<p class="notice notice--danger" role="alert">Revise os campos. Escolha uma opção em cada pergunta e preencha os detalhes somente quando indicado.</p>{{end}}
       <form class="form form--wide" method="post" autocomplete="off" action="/clients/{{.Client}}/care">
         {{template "case-key" .}}
@@ -29,7 +29,7 @@
           </label>
         </div>
         {{end}}
-        <small>Confira antes de salvar. A resposta é definitiva para este caso e esta visita.</small>
+
         <button class="button button--primary">Salvar questionário</button>
       </form>
     </section>

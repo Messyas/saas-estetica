@@ -73,7 +73,7 @@ São exemplos de soluções publicadas. A seleção não mede participação de 
 
 ### Tokens e uso de cor
 
-A proporção 90/8/2 é uma orientação visual aproximada. Predominam neutros, com crimson sólido para a ação ou seleção e cores semânticas pontuais para estados. Evitar medir porcentagens de pixels. A acessibilidade tem prioridade.
+A proporção 90/8/2 é uma orientação visual aproximada. Predominam neutros, com verde-lima sólido para a ação ou seleção e cores semânticas pontuais para estados. Evitar medir porcentagens de pixels. A acessibilidade tem prioridade.
 
 A fonte de verdade para cores, espaçamentos e pontos de quebra é [o módulo de tokens](../internal/platform/web/scss/base/_tokens.scss). Use --primary para a ação principal, --accent para links e foco, --surface para leitura e --canvas para o fundo geral. O tema inicial segue prefers-color-scheme e o botão guarda a escolha localmente. Diferencie ações destrutivas com rótulos explícitos. Evite gradientes.
 
@@ -128,7 +128,7 @@ Esta revisão tem prioridade sobre os exemplos anteriores de navegação e compo
 
 | Camada | Contrato aplicado |
 |---|---|
-| Fundamentos | Crimson sólido, fundo neutro, dois temas, texto legível, raios de 10 a 16 px e ícones SVG lineares. Pétalas em CSS são decorativas e ficam fora da área de leitura. |
+| Fundamentos | Verde-lima sólido, fundo neutro, dois temas, texto legível, raios de 10 a 16 px e ícones SVG lineares. Pétalas em CSS são decorativas e ficam fora da área de leitura. |
 | Componentes | Navegação recolhível, botão de tema, indicador, filtro, horário, selo e mensagem de lista vazia. Cor sempre acompanhada de texto. |
 | Padrões | Tema junto à identificação da clínica, filtros junto da lista e duas métricas secundárias. A lista vira blocos por horário em telas pequenas. Evitar números inventados quando não houver fonte de dados. |
 | Telas | Login, agenda e conta compartilham estilos e estrutura. No celular os dois destinos ficam no topo enquanto o produto tem poucos módulos. |

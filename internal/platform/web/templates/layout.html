@@ -18,7 +18,7 @@
     <main class="workspace" id="agenda">
       {{template "topbar" .}}
       <div class="workspace__canvas"{{if $app}} tabindex="0" role="region" aria-label="Conteúdo da página"{{end}}>
-        <div class="workspace__body stack"{{if or .TeamNew .TeamRolesPage .ClientNew .AppointmentNew .SaleNew .CampaignNew .TemplateNew .CatalogProfNew .CatalogItemNew .NotificationRuleNew}} hx-disable{{end}}>
+        <div class="workspace__body stack"{{if or .TeamNew .TeamRolesPage .ClientNew .ClientAction .AppointmentNew .AppointmentEdit .SaleNew .CampaignNew .CampaignAction .TemplateNew .CatalogProfNew .CatalogItemNew .CatalogMutation .NotificationRuleNew}} hx-disable{{end}}>
           {{if .CarePhotos}}{{template "care-gallery-page" .}}{{else if .Care}}{{template "care" .Care}}{{else if .AdminClinics}}{{template "admin-clinics" .}}
           {{else if .Admin}}{{template "admin" .}}
           {{else if .DevProposal}}{{template "dev-proposals" .}}
@@ -29,16 +29,20 @@
           {{else if .Team}}{{template "team" .}}
           {{else if .CatalogProfNew}}{{template "catalog-professional-new-page" .}}
           {{else if .CatalogItemNew}}{{template "catalog-item-new-page" .}}
+          {{else if .CatalogMutation}}{{template "catalog-mutation-page" .}}
           {{else if .Catalog}}{{template "catalog" .}}
           {{else if .ClientNew}}{{template "client-new-page" .}}
+          {{else if .ClientAction}}{{template "client-action-page" .}}
           {{else if .ClientDetail}}{{template "client-detail" .}}
           {{else if .Clients}}{{template "clients" .}}
           {{else if .AppointmentNew}}{{template "appointment-new-page" .}}
+          {{else if .AppointmentEdit}}{{template "appointment-edit-page" .}}
           {{else if .AppointmentDetail}}{{template "appointment-detail" .}}
           {{else if .SaleNew}}{{template "sale-new-page" .}}
           {{else if .SaleDetail}}{{template "sale-detail" .}}
           {{else if .Billing}}{{template "billing" .}}
           {{else if .CampaignNew}}{{template "campaign-new-page" .}}
+          {{else if .CampaignAction}}{{template "campaign-action-page" .}}
           {{else if .CampaignDetail}}{{template "campaign-detail" .}}
           {{else if .Campaigns}}{{template "campaigns" .}}
           {{else if .TemplateNew}}{{template "template-new-page" .}}

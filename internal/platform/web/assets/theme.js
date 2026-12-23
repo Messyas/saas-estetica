@@ -18,7 +18,8 @@
   }
 
   function syncLayout() {
-    root.dataset.theme = (selected === 'light' || selected === 'dark' ? selected : null) || (preference.matches ? 'dark' : 'light');
+    const currentTheme = (selected === 'light' || selected === 'dark' ? selected : null) || (preference.matches ? 'dark' : 'light');
+    if (root.dataset.theme !== currentTheme) root.dataset.theme = currentTheme;
     const theme = document.getElementById('theme');
     if (theme) {
       const label = theme.querySelector('[data-theme-label]') || theme;

@@ -58,6 +58,7 @@ export function initCombobox(root) {
       request = null;
     }
     loadingMore = false;
+    nextCursor = '';
     closeList();
   }
 
@@ -176,12 +177,8 @@ export function initCombobox(root) {
   }
 
   function onFocus() {
-    if (!results.hidden) return;
-    if (results.children.length === 0) {
+    if (!hidden.value && results.hidden) {
       runLookup(input.value.trim(), '', false);
-    } else {
-      results.hidden = false;
-      input.setAttribute('aria-expanded', 'true');
     }
   }
 
@@ -190,7 +187,7 @@ export function initCombobox(root) {
       if (!results.hidden) {
         event.preventDefault();
         event.stopPropagation();
-        closeList();
+        invalidate();
       }
       return;
     }
@@ -244,7 +241,7 @@ export function initCombobox(root) {
   if (hidden.value) input.setCustomValidity('');
 
   instances.set(root, {
-    close: closeList,
+    close: invalidate,
     destroy() {
       invalidate();
       input.removeEventListener('input', onInput);

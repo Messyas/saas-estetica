@@ -1,0 +1,49 @@
+{{define "appointment-edit-link"}}
+<a class="button button--sm button--quiet"
+   href="/appointments/{{.ID}}/edit{{.Query}}"
+   {{if .Query}}hx-get="/appointments/{{.ID}}/edit{{.Query}}"
+   hx-target="#modal-dialog [data-dialog-body]" hx-swap="innerHTML"
+   data-focus-key="appt-edit-{{.Key}}-{{.ID}}"{{end}}
+   aria-label="Editar agendamento de {{.Name}}">Editar agendamento</a>
+{{end}}
+
+{{define "appointment-edit-form"}}
+{{$edit := .AppointmentEdit}}
+<div data-dialog-title="Editar agendamento" class="stack">
+  <p><strong><bdi>{{$edit.ClientName}}</bdi></strong> · {{$edit.TimeLabel}}</p>
+  {{if .Error}}<p role="alert" class="notice notice--danger">{{.Error}}</p>{{end}}
+  {{if not $edit.Locked}}
+    <form class="form" method="post" action="/appointments/{{$edit.ID}}/edit{{$edit.Query}}"
+          {{if not .Standalone}}hx-post="/appointments/{{$edit.ID}}/edit{{$edit.Query}}"
+          hx-target="#modal-dialog [data-dialog-body]" hx-swap="innerHTML" hx-disabled-elt="find button[type='submit']"{{end}}>
+      <label class="field" for="appt-edit-service">Serviço
+        <select id="appt-edit-service" name="service_id" required>
+          <option value="">Selecione um serviço</option>
+          {{range .CatalogItems}}
+            <option value="{{.ID}}"{{if eq .ID $edit.ServiceID}} selected{{end}}>{{.Name}}</option>
+          {{end}}
+        </select>
+      </label>
+      <label class="field" for="appt-edit-notes">Observação (opcional)
+        <textarea id="appt-edit-notes" name="notes" rows="3" maxlength="1000">{{$edit.Notes}}</textarea>
+      </label>
+      <div class="dialog__footer">
+        {{if .Standalone}}<a class="button button--quiet" href="{{$edit.ReturnURL}}">Cancelar</a>
+        {{else}}<button type="button" class="button button--quiet" data-dialog-close>Cancelar</button>{{end}}
+        <button type="submit" class="button button--primary">Salvar alterações</button>
+      </div>
+    </form>
+  {{else if .Standalone}}
+    <a class="button button--quiet" href="{{$edit.ReturnURL}}">Voltar</a>
+  {{end}}
+</div>
+{{end}}
+
+{{define "appointment-edit-page"}}
+<div class="page-header">
+  <div class="page-header__titles"><h1>Editar agendamento</h1></div>
+</div>
+<section class="panel stack">
+  {{template "appointment-edit-form" .}}
+</section>
+{{end}}

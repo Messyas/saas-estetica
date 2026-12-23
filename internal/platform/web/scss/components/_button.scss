@@ -56,9 +56,9 @@
 
   &--primary {
     background: var(--primary);
-    border-color: var(--primary);
+    border-color: var(--primary-line);
     color: var(--on-primary);
-    &:hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-hover); color: var(--on-primary); }
+    &:hover:not(:disabled) { background: var(--primary-hover); color: var(--on-primary); }
     &:active:not(:disabled) { background: var(--primary-active); }
   }
 
@@ -67,7 +67,7 @@
     border-color: var(--danger-line);
     color: var(--danger);
     box-shadow: none;
-    &:hover:not(:disabled) { background: var(--danger-solid); border-color: var(--danger-solid); color: var(--on-primary); }
+    &:hover:not(:disabled) { background: var(--danger-solid); border-color: var(--danger-solid); color: var(--on-danger); }
   }
 
   &--full { width: 100%; }

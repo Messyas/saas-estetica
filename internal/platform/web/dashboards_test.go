@@ -124,13 +124,13 @@ func TestDashboardsQueryBudgetAndRoleSecurityMatrix(t *testing.T) {
 		t.Fatalf("GET /dashboard exceeded <=5 SELECT budget: got %d", dashSelects)
 	}
 	t.Logf("GET /dashboard SELECT count: %d (budget <= 5)", dashSelects)
-	if !strings.Contains(ownDash.Body.String(), "Faturamento do mês") {
+	if !strings.Contains(ownDash.Body.String(), "Vendas do mês") {
 		t.Fatal("owner dashboard missing finance section")
 	}
 
 	// Operator sees zero financial HTML on /dashboard.
 	opDash := webReq(h, "GET", "/dashboard?month="+month, nil, cOp, false)
-	if opDash.Code != 200 || strings.Contains(opDash.Body.String(), "Faturamento do mês") || strings.Contains(opDash.Body.String(), "R$") {
+	if opDash.Code != 200 || strings.Contains(opDash.Body.String(), "Vendas do mês") || strings.Contains(opDash.Body.String(), "R$") {
 		t.Fatalf("operator dashboard leaked financial HTML: code=%d", opDash.Code)
 	}
 

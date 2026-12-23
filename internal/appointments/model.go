@@ -30,6 +30,7 @@ type Appointment struct {
 	ClinicID         int64
 	ClientID         int64
 	ClientName       string
+	ClientArchived   bool
 	ProfessionalID   int64
 	ProfessionalName string
 	ServiceID        int64
@@ -74,4 +75,8 @@ func AllowedTransitions(from string) []string {
 
 func IsTerminal(status string) bool {
 	return status == StatusCompleted || status == StatusCancelled || status == StatusNoShow || status == StatusRescheduled
+}
+
+func CanEditDetails(status string) bool {
+	return status == StatusScheduled || status == StatusConfirmed
 }

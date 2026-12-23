@@ -4,27 +4,39 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"estetica/internal/catalog"
 	"estetica/internal/identity"
 	"estetica/internal/platform/fault"
 )
 
-func (a *app) catalogView(w http.ResponseWriter, r *http.Request, account identity.AccountSummary, status int, issue *fault.Error) {
-	profs, err := a.catalog.ListProfessionals(r.Context(), account.ClinicID, false)
-	if err != nil {
-		unavailable(w, fault.CodeDatabaseQueryFailed, "catalog.list_professionals", err)
-		return
-	}
-	items, err := a.catalog.ListItems(r.Context(), account.ClinicID, false)
-	if err != nil {
-		unavailable(w, fault.CodeDatabaseQueryFailed, "catalog.list_items", err)
-		return
-	}
+func (a *app) buildCatalogView(r *http.Request, account identity.AccountSummary) (view, error) {
 	v := a.baseClinicView(account)
 	v.Catalog = true
-	v.Professionals = profs
-	v.CatalogItems = items
+	v.CatalogShowItems = strings.HasPrefix(r.URL.Path, "/catalog/items")
+	v.CatalogArchived = r.URL.Query().Get("status") == "archived"
+	var err error
+	if v.CatalogShowItems {
+		if v.CatalogArchived {
+			v.CatalogItems, err = a.catalog.ListArchivedItems(r.Context(), account.ClinicID)
+		} else {
+			v.CatalogItems, err = a.catalog.ListItems(r.Context(), account.ClinicID, true)
+		}
+	} else if v.CatalogArchived {
+		v.Professionals, err = a.catalog.ListArchivedProfessionals(r.Context(), account.ClinicID)
+	} else {
+		v.Professionals, err = a.catalog.ListProfessionals(r.Context(), account.ClinicID, true)
+	}
+	return v, err
+}
+
+func (a *app) catalogView(w http.ResponseWriter, r *http.Request, account identity.AccountSummary, status int, issue *fault.Error) {
+	v, err := a.buildCatalogView(r, account)
+	if err != nil {
+		unavailable(w, fault.CodeDatabaseQueryFailed, "catalog.list", err)
+		return
+	}
 	if issue != nil {
 		renderError(w, issue, v)
 		return
@@ -91,7 +103,7 @@ func (a *app) catalogCreateProfessional(w http.ResponseWriter, r *http.Request) 
 		unavailable(w, fault.CodeDatabaseQueryFailed, "catalog.create_professional", err)
 		return
 	}
-	http.Redirect(w, r, "/catalog", http.StatusSeeOther)
+	http.Redirect(w, r, "/catalog/professionals", http.StatusSeeOther)
 }
 
 func (a *app) catalogToggleProfessional(w http.ResponseWriter, r *http.Request) {
@@ -123,7 +135,7 @@ func (a *app) catalogToggleProfessional(w http.ResponseWriter, r *http.Request) 
 		unavailable(w, fault.CodeDatabaseQueryFailed, "catalog.toggle_professional", err)
 		return
 	}
-	http.Redirect(w, r, "/catalog", http.StatusSeeOther)
+	a.catalogActiveDone(w, r, account, "/catalog/professionals", "Profissional", active)
 }
 
 func (a *app) catalogCreateItem(w http.ResponseWriter, r *http.Request) {
@@ -182,7 +194,7 @@ func (a *app) catalogCreateItem(w http.ResponseWriter, r *http.Request) {
 		unavailable(w, fault.CodeDatabaseQueryFailed, "catalog.create_item", err)
 		return
 	}
-	http.Redirect(w, r, "/catalog", http.StatusSeeOther)
+	http.Redirect(w, r, "/catalog/items", http.StatusSeeOther)
 }
 
 func (a *app) catalogToggleItem(w http.ResponseWriter, r *http.Request) {
@@ -214,5 +226,5 @@ func (a *app) catalogToggleItem(w http.ResponseWriter, r *http.Request) {
 		unavailable(w, fault.CodeDatabaseQueryFailed, "catalog.toggle_item", err)
 		return
 	}
-	http.Redirect(w, r, "/catalog", http.StatusSeeOther)
+	a.catalogActiveDone(w, r, account, "/catalog/items", "Item", active)
 }

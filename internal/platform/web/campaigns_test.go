@@ -75,6 +75,40 @@ func TestCampaignsTemplatesAndWhatsAppHTTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	campURL := "/campaigns/" + strconv.FormatInt(campID, 10)
+	if editor := webReq(h, "GET", campURL+"/edit?year=2026", nil, cOp, false); editor.Code != 200 || !strings.Contains(editor.Body.String(), `value="Recompra Maio"`) {
+		t.Fatalf("expected prefilled editor, got %d", editor.Code)
+	}
+	draft := webReq(h, "POST", campURL+"/duplicate", nil, cOp, false)
+	draftURL := draft.Header().Get("Location")
+	if draft.Code != 303 || draftURL == "" {
+		t.Fatalf("duplicate failed: %d", draft.Code)
+	}
+	if w := webReq(h, "GET", draftURL+"/discard?year=2026", nil, cOp, true); w.Code != 200 || !strings.Contains(w.Body.String(), "Descartar rascunho") {
+		t.Fatalf("expected discard confirmation, got %d", w.Code)
+	}
+	if w := webReq(h, "POST", draftURL+"/discard", nil, cB, false); w.Code != 404 {
+		t.Fatalf("foreign discard returned %d", w.Code)
+	}
+	rescheduleDraft := url.Values{"name": {"Rascunho revisado"}, "objective": {"repurchase"},
+		"starts_on": {"2026-06-10"}, "ends_on": {"2026-06-15"}, "recurrence": {"once"}, "channel": {"whatsapp"}}
+	if w := webReq(h, "POST", draftURL+"/edit?year=2026", rescheduleDraft, cOp, false); w.Code != 303 || w.Header().Get("Location") != "/campaigns?year=2026" {
+		t.Fatalf("draft edit must return to the list, got %d", w.Code)
+	}
+	draftID, err := strconv.ParseInt(strings.TrimPrefix(draftURL, "/campaigns/"), 10, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var occurrenceDate string
+	if err := db.QueryRowContext(ctx, `SELECT occurrence_date::text FROM campaign_occurrences
+		WHERE clinic_id=$1 AND campaign_id=$2`, sumA.ClinicID, draftID).Scan(&occurrenceDate); err != nil || occurrenceDate != "2026-06-10" {
+		t.Fatalf("draft occurrence should match the edited dates, got %q: %v", occurrenceDate, err)
+	}
+	if w := webReq(h, "POST", draftURL+"/discard?year=2026", nil, cOp, false); w.Code != 303 || w.Header().Get("Location") != "/campaigns?year=2026" {
+		t.Fatalf("discard must return to the selected year, got %d", w.Code)
+	}
+	if w := webReq(h, "POST", draftURL+"/discard", nil, cOp, false); w.Code != 404 {
+		t.Fatalf("repeated discard returned %d", w.Code)
+	}
 
 	// Clinic B gets 404.
 	if w := webReq(h, "GET", campURL, nil, cB, false); w.Code != 404 {
@@ -105,6 +139,9 @@ func TestCampaignsTemplatesAndWhatsAppHTTP(t *testing.T) {
 	// Activate and materialize.
 	if w := webReq(h, "POST", campURL+"/transition", url.Values{"to": {"active"}}, cOp, false); w.Code != 303 {
 		t.Fatalf("expected 303 activating campaign, got %d", w.Code)
+	}
+	if w := webReq(h, "POST", campURL+"/discard", nil, cOp, false); w.Code != 409 {
+		t.Fatalf("active campaign discard returned %d", w.Code)
 	}
 	if w := webReq(h, "POST", campURL+"/materialize", nil, cOp, false); w.Code != 303 {
 		t.Fatalf("expected 303 materializing tasks, got %d", w.Code)

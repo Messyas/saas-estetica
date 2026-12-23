@@ -94,22 +94,22 @@
 {{end}}
 
 {{define "template-create-form"}}
-<div data-dialog-title="Novo modelo de mensagem" class="stack" data-template-form>
+<div data-dialog-title="{{if .TemplateEditing}}Editar modelo{{else}}Novo modelo de mensagem{{end}}" class="stack" data-template-form>
   {{if .Error}}<p role="alert" class="notice notice--danger">{{.Error}}</p>{{end}}
-  <form class="form form--wide" method="post" action="/templates">
+  <form class="form form--wide" method="post" action="{{if .TemplateEditing}}/templates/{{.MessageTemplate.ID}}/edit{{else}}/templates{{end}}">
     <div class="form-grid">
       <label class="field">Título
-        <input name="title" required maxlength="120" placeholder="Ex.: Lembrete de retorno" autofocus>
+        <input name="title" value="{{.MessageTemplate.Title}}" required maxlength="120" placeholder="Ex.: Lembrete de retorno" autofocus>
       </label>
       <label class="field">Canal
         <select name="channel">
           <option value="whatsapp">WhatsApp</option>
-          <option value="email">E-mail</option>
+          <option value="email" {{if eq .MessageTemplate.Channel "email"}}selected{{end}}>E-mail</option>
         </select>
       </label>
     </div>
     <label class="field">Finalidade
-      <input name="purpose" maxlength="120" placeholder="Confirmação, retorno, recompra...">
+      <input name="purpose" value="{{.MessageTemplate.Purpose}}" maxlength="120" placeholder="Confirmação, retorno, recompra...">
     </label>
     <div class="field">
       <label for="tpl-body-input">Mensagem</label>
@@ -119,8 +119,8 @@
         <button type="button" class="filter-chip" data-insert-token="{data}" data-insert-target="#tpl-body-input">+ Data</button>
         <button type="button" class="filter-chip" data-insert-token="{hora}" data-insert-target="#tpl-body-input">+ Horário</button>
       </div>
-      <textarea id="tpl-body-input" name="body" required maxlength="2000" rows="4" placeholder="Escreva a mensagem como gostaria de enviá-la."></textarea>
-      <span class="field__help">Use os botões acima para preencher automaticamente cada envio com os dados do atendimento.</span>
+      <textarea id="tpl-body-input" name="body" required maxlength="2000" rows="4" placeholder="Escreva a mensagem como gostaria de enviá-la.">{{.MessageTemplate.Body}}</textarea>
+
     </div>
     <div class="dialog__footer">
       {{if .Standalone}}<a class="button button--quiet" href="/templates">Cancelar</a>{{else}}<button type="button" class="button button--quiet" data-dialog-close>Cancelar</button>{{end}}
@@ -134,11 +134,11 @@
 <div class="page-header">
   <div class="page-header__titles">
     <small><a href="/templates">← Voltar para modelos</a></small>
-    <h1>Novo modelo</h1>
+    <h1>{{if .TemplateViewing}}Modelo de mensagem{{else if .TemplateEditing}}Editar modelo{{else}}Novo modelo{{end}}</h1>
   </div>
 </div>
 <section class="panel stack">
-  {{template "template-create-form" .}}
+  {{if .TemplateViewing}}{{template "template-detail" .}}{{else}}{{template "template-create-form" .}}{{end}}
 </section>
 {{end}}
 
@@ -150,7 +150,7 @@
       <input name="name" required maxlength="160" placeholder="Ex.: Dra. Carolina Mendes" autofocus>
     </label>
     <div class="dialog__footer">
-      {{if .Standalone}}<a class="button button--quiet" href="/catalog">Cancelar</a>{{else}}<button type="button" class="button button--quiet" data-dialog-close>Cancelar</button>{{end}}
+      {{if .Standalone}}<a class="button button--quiet" href="/catalog/professionals">Cancelar</a>{{else}}<button type="button" class="button button--quiet" data-dialog-close>Cancelar</button>{{end}}
       <button type="submit" class="button button--primary">Salvar profissional</button>
     </div>
   </form>
@@ -160,7 +160,7 @@
 {{define "catalog-professional-new-page"}}
 <div class="page-header">
   <div class="page-header__titles">
-    <small><a href="/catalog">← Voltar para catálogo</a></small>
+    <small><a href="/catalog/professionals">← Voltar para catálogo</a></small>
     <h1>Nova profissional</h1>
   </div>
 </div>
@@ -197,7 +197,7 @@
       </label>
     </div>
     <div class="dialog__footer">
-      {{if .Standalone}}<a class="button button--quiet" href="/catalog">Cancelar</a>{{else}}<button type="button" class="button button--quiet" data-dialog-close>Cancelar</button>{{end}}
+      {{if .Standalone}}<a class="button button--quiet" href="/catalog/items">Cancelar</a>{{else}}<button type="button" class="button button--quiet" data-dialog-close>Cancelar</button>{{end}}
       <button type="submit" class="button button--primary">Salvar item</button>
     </div>
   </form>
@@ -207,7 +207,7 @@
 {{define "catalog-item-new-page"}}
 <div class="page-header">
   <div class="page-header__titles">
-    <small><a href="/catalog">← Voltar para catálogo</a></small>
+    <small><a href="/catalog/items">← Voltar para catálogo</a></small>
     <h1>Novo item</h1>
   </div>
 </div>
@@ -217,9 +217,15 @@
 {{end}}
 
 {{define "notification-rule-form"}}
-<div data-dialog-title="Regra de notificação" class="stack">
+{{$rule := .NotificationRuleForm}}
+{{$path := "/notifications/rules"}}{{if $rule.ID}}{{$path = printf "/notifications/rules/%d/edit" $rule.ID}}{{end}}
+<div data-dialog-title="{{if $rule.ID}}Editar regra{{else}}Regra de notificação{{end}}" class="stack">
   {{if .Error}}<p role="alert" class="notice notice--danger">{{.Error}}</p>{{end}}
-  <form class="form form--wide" method="post" action="/notifications/rules">
+  <form class="form form--wide" method="post" action="{{$path}}"
+        {{if and $rule.ID (not .Standalone)}}hx-post="{{$path}}" hx-target="#modal-dialog [data-dialog-body]" hx-swap="innerHTML" hx-disabled-elt="find button[type=submit]"{{end}}>
+    {{if $rule.ID}}
+    <p><strong>{{template "notification-trigger-label" $rule.TriggerKind}}</strong></p>
+    {{else}}
     <label class="field">Evento
       <select name="trigger_kind">
         <option value="appointment_confirm">Confirmação de agendamento</option>
@@ -230,25 +236,27 @@
         <option value="campaign_email">Campanha por e-mail</option>
       </select>
     </label>
+    {{end}}
     <div class="form-grid">
       <label class="field">Antecedência (minutos)
-        <input type="number" name="lead_minutes" value="1440" min="0" max="43200">
+        <input type="number" name="lead_minutes" value="{{if $rule.ID}}{{$rule.LeadMinutes}}{{else}}1440{{end}}" min="0" max="43200">
       </label>
       <label class="field">Limite diário
-        <input type="number" name="daily_quota" value="100" min="0" max="10000">
+        <input type="number" name="daily_quota" value="{{if $rule.ID}}{{$rule.DailyQuota}}{{else}}100{{end}}" min="0" max="10000">
       </label>
     </div>
-    {{if .MessageTemplates}}
+    {{if or .MessageTemplates .NotificationCurrentTemplateMissing}}
       <label class="field">Modelo de e-mail
         <select name="template_id">
           <option value="0">Padrão do sistema</option>
+          {{if .NotificationCurrentTemplateMissing}}<option value="{{$rule.TemplateID}}" selected>Modelo atual</option>{{end}}
           {{range .MessageTemplates}}
-            <option value="{{.ID}}">{{.Title}}</option>
+            <option value="{{.ID}}" {{if eq .ID $rule.TemplateID}}selected{{end}}>{{.Title}}</option>
           {{end}}
         </select>
       </label>
     {{end}}
-    <label class="checkbox-row"><input type="checkbox" name="enabled" checked> Regra ativa</label>
+    {{if not $rule.ID}}<label class="checkbox-row"><input type="checkbox" name="enabled" checked> Regra ativa</label>{{end}}
     <div class="dialog__footer">
       {{if .Standalone}}<a class="button button--quiet" href="/notifications">Cancelar</a>{{else}}<button type="button" class="button button--quiet" data-dialog-close>Cancelar</button>{{end}}
       <button type="submit" class="button button--primary">Salvar regra</button>
@@ -261,7 +269,7 @@
 <div class="page-header">
   <div class="page-header__titles">
     <small><a href="/notifications">← Voltar para e-mails</a></small>
-    <h1>Nova regra de notificação</h1>
+    <h1>{{if .NotificationRuleForm.ID}}Editar regra de notificação{{else}}Nova regra de notificação{{end}}</h1>
   </div>
 </div>
 <section class="panel stack">

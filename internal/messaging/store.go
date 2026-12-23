@@ -117,7 +117,7 @@ func (s Store) UpdateTemplate(ctx context.Context, clinicID, actorID, id int64, 
 		ctx,
 		`UPDATE message_templates
 		 SET title=$3, channel=$4, purpose=$5, body=$6, active=$7, version=version+1, updated_at=$8
-		 WHERE clinic_id=$1 AND id=$2`,
+		 WHERE clinic_id=$1 AND id=$2 AND active=true`,
 		clinicID, id, clean.Title, clean.Channel, clean.Purpose, clean.Body, clean.Active, s.now().UTC(),
 	)
 	if err != nil {
@@ -146,7 +146,7 @@ func (s Store) GetTemplate(ctx context.Context, clinicID, id int64) (Template, e
 		ctx,
 		`SELECT id, clinic_id, title, channel, purpose, body, version, active, created_at, updated_at
 		 FROM message_templates
-		 WHERE clinic_id=$1 AND id=$2`,
+		 WHERE clinic_id=$1 AND id=$2 AND active=true`,
 		clinicID, id,
 	).Scan(&t.ID, &t.ClinicID, &t.Title, &t.Channel, &t.Purpose, &t.Body, &t.Version, &t.Active, &t.CreatedAt, &t.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -161,7 +161,7 @@ func (s Store) GetTemplate(ctx context.Context, clinicID, id int64) (Template, e
 func (s Store) ListTemplates(ctx context.Context, clinicID int64, channel string) ([]Template, error) {
 	query := `SELECT id, clinic_id, title, channel, purpose, body, version, active, created_at, updated_at
 	          FROM message_templates
-	          WHERE clinic_id=$1`
+	          WHERE clinic_id=$1 AND active=true`
 	args := []any{clinicID}
 	if channel == ChannelWhatsApp || channel == ChannelEmail {
 		query += ` AND channel=$2`
@@ -303,6 +303,40 @@ func (s Store) RecordWhatsAppSent(ctx context.Context, clinicID, actorID, taskID
 		 VALUES($1,$2,$3,$4,'whatsapp','whatsapp_sent',$5,$6,$7,$8)`,
 		clinicID, clientID, campaignID, taskID, actor, tpl, templateVersion, now,
 	); err != nil {
+		return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fault.New(fault.CodeTransactionCommitFailed, op, 503, err)
+	}
+	return nil
+}
+
+// ArchiveTemplate removes a template from selection while preserving references.
+func (s Store) ArchiveTemplate(ctx context.Context, clinicID, actorID, id int64) error {
+	const op = "messaging.archive_template"
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fault.New(fault.CodeTransactionBeginFailed, op, 503, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	result, err := tx.ExecContext(ctx, `UPDATE message_templates SET active=false, version=version+1, updated_at=$3
+ WHERE clinic_id=$1 AND id=$2 AND active=true`, clinicID, id, s.now().UTC())
+	if err != nil {
+		return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+	}
+	count, err := result.RowsAffected()
+	if err != nil {
+		return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+	}
+	if count == 0 {
+		return fault.New(fault.CodeResourceNotFound, op, 404, nil)
+	}
+	var actor sql.NullInt64
+	if actorID > 0 {
+		actor = sql.NullInt64{Int64: actorID, Valid: true}
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO audit_events(clinic_id, actor_account_id, action, resource_type, resource_id)
+ VALUES($1,$2,'template.archived','message_template',$3)`, clinicID, actor, id); err != nil {
 		return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
 	}
 	if err := tx.Commit(); err != nil {

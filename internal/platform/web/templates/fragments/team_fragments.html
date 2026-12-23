@@ -34,28 +34,23 @@
                 </span>
               </td>
               <td data-label="Ações" class="data-table__actions">
-                <div class="dropdown" data-dropdown>
-                  <button type="button" class="button button--sm button--quiet" data-dropdown-toggle data-focus-key="member-menu-{{.AccountID}}" aria-expanded="false" aria-haspopup="menu">Opções ▾</button>
-                  <div class="dropdown__menu" role="menu" hidden>
-                    <a class="dropdown__item" role="menuitem"
-                       href="/team/{{.AccountID}}/roles"
-                       data-focus-key="member-menu-{{.AccountID}}"
-                       hx-get="/team/{{.AccountID}}/roles"
-                       hx-target="#modal-dialog [data-dialog-body]"
-                       hx-swap="innerHTML">Editar permissões</a>
-                    <form method="post" action="/team/{{.AccountID}}/{{if .Active}}disable{{else}}enable{{end}}"
-                          hx-post="/team/{{.AccountID}}/{{if .Active}}disable{{else}}enable{{end}}"
-                          hx-include="#team-filters"
-                          hx-target="#team-table"
-                          hx-swap="outerHTML"
-                          data-confirm-title="{{if .Active}}Desativar membro{{else}}Reativar membro{{end}}"
-                          data-confirm="{{if .Active}}Deseja desativar o acesso de {{.Email}} nesta clínica?{{else}}Deseja reativar o acesso de {{.Email}} nesta clínica?{{end}}"
-                          data-confirm-label="{{if .Active}}Desativar{{else}}Reativar{{end}}">
-                      <button type="submit" role="menuitem" class="dropdown__item{{if .Active}} dropdown__item--danger{{end}}">
-                        {{if .Active}}Desativar membro{{else}}Reativar membro{{end}}
-                      </button>
-                    </form>
-                  </div>
+                <div class="team-actions">
+                  <a class="button button--sm button--quiet"
+                     href="/team/{{.AccountID}}/roles"
+                     data-focus-key="member-edit-{{.AccountID}}" aria-label="Editar permissões de {{.Email}}"
+                     hx-get="/team/{{.AccountID}}/roles"
+                     hx-target="#modal-dialog [data-dialog-body]"
+                     hx-swap="innerHTML">Editar</a>
+                  <form method="post" action="/team/{{.AccountID}}/{{if .Active}}disable{{else}}enable{{end}}"
+                        hx-post="/team/{{.AccountID}}/{{if .Active}}disable{{else}}enable{{end}}"
+                        hx-include="#team-filters" hx-target="#team-table" hx-swap="outerHTML"
+                        data-confirm-title="{{if .Active}}Remover acesso{{else}}Reativar acesso{{end}}"
+                        data-confirm="{{if .Active}}Deseja remover o acesso de {{.Email}} nesta clínica?{{else}}Deseja reativar o acesso de {{.Email}} nesta clínica?{{end}}"
+                        data-confirm-label="{{if .Active}}Remover{{else}}Reativar{{end}}">
+                    <button type="submit" aria-label="{{if .Active}}Remover acesso de {{.Email}}{{else}}Reativar acesso de {{.Email}}{{end}}" class="button button--sm button--quiet{{if .Active}} team-actions__remove{{end}}">
+                      {{if .Active}}Remover acesso{{else}}Reativar{{end}}
+                    </button>
+                  </form>
                 </div>
               </td>
             </tr>
@@ -88,7 +83,7 @@
     <label class="field" for="team-password">Senha inicial · pelo menos 15 caracteres
       <input id="team-password" type="password" name="password" autocomplete="new-password" minlength="15" required
              {{if .TeamPasswordError}}aria-invalid="true" aria-describedby="team-password-error"{{end}}>
-      <span class="field__help">Por segurança, a senha nunca é reexibida em caso de erro.</span>
+
       {{if .TeamPasswordError}}<span id="team-password-error" class="field__error" role="alert">{{.TeamPasswordError}}</span>{{end}}
     </label>
     <fieldset class="checkbox-group"{{if .TeamRolesError}} aria-describedby="team-roles-error"{{end}}>

@@ -63,7 +63,7 @@ Leia [Correções críticas](docs/CORRECOES_CRITICAS.md) antes de implementar. O
 - Para cada comportamento novo, escreva primeiro um teste que falhe pelo motivo esperado. Falha de infraestrutura não conta. Registre o motivo antes de implementar o mínimo e refatorar.
 - Preserve o contrato. Não remova asserções para fazer um teste passar. Verifique ao menos uma falha real que o teste deve detectar. Relate testes pulados.
 - Execute go test -race -count=1 -shuffle=on ./... com TEST_DATABASE_URL de um banco descartável. Nunca use o banco da aplicação para testes. Verifique o fluxo completo de entrada, sessão e saída ao editar autenticação.
-- Preservar temas claro e escuro com crimson sólido. Evitar gradientes e dependências de UI novas.
+- Preservar temas claro e escuro com verde-lima sólido. Evitar gradientes e dependências de UI novas.
 - Consulte a seção 7 de docs/GUIA.md antes de editar o painel. Mapear estados de domínio, ações e exceções antes de criar uma nova tela. Não exibir dados fictícios no painel autenticado.
 
 ## Escopo atual

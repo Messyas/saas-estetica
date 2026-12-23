@@ -268,23 +268,51 @@ func (a *app) campaignEdit(w http.ResponseWriter, r *http.Request) {
 		reject(w, fault.CodeInvalidForm, "campaigns.edit", http.StatusBadRequest)
 		return
 	}
+	current, err := a.campaigns.Get(r.Context(), account.ClinicID, id)
+	if err != nil {
+		respondCampaignActionError(w, "campaigns.edit", err)
+		return
+	}
+	if current.Status == campaigns.StatusEnded {
+		reject(w, fault.CodeInvalidCampaignState, "campaigns.edit", http.StatusConflict)
+		return
+	}
 	in, err := parseCampaignForm(r)
 	if err != nil {
 		var fe *fault.Error
 		if errors.As(err, &fe) {
-			respond(w, fe)
+			a.renderCampaignEditor(w, r, account, current, fe)
 			return
 		}
 		reject(w, fault.CodeInvalidForm, "campaigns.edit", http.StatusBadRequest)
 		return
 	}
+	if !r.PostForm.Has("contact_window_start") {
+		in.ContactWindowStart = current.ContactWindowStart
+	}
+	if !r.PostForm.Has("contact_window_end") {
+		in.ContactWindowEnd = current.ContactWindowEnd
+	}
 	if err := a.campaigns.Update(r.Context(), account.ClinicID, account.AccountID, id, in); err != nil {
 		var fe *fault.Error
 		if errors.As(err, &fe) {
+			if fe.Status == http.StatusBadRequest || fe.Code == fault.CodeInactiveReference {
+				current.Name, current.Objective = in.Name, in.Objective
+				current.StartsOn, current.EndsOn, current.SeriesEndsOn = in.StartsOn, in.EndsOn, in.SeriesEndsOn
+				current.Recurrence, current.RecurrenceDay = in.Recurrence, in.RecurrenceDay
+				current.InactiveDays, current.IncludeNeverVisited = in.InactiveDays, in.IncludeNeverVisited
+				current.Channel, current.TemplateID, current.OwnerProfessionalID = in.Channel, in.TemplateID, in.OwnerProfessionalID
+				a.renderCampaignEditor(w, r, account, current, fe)
+				return
+			}
 			respond(w, fe)
 			return
 		}
 		unavailable(w, fault.CodeDatabaseQueryFailed, "campaigns.edit", err)
+		return
+	}
+	if year := campaignActionYear(r); year > 0 {
+		http.Redirect(w, r, campaignListReturn(year), http.StatusSeeOther)
 		return
 	}
 	http.Redirect(w, r, "/campaigns/"+strconv.FormatInt(id, 10), http.StatusSeeOther)
@@ -612,4 +640,66 @@ func (a *app) contactMarkSent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, "/campaigns/"+strconv.FormatInt(task.CampaignID, 10), http.StatusSeeOther)
+}
+
+func (a *app) templateDetail(w http.ResponseWriter, r *http.Request) {
+	account, ok := a.requireClinicRole(w, r, "templates.view", identity.Roles.CanOperate)
+	if !ok {
+		return
+	}
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		reject(w, fault.CodeInvalidForm, "templates.view", http.StatusBadRequest)
+		return
+	}
+	tpl, err := a.messaging.GetTemplate(r.Context(), account.ClinicID, id)
+	if err != nil {
+		var fe *fault.Error
+		if errors.As(err, &fe) {
+			respond(w, fe)
+			return
+		}
+		unavailable(w, fault.CodeDatabaseQueryFailed, "templates.view", err)
+		return
+	}
+	if !tpl.Active {
+		reject(w, fault.CodeResourceNotFound, "templates.view", http.StatusNotFound)
+		return
+	}
+	v := a.baseClinicView(account)
+	v.TemplateNew = true
+	v.TemplateViewing = strings.HasSuffix(r.URL.Path, "/detail")
+	v.TemplateEditing = !v.TemplateViewing
+	v.MessageTemplate = tpl
+	if r.Header.Get("HX-Request") == "true" {
+		if v.TemplateViewing {
+			renderFragment(w, http.StatusOK, "template-detail", v)
+		} else {
+			renderFragment(w, http.StatusOK, "template-create-form", v)
+		}
+		return
+	}
+	render(w, http.StatusOK, v)
+}
+
+func (a *app) templateDelete(w http.ResponseWriter, r *http.Request) {
+	account, ok := a.requireClinicRole(w, r, "templates.delete", identity.Roles.CanOperate)
+	if !ok {
+		return
+	}
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		reject(w, fault.CodeInvalidForm, "templates.delete", http.StatusBadRequest)
+		return
+	}
+	if err := a.messaging.ArchiveTemplate(r.Context(), account.ClinicID, account.AccountID, id); err != nil {
+		var fe *fault.Error
+		if errors.As(err, &fe) {
+			respond(w, fe)
+			return
+		}
+		unavailable(w, fault.CodeDatabaseQueryFailed, "templates.delete", err)
+		return
+	}
+	http.Redirect(w, r, "/templates", http.StatusSeeOther)
 }

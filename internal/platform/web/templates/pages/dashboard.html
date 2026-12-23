@@ -63,27 +63,27 @@
       {{end}}
     </section>
 
-    <section class="panel stack" aria-labelledby="dash-ops-heading">
+    <section class="panel panel--section stack" aria-labelledby="dash-ops-heading">
       <h2 id="dash-ops-heading">Atenção e relacionamento</h2>
       <div class="dashboard-actions">
         <div class="cluster cluster--between">
           <div>
             <strong>Alertas abertos</strong>
-            <p>Pendências operacionais e retornos</p>
+
           </div>
           <a class="button button--sm button--quiet" href="/alerts">{{.DashboardSnap.OpenAlerts}} {{if eq .DashboardSnap.OpenAlerts 1}}aberto{{else}}abertos{{end}}</a>
         </div>
         <div class="cluster cluster--between">
           <div>
             <strong>Campanhas ativas</strong>
-            <p>Ações de relacionamento em andamento</p>
+
           </div>
           <a class="button button--sm button--quiet" href="/campaigns">{{.DashboardSnap.ActiveCampaigns}} {{if eq .DashboardSnap.ActiveCampaigns 1}}ativa{{else}}ativas{{end}}</a>
         </div>
         <div class="cluster cluster--between">
           <div>
             <strong>Comparecimento no mês</strong>
-            <p>Presenças registradas versus faltas</p>
+
           </div>
           <span class="badge badge--plain tnum">{{.DashboardSnap.MonthAttended}} / {{.DashboardSnap.MonthNoShow}}</span>
         </div>
@@ -91,7 +91,7 @@
           <div class="cluster cluster--between">
             <div>
               <strong>Financeiro do período</strong>
-              <p>Parcelas, recebimentos e estornos</p>
+
             </div>
             <a class="button button--sm button--quiet" href="/billing?month={{.DashboardSnap.Month}}">Abrir financeiro</a>
           </div>

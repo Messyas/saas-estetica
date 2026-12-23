@@ -19,7 +19,13 @@ Os caminhos abaixo partem de [internal/platform/web](../internal/platform/web/).
 
 O painel autenticado usa o creme e o carvão do Hanal como referência para os tokens neutros. O cabeçalho e a navegação ficam visíveis enquanto a área de trabalho rola. A margem interna é de 24 px e passa a 16 px em telas estreitas. Em telas compactas sem JavaScript, a navegação fica disponível na faixa horizontal e o documento volta a rolar.
 
-Os ícones de links da barra lateral usam formas SVG com `pathLength="1"` para o desenho sequencial do contorno no hover ou no foco por teclado. A animação respeita a preferência por movimento reduzido.
+No tema claro, a barra lateral usa uma superfície branca. O fundo cinza cria um vão entre a navegação e o conteúdo e forma a faixa superior, com o caminho e os controles centralizados na vertical.
+
+Os ícones da barra lateral são estáticos. O grupo Catálogo abre os links Profissionais e Itens. No celular, o foco circula na gaveta aberta e volta à origem ao fechar.
+
+Os diálogos nativos usam transições de entrada e saída onde há suporte a `overlay` e `transition-behavior`. O resultado da busca de clientes aparece no fluxo do formulário, com rolagem própria e sem encobrir o botão de carregar mais.
+
+Datas, meses e horários usam `_temporal_picker.scss` e um módulo carregado no primeiro uso. Os controles originais continuam responsáveis por digitação, validação e envio HTML. Seletores de opções usam a paleta via `::picker(select)` onde disponível e mantêm o menu nativo nos demais navegadores.
 
 Na barra recolhida, o controle de expansão fica abaixo da marca e os destinos usam alvos quadrados com cantos arredondados. Conta e saída usam ações discretas no rodapé.
 
@@ -88,9 +94,11 @@ Códigos externos fixados por commit. A coluna React orienta a aparência e a co
 | Tela | Composição |
 |---|---|
 | Dashboard e Administração global | Shell (navegação por escopo), cards/metric, filtros de período, tabela paginada, alertas de freshness e estado vazio; [contrato](DASHBOARDS.md) |
-| Clientes | Sidebar, filtros, tabela, badge, ficha lateral e diálogo de edição |
-| Agenda | Seletor de dia, listas por horário, badge textual e formulário de reserva |
-| Campanhas | Cartões de indicadores, tabela de campanhas, prévia e botão Abrir WhatsApp |
+| Clientes | Filtros, cartões paginados, ficha lateral e ações visíveis de cadastro. `_client_cards.scss` organiza o resumo e os detalhes expansíveis. `templates/components/client_actions.html` oferece edição, confirmação de arquivamento e restauração em diálogo ou página. Cobertura em `TestClientActionsAreDiscoverable` e `TestClientsPaginationSearchLazyAndAuthzHTTP`. |
+| Catálogo | Listas de profissionais e itens com filtro Ativos/Arquivados e ações de edição, exclusão por arquivamento e restauração. `templates/components/catalog_actions.html` compartilha as ações de linha e os formulários em diálogo ou página. Cobertura em `TestCatalogAuthorizationAndIsolationHTTP` e `TestBrowserAcceptance`. |
+| Regras de notificação | Edição em diálogo ou página e desativação e reativação pela linha. A edição preserva o evento e a situação da regra. Cobertura em `TestAlertsNotificationsOutboxAndMetricsHTTP` e `TestBrowserAcceptance`. |
+| Agenda | Seletor de dia, listas por horário, badge textual e formulário de reserva. A ação Editar agendamento fica na linha e no cartão do dia no celular. `templates/pages/appointment_edit.html` compartilha o formulário em diálogo e página. Cobertura em `TestAppointmentsHTTPFlowsAndIsolation` e `TestBrowserAcceptance`. |
+| Campanhas | Tabela com edição e confirmação de descarte para rascunhos, indicadores e prévia de WhatsApp. Os formulários de `templates/components/campaign_actions.html` também funcionam sem JavaScript. |
 | Faturamento | Cartões de vendas, recebidos e saldo, tabela de parcelas e confirmação de baixa |
 | Alertas | Lista por prazo, aviso persistente e mensagem transitória com role=status |
 

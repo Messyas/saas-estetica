@@ -171,6 +171,17 @@ func (s Store) Update(ctx context.Context, clinicID, actorID, id int64, in Campa
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	var current Campaign
+	err = tx.QueryRowContext(ctx, `SELECT status, starts_on::text, ends_on::text,
+		recurrence, COALESCE(recurrence_day,0), COALESCE(series_ends_on::text,'')
+		FROM campaigns WHERE clinic_id=$1 AND id=$2 FOR UPDATE`, clinicID, id).
+		Scan(&current.Status, &current.StartsOn, &current.EndsOn, &current.Recurrence, &current.RecurrenceDay, &current.SeriesEndsOn)
+	if errors.Is(err, sql.ErrNoRows) {
+		return fault.New(fault.CodeResourceNotFound, op, 404, nil)
+	}
+	if err != nil {
+		return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+	}
 	res, err := tx.ExecContext(
 		ctx,
 		`UPDATE campaigns
@@ -200,6 +211,22 @@ func (s Store) Update(ctx context.Context, clinicID, actorID, id int64, in Campa
 	}
 	if n == 0 {
 		return fault.New(fault.CodeInvalidCampaignState, op, 409, nil)
+	}
+	if current.Status == StatusDraft && (current.StartsOn != clean.StartsOn || current.EndsOn != clean.EndsOn ||
+		current.Recurrence != clean.Recurrence || current.RecurrenceDay != clean.RecurrenceDay || current.SeriesEndsOn != clean.SeriesEndsOn) {
+		occurrences, err := GenerateOccurrences(clean.StartsOn, clean.EndsOn, clean.SeriesEndsOn, clean.Recurrence, clean.RecurrenceDay)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM campaign_occurrences WHERE clinic_id=$1 AND campaign_id=$2`, clinicID, id); err != nil {
+			return discardCampaignError(op, err)
+		}
+		for _, occ := range occurrences {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO campaign_occurrences(clinic_id, campaign_id, occurrence_date, occurrence_key, status)
+				VALUES($1,$2,$3,$4,'scheduled')`, clinicID, id, occ.Date, occ.Key); err != nil {
+				return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+			}
+		}
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO audit_events(clinic_id, actor_account_id, action, resource_type, resource_id) VALUES($1,$2,'campaign.updated','campaign',$3)`, clinicID, nullableInt64(actorID), id); err != nil {
 		return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)

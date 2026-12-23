@@ -56,6 +56,6 @@
   position: fixed;
   inset: 0;
   z-index: calc(var(--z-nav) - 1);
-  background: #0d0d1266;
+  background: var(--scrim);
   &[hidden] { display: none; }
 }

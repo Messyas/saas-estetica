@@ -19,7 +19,7 @@
   </div>
 </div>
 {{template "feedback" .}}
-<section class="panel stack" aria-labelledby="campaigns-list-heading">
+<section class="stack" aria-labelledby="campaigns-list-heading">
   <div class="table-toolbar">
     <h2 id="campaigns-list-heading">Planejamento anual ({{.CampaignYear}})</h2>
     <span class="badge badge--count">{{len .CampaignList}}</span>
@@ -45,8 +45,23 @@
               <td data-label="Período" class="nowrap tnum">{{.StartsOn}} – {{.EndsOn}}</td>
               <td data-label="Objetivo">{{if eq .Objective "recover_clients"}}Recuperar clientes{{else if eq .Objective "fill_slots"}}Preencher horários{{else if eq .Objective "repurchase"}}Estimular recompra{{else}}{{.Objective}}{{end}}</td>
               <td data-label="Canal"><span class="badge badge--plain">{{if eq .Channel "whatsapp"}}WhatsApp{{else if eq .Channel "email"}}E-mail{{else}}{{.Channel}}{{end}}</span></td>
-              <td data-label="Estado"><span class="badge" data-state="{{.Status}}">{{if eq .Status "draft"}}Rascunho{{else if eq .Status "active"}}Ativa{{else if eq .Status "paused"}}Pausada{{else if eq .Status "closed"}}Encerrada{{else}}{{.Status}}{{end}}</span></td>
-              <td data-label="Ações" class="data-table__actions"><a class="button button--sm button--quiet" href="/campaigns/{{.ID}}">Abrir</a></td>
+              <td data-label="Estado"><span class="badge" data-state="{{.Status}}">{{if eq .Status "draft"}}Rascunho{{else if eq .Status "active"}}Ativa{{else if eq .Status "paused"}}Pausada{{else if eq .Status "scheduled"}}Agendada{{else if eq .Status "ended"}}Encerrada{{end}}</span></td>
+              <td data-label="Ações" class="data-table__actions">
+                <div class="cluster campaign-actions">
+                  <a class="button button--sm button--quiet" href="/campaigns/{{.ID}}">Abrir</a>
+                  {{if ne .Status "ended"}}
+                    <a class="button button--sm button--quiet" href="/campaigns/{{.ID}}/edit?year={{$.CampaignYear}}"
+                       aria-label="Editar campanha {{.Name}}">Editar</a>
+                  {{end}}
+                  {{if eq .Status "draft"}}
+                    <a class="button button--sm button--quiet campaign-actions__delete"
+                       href="/campaigns/{{.ID}}/discard?year={{$.CampaignYear}}"
+                       hx-get="/campaigns/{{.ID}}/discard?year={{$.CampaignYear}}"
+                       hx-target="#modal-dialog [data-dialog-body]" hx-swap="innerHTML"
+                       data-focus-key="campaign-discard-{{.ID}}" aria-label="Descartar rascunho {{.Name}}">Descartar rascunho</a>
+                  {{end}}
+                </div>
+              </td>
             </tr>
           {{end}}
         </tbody>
@@ -55,7 +70,7 @@
   {{else}}
     <div class="empty">
       <h3>Nenhuma campanha em {{.CampaignYear}}</h3>
-      <p>Crie a primeira campanha para organizar ações mensais ou anuais de retorno e recompra.</p>
+
       <a class="button button--primary button--sm"
          href="/campaigns/new"
          hx-get="/campaigns/new"

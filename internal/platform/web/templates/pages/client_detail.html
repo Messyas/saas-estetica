@@ -1,10 +1,16 @@
 {{define "client-detail-card"}}
-<div data-dialog-title="{{.Client.Name}}" data-discard-section="Descartar as alterações no cadastro e mudar de seção?" class="stack">
+<div data-dialog-title="{{.Client.Name}}" class="stack">
   <div class="cluster">
     <h2 id="client-card-heading"><bdi>{{.Client.Name}}</bdi></h2>
     <span class="badge" data-state="{{if .Client.Active}}confirmed{{else}}cancelled{{end}}">{{if .Client.Active}}Ativo{{else}}Arquivado{{end}}</span>
   {{if .CareEnabled}}<a class="button button--sm" href="/clients/{{.Client.ID}}/care">Atendimento</a>{{end}}
   </div>
+  {{if .Roles.CanOperate}}
+    {{$query := ""}}{{if .ClientSheet}}{{$query = "?from=list"}}{{end}}
+    <div class="cluster" role="group" aria-label="Ações do cadastro">
+      {{template "client-actions" (dict "ID" .Client.ID "Name" .Client.Name "Active" .Client.Active "Query" $query "Key" (printf "client-card-%d" .Client.ID))}}
+    </div>
+  {{end}}
   {{if .Error}}<p role="alert" class="notice notice--danger">{{.Error}}</p>{{end}}
   {{if .Notice}}<p role="status" class="notice notice--positive">{{.Notice}}</p>{{end}}
   <nav data-client-sections class="cluster segmented" aria-label="Seções da ficha" {{if .ClientSheet}}hx-target="#sheet-dialog [data-dialog-body]" hx-swap="innerHTML" hx-sync="this:replace"{{end}}>
@@ -17,7 +23,7 @@
   {{if eq .ClientSection "overview"}}
   <section class="panel stack stack--sm" aria-label="Visão geral">
     <h3>Próxima visita</h3>
-    {{if not .Client.Active}}<p class="notice">Cadastro arquivado. Consulte o histórico antes de retomar o atendimento.</p>{{end}}
+    {{if not .Client.Active}}<p class="notice">Cadastro arquivado.</p>{{end}}
     {{if .NextVisit.ID}}
       <a href="/appointments/{{.NextVisit.ID}}">{{.NextVisit.DateLabel}} às {{.NextVisit.TimeLabel}} · <bdi>{{.NextVisit.ServiceName}}</bdi> com <bdi>{{.NextVisit.ProfessionalName}}</bdi></a>
     {{else}}
@@ -59,68 +65,6 @@
         <a href="/clients/{{.ID}}"><bdi>{{.Name}}</bdi> (#{{.ID}})</a>
       {{end}}
     </div>
-  {{end}}
-  {{if or .Roles.Owner .Roles.Operator}}
-    <details class="disclosure">
-      <summary>Editar cliente</summary>
-      <form class="form form--wide" method="post" action="/clients/{{.Client.ID}}/edit"
-            hx-post="/clients/{{.Client.ID}}/edit"
-            hx-include="#clients-filters"
-            hx-target="#sheet-dialog [data-dialog-body]"
-            hx-swap="innerHTML">
-        <label class="field">Nome
-          <input name="name" value="{{.Client.Name}}" required maxlength="160">
-        </label>
-        <div class="form-grid">
-          <label class="field">Telefone internacional (opcional)
-            <input name="phone" value="{{.Client.PhoneE164}}">
-          </label>
-          <label class="field">E-mail (opcional)
-            <input type="email" name="email" value="{{.Client.Email}}">
-          </label>
-        </div>
-        <div class="form-grid">
-          <label class="field">Canal preferido
-            <select name="preferred_channel">
-              <option value="whatsapp" {{if eq .Client.PreferredChannel "whatsapp"}}selected{{end}}>WhatsApp</option>
-              <option value="email" {{if eq .Client.PreferredChannel "email"}}selected{{end}}>E-mail</option>
-              <option value="none" {{if eq .Client.PreferredChannel "none"}}selected{{end}}>Nenhum</option>
-            </select>
-          </label>
-          <label class="field">Data prevista de retorno (opcional)
-            <input type="date" name="return_due_on" value="{{.Client.ReturnDueOn}}">
-          </label>
-        </div>
-        <div class="cluster">
-          <label class="checkbox-row"><input type="checkbox" name="marketing_consent" {{if .Client.MarketingConsent}}checked{{end}}> Consentimento de marketing</label>
-          <label class="checkbox-row"><input type="checkbox" name="marketing_opt_out" {{if .Client.MarketingOptOut}}checked{{end}}> Opt-out</label>
-        </div>
-        {{if .Professionals}}
-          <label class="field">Profissional responsável (opcional)
-            <select name="owner_professional_id">
-              <option value="0">Sem vínculo</option>
-              {{range .Professionals}}
-                <option value="{{.ID}}" {{if eq .ID $.Client.OwnerProfessionalID}}selected{{end}}>{{.Name}}</option>
-              {{end}}
-            </select>
-          </label>
-        {{end}}
-        <label class="field">Observação operacional (opcional)
-          <input name="notes" value="{{.Client.Notes}}" maxlength="2000">
-        </label>
-        <button class="button button--primary" type="submit">Salvar alterações</button>
-      </form>
-    </details>
-    <form method="post" action="/clients/{{.Client.ID}}/{{if .Client.Active}}archive{{else}}restore{{end}}"
-          hx-post="/clients/{{.Client.ID}}/{{if .Client.Active}}archive{{else}}restore{{end}}"
-          hx-include="#clients-filters"
-          hx-target="#clients-results"
-          hx-swap="outerHTML"
-          data-confirm-title="{{if .Client.Active}}Arquivar cliente{{else}}Restaurar cliente{{end}}"
-          data-confirm="{{if .Client.Active}}Deseja arquivar {{.Client.Name}}? O histórico será preservado.{{else}}Deseja restaurar {{.Client.Name}} para a lista ativa?{{end}}"
-          data-confirm-label="{{if .Client.Active}}Arquivar{{else}}Restaurar{{end}}">
-      <button class="button button--quiet" type="submit">{{if .Client.Active}}Arquivar cliente{{else}}Restaurar cliente{{end}}</button>
-    </form>
   {{end}}
   {{else if eq .ClientSection "visits"}}
   {{if .ClientAppointments}}
@@ -181,7 +125,6 @@
   {{else if eq .ClientSection "communication"}}
     <h3>Preferências de comunicação</h3>
     {{template "client-channel" .Client}}
-    {{if .Roles.CanOperate}}<a href="/clients/{{.Client.ID}}?section=profile">Editar preferências no cadastro</a>{{end}}
   {{end}}
 </div>
 {{end}}
@@ -193,14 +136,9 @@
     <h1>Ficha do cliente</h1>
   </div>
 </div>
-<section class="panel stack" hx-disable>
+<section class="panel stack">
   {{template "client-detail-card" .}}
 </section>
-{{end}}
-
-{{define "client-detail-with-results-oob"}}
-{{template "client-detail-card" .}}
-{{template "client-results-oob" .}}
 {{end}}
 
 {{define "client-channel"}}

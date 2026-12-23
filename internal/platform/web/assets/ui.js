@@ -47,15 +47,18 @@ function writeCollapsed(val) {
 
 function syncShell() {
   const shell = document.getElementById('shell');
+  const side = document.getElementById('side');
   const toggle = document.getElementById('toggle');
+  const mobile = isMobile();
+  const drawerOpen = mobile && side?.hasAttribute('data-drawer-open') === true;
+  if (side) side.inert = mobile && !drawerOpen;
   if (shell && !shell.classList.contains('shell--auth')) {
-    const collapsed = !isMobile() && sidebarCollapsed;
+    const collapsed = !mobile && sidebarCollapsed;
     document.documentElement.toggleAttribute('data-sidebar-collapsed', collapsed);
     shell.classList.toggle('shell--collapsed', collapsed);
     if (toggle) {
       toggle.hidden = false;
-      toggle.setAttribute('aria-expanded', String(isMobile() ?
-        !!document.querySelector('#side[data-drawer-open]') : !collapsed));
+      toggle.setAttribute('aria-expanded', String(mobile ? drawerOpen : !collapsed));
     }
   }
   const theme = document.getElementById('theme');
@@ -71,7 +74,10 @@ function closeDrawer(restoreFocus = true) {
   const backdrop = document.getElementById('drawer-backdrop');
   const toggle = document.getElementById('toggle');
   const more = document.getElementById('mobile-more');
-  if (side) side.removeAttribute('data-drawer-open');
+  if (side) {
+    side.inert = isMobile();
+    side.removeAttribute('data-drawer-open');
+  }
   if (backdrop) backdrop.hidden = true;
   if (toggle && isMobile()) toggle.setAttribute('aria-expanded', 'false');
   if (more) more.setAttribute('aria-expanded', 'false');
@@ -86,6 +92,7 @@ function openDrawer(trigger) {
   const more = document.getElementById('mobile-more');
   if (!side) return;
   drawerTrigger = trigger;
+  side.inert = false;
   side.setAttribute('data-drawer-open', 'true');
   for (const el of document.querySelectorAll('#shell > .workspace, #shell > .mobile-nav')) {
     el.inert = true;
@@ -93,7 +100,7 @@ function openDrawer(trigger) {
   if (backdrop) backdrop.hidden = false;
   if (toggle) toggle.setAttribute('aria-expanded', 'true');
   if (more) more.setAttribute('aria-expanded', 'true');
-  side.querySelector('a, button')?.focus();
+  side.querySelector('a, button')?.focus({ preventScroll: true });
 }
 
 function closeAllDropdowns(except) {
@@ -133,6 +140,46 @@ function boot() {
   document.documentElement.dataset.shellReady = 'true';
   syncShell();
   initAllComboboxes(document);
+  enhanceTemporalFields(document);
+}
+
+const temporalPickerLabels = { date: 'Escolher data', month: 'Escolher mês', time: 'Escolher horário' };
+
+function enhanceTemporalFields(scope) {
+  if (!window.HTMLDialogElement?.prototype.showModal) return;
+  for (const field of scope.querySelectorAll('input:is([type=date],[type=month],[type=time])')) {
+    const label = field.closest('label.field');
+    if (!label || field.disabled || field.readOnly || label.parentElement.matches('.temporal-field')) continue;
+    const type = field.getAttribute('type');
+    const wrapper = document.createElement('div');
+    wrapper.className = 'temporal-field';
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.className = 'temporal-field__trigger';
+    trigger.dataset.picker = type;
+    trigger.setAttribute('aria-label', temporalPickerLabels[type] + ': ' + label.textContent.trim());
+    trigger.setAttribute('aria-haspopup', 'dialog');
+    label.before(wrapper);
+    wrapper.append(label, trigger);
+    field.addEventListener('click', event => {
+      if (!trigger.isConnected) return;
+      event.preventDefault();
+      trigger.click();
+    });
+    trigger.addEventListener('click', async () => {
+      trigger.disabled = true;
+      try {
+        const { openTemporalPicker } = await import('/assets/js/temporal-picker.js');
+        trigger.disabled = false;
+        if (trigger.isConnected) openTemporalPicker(field, trigger);
+      } catch (error) {
+        console.warn('temporal_picker_unavailable', { error_type: error?.name });
+        wrapper.replaceWith(label);
+        field.focus();
+        showToast('Use o campo para informar o valor.', 'error');
+      }
+    });
+  }
 }
 
 bindDialogEvents();
@@ -150,11 +197,14 @@ document.addEventListener('htmx:beforeProcessNode', event => {
 });
 
 document.addEventListener('htmx:afterSwap', event => {
-  if (event.detail?.elt?.id === 'shell') closeDrawer(false);
-  syncShell();
+  if (event.detail?.elt?.id === 'shell') {
+    closeDrawer(false);
+    syncShell();
+  }
   const target = event.detail?.target;
   if (target) initAllComboboxes(target);
   else initAllComboboxes(document);
+  enhanceTemporalFields(target || document);
   if (target && target.matches?.('[data-dialog-body]')) {
     const dialog = target.closest('dialog');
     if (dialog) {
@@ -221,6 +271,7 @@ document.addEventListener('submit', event => {
   if (form.dataset.confirm && form.dataset.confirmed !== '1') {
     if (openConfirmForm(form)) {
       event.preventDefault();
+      event.stopImmediatePropagation();
       return;
     }
   }
@@ -233,7 +284,7 @@ document.addEventListener('submit', event => {
     }
     if (btn) window.setTimeout(() => { btn.disabled = true; }, 0);
   }
-});
+}, true);
 
 document.addEventListener('change', event => {
   const el = event.target;
@@ -332,6 +383,20 @@ document.addEventListener('keydown', event => {
   if (event.key === 'Escape') {
     closeAllDropdowns();
     closeDrawer();
+    return;
+  }
+  if (event.key === 'Tab' && drawerTrigger) {
+    const side = document.querySelector('#side[data-drawer-open]');
+    if (!side) return;
+    const controls = [...side.querySelectorAll('a[href], button:enabled, summary')]
+      .filter(control => control.getClientRects().length);
+    const first = controls[0];
+    const last = controls.at(-1);
+    const active = document.activeElement;
+    if (first && (!side.contains(active) || active === (event.shiftKey ? first : last))) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    }
     return;
   }
   const target = event.target;

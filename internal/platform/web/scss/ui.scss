@@ -7,6 +7,7 @@
 @use "components/mobile_nav";
 @use "components/button";
 @use "components/forms";
+@use "components/temporal_picker";
 @use "components/panel";
 @use "components/metric";
 @use "components/badge";
@@ -23,3 +24,4 @@
 @use "components/dashboard";
 @use "components/care";
 @use "components/client_timeline";
+@use "components/client_cards";

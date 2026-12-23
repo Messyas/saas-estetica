@@ -1,0 +1,60 @@
+{{define "client-actions"}}
+  {{$edit := printf "/clients/%v/edit%s" .ID .Query}}
+  {{$action := "restore"}}{{$label := "Restaurar"}}{{if .Active}}{{$action = "archive"}}{{$label = "Arquivar"}}{{end}}
+  {{$toggle := printf "/clients/%v/%s%s" .ID $action .Query}}
+  <a class="button button--sm button--quiet" href="{{$edit}}"
+     hx-get="{{$edit}}" hx-target="#modal-dialog [data-dialog-body]" hx-swap="innerHTML"
+     data-focus-key="{{.Key}}-edit" aria-label="Editar cadastro de {{.Name}}">Editar</a>
+  <a class="button button--sm button--quiet" href="{{$toggle}}"
+     hx-get="{{$toggle}}" hx-target="#modal-dialog [data-dialog-body]" hx-swap="innerHTML"
+     data-focus-key="{{.Key}}-status" aria-label="{{$label}} cadastro de {{.Name}}">{{$label}}</a>
+{{end}}
+
+{{define "client-action-title"}}{{if eq .ClientAction "edit"}}Editar cadastro{{else if eq .ClientAction "archive"}}Arquivar cadastro{{else}}Restaurar cadastro{{end}}{{end}}
+
+{{define "client-action-cancel"}}
+  {{if .Standalone}}
+    <a class="button button--quiet" href="{{.ClientReturnURL}}">Cancelar</a>
+  {{else if .ClientReturnFragment}}
+    <a class="button button--quiet" href="{{.ClientReturnURL}}"
+       hx-get="{{.ClientReturnFragment}}" hx-target="#modal-dialog [data-dialog-body]" hx-swap="innerHTML"
+       {{if ne .ClientAction "edit"}}autofocus{{end}}>Cancelar</a>
+  {{else}}
+    <button type="button" class="button button--quiet" data-dialog-close {{if ne .ClientAction "edit"}}autofocus{{end}}>Cancelar</button>
+  {{end}}
+{{end}}
+
+{{define "client-action-form"}}
+  {{$path := printf "/clients/%d/%s%s" .Client.ID .ClientAction .ClientActionQuery}}
+  <div data-dialog-title="{{template "client-action-title" .}}" class="stack"
+       {{if eq .ClientAction "edit"}}data-discard-section="Descartar alterações no cadastro?"{{end}}>
+    {{if .Error}}<p role="alert" class="notice notice--danger">{{.Error}}</p>{{end}}
+    {{if eq .ClientAction "archive"}}
+      <p><strong><bdi>{{.Client.Name}}</bdi></strong> sairá da lista de clientes ativos. O histórico e os agendamentos existentes serão preservados.</p>
+    {{else if eq .ClientAction "restore"}}
+      <p><strong><bdi>{{.Client.Name}}</bdi></strong> voltará à lista de clientes ativos.</p>
+    {{end}}
+    <form class="form form--wide" method="post" action="{{$path}}"
+          {{if not .Standalone}}hx-post="{{$path}}" hx-target="#modal-dialog [data-dialog-body]" hx-swap="innerHTML"
+          hx-disabled-elt="find button[type=submit]" {{if .ClientFromList}}hx-include="#clients-filters"{{end}}{{end}}>
+      {{if eq .ClientAction "edit"}}{{template "client-fields" .}}{{end}}
+      <div class="dialog__footer">
+        {{template "client-action-cancel" .}}
+        {{if eq .ClientAction "edit"}}
+          <button type="submit" class="button button--primary">Salvar alterações</button>
+        {{else if eq .ClientAction "archive"}}
+          <button type="submit" class="button button--danger">Arquivar</button>
+        {{else}}
+          <button type="submit" class="button button--primary">Restaurar</button>
+        {{end}}
+      </div>
+    </form>
+  </div>
+{{end}}
+
+{{define "client-action-page"}}
+  <div class="page-header">
+    <div class="page-header__titles"><h1>{{template "client-action-title" .}}</h1></div>
+  </div>
+  <section class="panel stack">{{template "client-action-form" .}}</section>
+{{end}}
