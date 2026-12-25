@@ -1,0 +1,22 @@
+services:
+  db:
+    profiles: [empty-db]
+  web:
+    environment:
+      DATABASE_URL: postgres://postgres:${STUDIO_DEV_PASSWORD_URL:?set STUDIO_DEV_PASSWORD_URL}@saas-estetica-test-db:5432/studio_dev?sslmode=disable
+    depends_on: !reset {}
+    develop:
+      watch:
+        - action: rebuild
+          path: ./internal
+        - action: rebuild
+          path: ./cmd
+        - action: rebuild
+          path: ./go.mod
+        - action: rebuild
+          path: ./go.sum
+
+
+
+
+

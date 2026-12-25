@@ -28,7 +28,7 @@ Leia [Correções críticas](docs/CORRECOES_CRITICAS.md) antes de implementar. O
 ## Contrato do MVP
 
 - Um processo web Go, net/http, html/template, embed, HTMX 2.x local, Sass/SCSS modular compilado em CSS próprio e JavaScript local modular. PostgreSQL. Next.js e shadcn são referências visuais. Não instalar React, Node, Tailwind, templ ou uma biblioteca inteira para reproduzir um componente. Mudanças de stack exigem decisão explícita registrada no guia.
-- Fonte de verdade no servidor. HTML semântico primeiro. Links navegam, botões executam ações. Preserve navegação e operações essenciais por HTML quando JS falhar. Recursos de conveniência como autocomplete, overlays e atalhos podem depender de JS.
+- Fonte de verdade no servidor. HTML semântico primeiro. Links navegam, botões executam ações. Recursos de interface podem depender de JS.
 - Autenticar e autorizar por clínica e função em toda leitura e escrita, inclusive fragmentos. Nunca confiar em HX-Request, campos ocultos ou IDs enviados pelo cliente para conceder acesso. Dados fictícios em exemplos e capturas.
 - Preservar invariantes de agenda, campanhas e faturamento descritas no guia. Nunca disparar mensagens reais, publicar, provisionar infraestrutura ou executar migrações destrutivas como parte de uma tarefa visual.
 - Aplicar tokens e componentes compartilhados. Não introduzir valores visuais isolados, scripts remotos, HTML cru de usuários ou estilos por cliente. Registrar novas variantes e sua finalidade no catálogo.
@@ -44,7 +44,7 @@ Leia [Correções críticas](docs/CORRECOES_CRITICAS.md) antes de implementar. O
 
 - Seguir [TABLES.md](docs/TABLES.md) em toda listagem. Paginação e filtros server-side, 25 linhas inicial (50/100 opcionais, máximo 100), ordem única e cursor/keyset em listas crescentes. OFFSET apenas em casos pequenos justificados.
 - Não buscar a base inteira, não paginar em JS dados já carregados, não fazer N+1 ou COUNT global automático. Cursor validado e escopado, nunca substitui autorização. Busca sensível não vai para URL/log/cache.
-- Carregar primeira página e ações essenciais imediatamente; lazy apenas para detalhes/abas/seções secundárias em que houver benefício real. Carregar mais explícito antes de scroll infinito, DOM limitado e fallback sem JS. Testar requests concorrentes, resposta fora de ordem, próxima/anterior, query-count, planos SQL e isolamento.
+- Carregar primeira página e ações essenciais imediatamente; lazy apenas para detalhes/abas/seções secundárias em que houver benefício real. Carregar mais explícito antes de scroll infinito e DOM limitado. Testar requests concorrentes, resposta fora de ordem, próxima/anterior, query-count, planos SQL e isolamento.
 
 ## Fontes da interface
 
@@ -55,7 +55,7 @@ Leia [Correções críticas](docs/CORRECOES_CRITICAS.md) antes de implementar. O
 ## Antes de concluir
 
 - Para alterações Go, formatar arquivos alterados com gofmt, executar `go test ./...` e `go vet ./...` na raiz do módulo. Para templates, renderizar com dados preenchidos, vazios e inválidos.
-- Verificar 360, 768 e 1440 px, teclado, foco, atualização parcial, F5 e Voltar. Testar o caminho sem JS. Se houver escrita, testar envio repetido e acesso entre clínicas.
+- Verificar 360, 768 e 1440 px, teclado, foco, atualização parcial, F5 e Voltar. Se houver escrita, testar envio repetido e acesso entre clínicas.
 - Examinar o diff e rodar `git diff --check` em projetos Git. Relatar arquivos, testes realizados, resultados, pendências e impacto de dependências. Nunca declarar que um teste passou sem executá-lo.
 
 ## TDD e identidade

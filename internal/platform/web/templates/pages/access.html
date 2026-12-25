@@ -1,12 +1,15 @@
 {{define "login"}}
-<h1>Acessar o painel</h1>
+<div class="auth-intro">
+  <h1>Acessar o painel</h1>
+  <p>Entre com sua conta para acessar o Estúdio.</p>
+</div>
 {{if .Error}}
   <div role="alert" class="notice notice--danger">
     <strong>Não foi possível entrar</strong>
     <p>{{.Error}}</p>
   </div>
 {{end}}
-<form class="form" method="post" action="/login">
+<form class="form form--wide" method="post" action="/login">
   {{template "email"}}
   {{template "credentials" .}}
   <button class="button button--primary">Entrar</button>

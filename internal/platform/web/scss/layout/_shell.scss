@@ -10,10 +10,13 @@
   &--auth {
     grid-template-columns: minmax(0, 1fr);
     padding: var(--md);
+    background: var(--workspace-frame);
 
     .workspace {
+      --surface: var(--sidebar-surface);
       margin: auto;
       width: min(100%, 28rem);
+      min-height: 0;
     }
   }
 
@@ -25,8 +28,19 @@
     &--auth {
       padding: var(--md);
       align-content: center;
+
+      .workspace {
+        border: 1px solid var(--line);
+        border-radius: var(--panel-radius);
+        box-shadow: var(--shadow-sm);
+      }
     }
   }
+}
+
+.auth-intro {
+  display: grid;
+  gap: var(--xs);
 }
 
 .workspace {

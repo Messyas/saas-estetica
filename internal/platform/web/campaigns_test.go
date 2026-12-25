@@ -38,7 +38,7 @@ func TestCampaignsTemplatesAndWhatsAppHTTP(t *testing.T) {
 	// Reject invalid template variable.
 	if w := webReq(h, "POST", "/templates", url.Values{
 		"title": {"Bad"}, "channel": {"whatsapp"}, "body": {"Oi {invalida}"},
-	}, cOp, false); w.Code != 400 || w.Header().Get("X-Error-Code") != string(fault.CodeInvalidTemplateVariable) {
+	}, cOp, false); w.Code != 400 || w.Header().Get("X-Error-Code") != string(fault.CodeInvalidTemplateVariable) || !strings.Contains(w.Body.String(), `<!doctype html>`) || !strings.Contains(w.Body.String(), "Oi {invalida}") {
 		t.Fatalf("expected 400 INVALID_TEMPLATE_VARIABLE, got %d %s", w.Code, w.Header().Get("X-Error-Code"))
 	}
 

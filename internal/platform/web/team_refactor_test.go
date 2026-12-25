@@ -24,9 +24,9 @@ func TestTeamReferenceScreenFlows(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// GET /team renders real count badge, data-table, and modal trigger.
+	// GET /team renders the table and modal trigger without a header count badge.
 	wTeam := webReq(h, "GET", "/team", nil, cOwner, false)
-	if wTeam.Code != 200 || !strings.Contains(wTeam.Body.String(), `id="team-count" class="badge badge--count">1</span>`) || !strings.Contains(wTeam.Body.String(), `hx-get="/team/new"`) {
+	if wTeam.Code != 200 || strings.Contains(wTeam.Body.String(), `id="team-count"`) || !strings.Contains(wTeam.Body.String(), `hx-get="/team/new"`) {
 		t.Fatalf("unexpected GET /team response: code=%d", wTeam.Code)
 	}
 
@@ -62,14 +62,14 @@ func TestTeamReferenceScreenFlows(t *testing.T) {
 	if plain.Code < 400 || !strings.Contains(plain.Body.String(), `name="role_finance" checked`) || strings.Contains(plain.Body.String(), secretPass) {
 		t.Fatal("plain HTML lost the chosen role or exposed password")
 	}
-	// HTMX valid submit updates #team-table + OOB #team-count=2 + closeOverlay & showToast via HX-Trigger-After-Swap.
+	// HTMX valid submit updates the table and emits closeOverlay and showToast.
 	wOK := webReq(h, "POST", "/team", url.Values{
 		"email":         {"nova-op@example.test"},
 		"password":      {pass},
 		"role_operator": {"on"},
 	}, cOwner, true)
 	trig := wOK.Header().Get("HX-Trigger-After-Swap")
-	if wOK.Code != 200 || !strings.Contains(trig, "closeOverlay") || !strings.Contains(trig, "showToast") || !strings.Contains(wOK.Body.String(), `id="team-count" hx-swap-oob="true"`) || !strings.Contains(wOK.Body.String(), ">2</span>") {
+	if wOK.Code != 200 || !strings.Contains(trig, "closeOverlay") || !strings.Contains(trig, "showToast") || !strings.Contains(wOK.Body.String(), "nova-op@example.test") || strings.Contains(wOK.Body.String(), `id="team-count"`) {
 		t.Fatalf("valid HTMX team create wrong: code=%d trigger=%q", wOK.Code, trig)
 	}
 
@@ -100,7 +100,7 @@ func TestTeamReferenceScreenFlows(t *testing.T) {
 		"filter_status": {"active"},
 	}, cOwner, true)
 	editBody := wEditFilt.Body.String()
-	if wEditFilt.Code != 200 || strings.Contains(editBody, `data-member-row="`+strconv.FormatInt(opID, 10)+`"`) || !strings.Contains(editBody, "Exibindo 0 de 2 membros.") || !strings.Contains(editBody, `id="team-count" hx-swap-oob="true" class="badge badge--count">2</span>`) {
+	if wEditFilt.Code != 200 || strings.Contains(editBody, `data-member-row="`+strconv.FormatInt(opID, 10)+`"`) || !strings.Contains(editBody, "Exibindo 0 de 2 membros.") || strings.Contains(editBody, `id="team-count"`) {
 		t.Fatalf("role edit did not preserve active filter coherently: code=%d", wEditFilt.Code)
 	}
 

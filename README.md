@@ -36,6 +36,10 @@ Código, identificadores, comentários, rotas, estados internos, mensagens de di
 
 ## Desenvolvimento com Docker Compose
 
+No Windows, na raiz do projeto, execute `./dev.ps1`. O comando reconstrói e inicia os serviços locais. Se houver regras de watch no Compose, acompanha alterações e reconstrói a aplicação automaticamente. Use `./dev.ps1 -NoWatch` para deixar os serviços em segundo plano sem monitoramento. `./dev.ps1 -Update` também busca alterações do Git com fast-forward antes de iniciar. Alterações locais rastreadas impedem essa atualização. `./dev.ps1 -Check` valida apenas a configuração.
+
+O script cria `.env` com segredos aleatórios somente se o arquivo não existir. Se houver `compose.override.yaml` apontando para um banco externo, configure as variáveis exigidas por ele no `.env`. Ctrl+C encerra o monitoramento. Para parar os serviços preservando os volumes, use `docker compose down`.
+
 Na raiz do projeto, gere uma senha aleatória hexadecimal para o banco em .env. Exemplo para Bash com OpenSSL.
 
 ```bash

@@ -2,7 +2,7 @@
   const root = document.documentElement;
   const preference = matchMedia('(prefers-color-scheme: dark)');
   let selected;
-  const accents = ['lime', 'blue', 'pink', 'yellow'];
+  const accents = ['lime', 'blue', 'pink', 'yellow', 'purple', 'teal', 'orange', 'graphite', 'red', 'wine', 'indigo', 'brown'];
   let accent = 'lime';
   try {
     selected = localStorage.getItem('studio-theme');

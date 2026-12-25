@@ -204,7 +204,6 @@ expect(table.get_by_text(email, exact=True)).to_have_count(1)
 |---|---|
 | Modal inválido | Erro associado, foco correto, e-mail preservado, senha limpa, contador intacto |
 | Filtro ativo | Editar linha que deixa de atender ao filtro. Linha some, filtro e URL continuam coerentes |
-| Sem JS | Concluir agendamento e venda, verificar ID e persistência. GET 200 sozinho só prova abertura |
 | Rede instável | Atrasar resposta, simular 500 e repetir. Nenhum falso sucesso ou duplicação |
 | Visual | Dados fictícios em banco isolado. Vazio, cheio, nomes longos, dinheiro, erros e modal aberto. Capturas antes/depois em 320, 390, 768 e 1440 px, claro/escuro, teclado e zoom 200% |
 | Desempenho | Separar leitura SQL, HTTP autenticado e intervalo escrita → projeção visível. Seguir [DASHBOARDS.md](DASHBOARDS.md) para carga e metas |

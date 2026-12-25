@@ -684,7 +684,11 @@ func (a *app) clientAction(w http.ResponseWriter, r *http.Request, action string
 func (a *app) setClientActionOrigin(r *http.Request, account identity.AccountSummary, clientID int64, v *view) error {
 	q := r.URL.Query()
 	origin := make(url.Values)
-	if q.Get("from") == "list" {
+	if q.Get("from") == "client" {
+		origin.Set("from", "client")
+		v.ClientReturnURL = "/clients/" + strconv.FormatInt(clientID, 10)
+		v.ClientReturnFragment = v.ClientReturnURL + "/detail"
+	} else if q.Get("from") == "list" {
 		origin.Set("from", "list")
 		v.ClientFromList = true
 		v.ClientReturnURL = "/clients"

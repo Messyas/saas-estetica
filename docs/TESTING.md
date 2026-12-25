@@ -114,7 +114,7 @@ Testes financeiros também geram pequenas sequências de parcelas/baixas/estorno
 
 ## 5. E2E e interface
 
-Executar [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) para **cada tela nova** com dados sintéticos. Capturar tamanhos 360, 768, 1440 px (e 320 px para refluxo), claro/escuro, estado inicial, cheio, vazio após filtro, loading, validação, falha de rede e sucesso. Teclado, leitor de tela quando disponível, zoom 200%, rótulo visível, contraste e expansão de tradução; WCAG 2.2 AA é meta, não certificação. F5, Voltar, filtro rápido fora de ordem, abertura e fechamento de detalhes, no JS. Testar link WhatsApp somente inspecionando URL/interceptando navegação; não abrir conversa real. Não usar dados reais nas capturas.
+Executar [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) para **cada tela nova** com dados sintéticos. Capturar tamanhos 360, 768, 1440 px (e 320 px para refluxo), claro/escuro, estado inicial, cheio, vazio após filtro, loading, validação, falha de rede e sucesso. Teclado, leitor de tela quando disponível, zoom 200%, rótulo visível, contraste e expansão de tradução; WCAG 2.2 AA é meta, não certificação. F5, Voltar, filtro rápido fora de ordem, abertura e fechamento de detalhes. Testar link WhatsApp somente inspecionando URL/interceptando navegação; não abrir conversa real. Não usar dados reais nas capturas.
 
 Jornadas mínimas:
 
@@ -132,9 +132,9 @@ Baseline inicial proposto: fixture com 1.000 clientes, 5.000 reservas, 2.000 ven
 - [ ] Todos os IDs do MVP com teste positivo, negativo, estado persistido e acesso por clínica/role.
 - [ ] Regra crítica testada sob concorrência real; migrations novas e upgrade aprovados.
 - [ ] go vet, go mod verify, go test normal e race sem skip obrigatório; gofmt e diff limpo, build local OK.
-- [ ] Todas as listas cumprem TABLES.md: cursor e ordenação estáveis, filtros/escopo, primeira página limitada, lazy seletivo, sem N+1, navegação sem JS, query-count e profundidade medidos.
+- [ ] Todas as listas cumprem TABLES.md: cursor e ordenação estáveis, filtros/escopo, primeira página limitada, lazy seletivo, sem N+1, query-count e profundidade medidos.
 - [ ] Dashboards local/global atendem matriz DASHBOARDS.md, query-count, planos SQL, reconciliação e benchmark justificado; nenhuma reagregação histórica em GET.
-- [ ] CSS e demo regenerados; browser nos dois temas, tamanhos, teclado e sem JS; falhas de rede e histórico verificados.
+- [ ] CSS e demo regenerados; browser nos dois temas, tamanhos, teclado; falhas de rede e histórico verificados.
 - [ ] Logs/error codes seguros, métricas privadas e worker recuperável; sem contato ou despesa externa.
 - [ ] Revisão do diff, licenças, documentação de rotas/pastas/componentes atualizada, nenhuma funcionalidade fake.
 - [ ] Pendências e testes externos declarados. Se qualquer portão obrigatório falhar, estado NÃO CONCLUÍDO.
@@ -150,7 +150,7 @@ Manter em relatório de fase/PR ou docs de acompanhamento, sem fabricar saída e
 | GREEN / regressão | comandos, resultado, quantos passaram/falharam/pularam, cobertura por pacote |
 | Banco e ambiente | versão Go/Postgres/Sass/browser, fixture descartável, migration nova/upgrade, sem DSN secreto |
 | Mutation/check | alteração temporária, teste que detectou, reversão confirmada |
-| UI | larguras/temas, jornadas, evidência screenshots por estado, teste sem JS |
+| UI | larguras/temas, jornadas, evidência screenshots por estado |
 | Pendências/riscos | BLOCKED/SKIPPED/MANUAL ou falha, motivo, próximo passo |
 | Decisão | DONE apenas com critérios atendidos; caso contrário PARTIAL/BLOCKED |
 

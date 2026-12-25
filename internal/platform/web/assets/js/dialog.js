@@ -1,6 +1,8 @@
 const lastFocusMap = new WeakMap();
 const openerKeyMap = new WeakMap();
 const dirtyDialogs = new WeakSet();
+const dialogPages = new WeakMap();
+const dialogRequests = new WeakMap();
 let pendingConfirmForm = null;
 let pendingDiscardDialog = null;
 
@@ -146,7 +148,36 @@ export function bindDialogEvents() {
     if (elt && target && target.matches?.('[data-dialog-body]')) {
       const dialog = target.closest('dialog');
       if (dialog && !dialog.open) captureOpener(dialog, elt);
+      if (dialog && event.detail.requestConfig?.verb === 'get') {
+        const path = event.detail.pathInfo?.requestPath || event.detail.requestConfig.path;
+        if (path && (!dialog.open || (elt.closest('dialog') === dialog && !elt.closest('[data-client-sections]')))) {
+          dialogRequests.set(event.detail.xhr, { dialog, path, nested: dialog.open });
+        }
+      }
     }
+  });
+
+  document.addEventListener('htmx:afterSwap', event => {
+    const request = dialogRequests.get(event.detail?.xhr);
+    if (!request || event.detail.xhr.status >= 400) return;
+    const { dialog, path, nested } = request;
+    const pages = nested ? (dialogPages.get(dialog) || []) : [];
+    pages.push(path);
+    dialogPages.set(dialog, pages);
+    const back = dialog.querySelector('[data-dialog-back]');
+    if (back) back.hidden = pages.length < 2;
+  });
+
+  document.addEventListener('click', event => {
+    const back = event.target.closest?.('[data-dialog-back]');
+    const dialog = back?.closest('dialog');
+    const pages = dialog && dialogPages.get(dialog);
+    if (!pages || pages.length < 2) return;
+    if (dirtyDialogs.has(dialog) && !window.confirm('Descartar alterações não salvas?')) return;
+    dirtyDialogs.delete(dialog);
+    pages.pop();
+    const previous = pages.pop();
+    window.htmx.ajax('GET', previous, { source: back, target: dialog.querySelector('[data-dialog-body]'), swap: 'innerHTML' });
   });
 
   // Replacing the sheet body discards the edit form, just like closing it.
@@ -187,6 +218,9 @@ export function bindDialogEvents() {
     const dialog = event.target;
     if (!(dialog instanceof HTMLDialogElement)) return;
     dirtyDialogs.delete(dialog);
+    dialogPages.delete(dialog);
+    const back = dialog.querySelector('[data-dialog-back]');
+    if (back) back.hidden = true;
     if (dialog.id === 'confirm-dialog') {
       pendingConfirmForm = null;
       pendingDiscardDialog = null;

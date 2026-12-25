@@ -15,6 +15,26 @@ import (
 	"estetica/internal/platform/pagination"
 )
 
+type systemAlertRule struct {
+	Key         string
+	Name        string
+	Description string
+}
+
+// systemAlertRules describes the conditions implemented by the alert workers.
+func systemAlertRules() []systemAlertRule {
+	return []systemAlertRule{
+		{alerts.RuleReturnDue, "Retorno previsto", "Cliente ativo com data de retorno prevista para hoje ou anterior."},
+		{alerts.RuleNoShow, "Falta ao atendimento", "Agendamento marcado como falta nos últimos sete dias."},
+		{alerts.RuleNoBuyMonth, "Clientes sem compra no mês", "Agrupa clientes ativos sem venda confirmada de valor líquido positivo no mês atual."},
+		{alerts.RulePaymentOverdue, "Parcela vencida", "Parcela de venda confirmada com vencimento anterior a hoje e saldo em aberto."},
+		{alerts.RuleCampaignTaskOpen, "Tarefas de campanha abertas", "Agrupa tarefas de campanha pendentes ou abertas pelo destinatário."},
+		{alerts.RuleMissingEmail, "E-mail não cadastrado", "O envio não pode ser realizado porque o destinatário não tem e-mail cadastrado."},
+		{alerts.RuleEmailFailed, "Falha no e-mail", "O envio falhou ou a cota diária de e-mails foi atingida."},
+		{alerts.RuleEmailUnknown, "Entrega de e-mail incerta", "Não foi possível confirmar se o servidor de e-mail aceitou o envio."},
+	}
+}
+
 func safeAlertStatus(raw string) string {
 	switch strings.TrimSpace(raw) {
 	case alerts.StatusOpen, alerts.StatusSnoozed, alerts.StatusResolved:

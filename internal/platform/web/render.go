@@ -45,6 +45,7 @@ var tmpl = template.Must(template.New("layout.html").Funcs(template.FuncMap{
 	"nextPosition":         func(n int) int { return n + 1 },
 	"stateLabel":           stateLabel,
 	"alertTypeLabel":       alertTypeLabel,
+	"systemAlertRules":     systemAlertRules,
 	"alertStatusLabel":     alertStatusLabel,
 	"alertActionHref":      alertActionHref,
 	"alertActionLabel":     alertActionLabel,

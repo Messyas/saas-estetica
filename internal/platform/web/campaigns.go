@@ -478,6 +478,13 @@ func (a *app) templateCreate(w http.ResponseWriter, r *http.Request) {
 	}); err != nil {
 		var fe *fault.Error
 		if errors.As(err, &fe) {
+			if fe.Status < 500 {
+				v := a.baseClinicView(account)
+				v.TemplateNew = true
+				v.MessageTemplate = messaging.Template{Title: r.PostForm.Get("title"), Channel: r.PostForm.Get("channel"), Purpose: r.PostForm.Get("purpose"), Body: r.PostForm.Get("body")}
+				renderError(w, fe, v)
+				return
+			}
 			respond(w, fe)
 			return
 		}
@@ -511,6 +518,13 @@ func (a *app) templateEdit(w http.ResponseWriter, r *http.Request) {
 	}); err != nil {
 		var fe *fault.Error
 		if errors.As(err, &fe) {
+			if fe.Status == http.StatusBadRequest {
+				v := a.baseClinicView(account)
+				v.TemplateNew, v.TemplateEditing = true, true
+				v.MessageTemplate = messaging.Template{ID: id, Title: r.PostForm.Get("title"), Channel: r.PostForm.Get("channel"), Purpose: r.PostForm.Get("purpose"), Body: r.PostForm.Get("body")}
+				renderError(w, fe, v)
+				return
+			}
 			respond(w, fe)
 			return
 		}
@@ -569,7 +583,7 @@ func (a *app) contactOpenWhatsApp(w http.ResponseWriter, r *http.Request) {
 				if rErr != nil {
 					var fe *fault.Error
 					if errors.As(rErr, &fe) {
-						respond(w, fe)
+						a.renderCampaignDetail(w, r, account, task.CampaignID, nil, "", fe.Status, fe)
 						return
 					}
 					unavailable(w, fault.CodeInvalidTemplateVariable, "contacts.open_whatsapp", rErr)
@@ -586,7 +600,7 @@ func (a *app) contactOpenWhatsApp(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		var fe *fault.Error
 		if errors.As(err, &fe) {
-			respond(w, fe)
+			a.renderCampaignDetail(w, r, account, task.CampaignID, nil, "", fe.Status, fe)
 			return
 		}
 		reject(w, fault.CodeMissingContactPhone, "contacts.open_whatsapp", http.StatusBadRequest)

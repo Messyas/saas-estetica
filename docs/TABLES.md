@@ -75,7 +75,7 @@ Lazy loading significa adiar custo de uma operação que não é necessária par
 
 HTMX 2.x já vendorizado. Priorizar links/formulários normais, com hx-get/hx-post, hx-target para região estável e hx-swap para substituir a lista/rodapé; enviar página completa em navegação/F5/history restore e fragmento somente no contexto esperado. Usar debounce de ~300 ms na busca textual, mesma região estável como alvo de hx-sync (replace em busca/filtros, drop/disabled para repetição de paginação enquanto em voo); testar concorrência entre filtro e paginação. Se necessário, token de revisão do pedido para descartar resposta obsoleta. Preservar inputs e foco. Cancelamento do cliente não basta: propagar contexto/timeout para SQL, e limitar carga/abuso.
 
-Carregar mais por botão/link explícito é a primeira opção. Acrescentar só próximo lote, atualizar cursor e remover/desabilitar trigger antigo; prevenir duplo clique, duplicação e requests simultâneos. Se houver benefício medido de auto-load, usar sentinela HTMX revealed para viewport ou intersect once em contêiner de rolagem, testar fallback Carregar mais/Próximo, acessibilidade e final de lista. Nunca tornar scroll obrigatório. Limite DOM sugerido de 200 linhas em modo append, então oferecer próxima página/limpar lotes; não manter milhares de elementos. Não carregar páginas automaticamente em cascata sem interação. Em rota tradicional sem JS, mesma URL/formulário acessa a próxima página.
+Carregar mais por botão/link explícito é a primeira opção. Acrescentar só próximo lote, atualizar cursor e remover/desabilitar trigger antigo; prevenir duplo clique, duplicação e requests simultâneos. Se houver benefício medido de auto-load, usar sentinela HTMX revealed para viewport ou intersect once em contêiner de rolagem, testar fallback Carregar mais/Próximo, acessibilidade e final de lista. Nunca tornar scroll obrigatório. Limite DOM sugerido de 200 linhas em modo append, então oferecer próxima página/limpar lotes; não manter milhares de elementos. Não carregar páginas automaticamente em cascata sem interação.
 
 Filtros seguros podem ir a URL (histórico navegável); busca sensível POST mantém estado no formulário/contexto efêmero sem URL com PII. Para Voltar/F5 em busca sensível, retornar ao filtro seguro e deixar explícito se a busca precisa ser repetida. Preservar hx-history=false, historyCacheSize=0 e Cache-Control private,no-store; nenhuma PII em cache histórico, query strings ou logs. Toda requisição de lista/detalhe/fragmento revalida autorização; sem prefetch de dados privados. [HTMX sync](https://htmx.org/attributes/hx-sync/) · [HTMX trigger](https://htmx.org/attributes/hx-trigger/) · [Infinite scroll como referência, não default](https://htmx.org/examples/infinite-scroll/) · [HX History](https://htmx.org/attributes/hx-history/).
 
@@ -96,7 +96,7 @@ Usar dados sintéticos grandes e duas clínicas, tabela com distribuição desig
 
 ## 6. TDD e critérios de aceite
 
-Suplemento obrigatório da matriz [TESTING.md](TESTING.md). Escrever RED/GREEN/REFACTOR por caso, com PostgreSQL real para SQL/cursores e browser para comportamento HTMX/no JS. Os nomes/limites são propostas de contrato, não testes já aprovados.
+Suplemento obrigatório da matriz [TESTING.md](TESTING.md). Escrever RED/GREEN/REFACTOR por caso, com PostgreSQL real para SQL/cursores e browser para comportamento HTMX. Os nomes/limites são propostas de contrato, não testes já aprovados.
 
 | ID | Cenário | Esperado |
 |---|---|---|
@@ -110,7 +110,7 @@ Suplemento obrigatório da matriz [TESTING.md](TESTING.md). Escrever RED/GREEN/R
 | LAZY-01 | Abrir listagem de vendas/cliente sem clicar em detalhe, depois abrir/fechar/reabrir | Nenhuma consulta de detalhe inicial; solicita somente sob ação, foco volta à origem, auth novamente |
 | LAZY-01 | Carregar mais duas vezes rápido, final da lista, timeout e retry | Uma solicitação válida por cursor, nenhum append duplicado, final sem trigger, erro com ação retry, DOM limitado |
 | LAZY-01 | Lazy opcional dentro de scroll container, aba em foco, filtro trocado antes de resultado | Trigger correto, nada de cascata ilimitada, resultado obsoleto descartado, alternativa manual |
-| TABLE-01 | Claro/escuro, 320/360/768/1440px, teclado, zoom 200%, leitor de tela/no JS | Controles e rótulos legíveis, foco preservado, sem overflow global, navegação e busca essencial funcionam |
+| TABLE-01 | Claro/escuro, 320/360/768/1440px, teclado, zoom 200%, leitor de tela | Controles e rótulos legíveis, foco preservado, sem overflow global, navegação e busca essencial funcionam |
 | TABLE-01 | Fixture pequena vs grande, 10 usuários, query budget e p95 | Sem carregamento integral/linear por página profunda, evidência benchmark, payload medido; regressões corrigidas ou explicitamente justificadas |
 
 Não declarar a tabela pronta se houver paginação apenas no frontend, se o servidor recuperar todos os registros, se detalhes forem carregados antes sem necessidade, se os testes de isolamento falharem ou se a navegação essencial depender de JavaScript. Sem CI/CD ou deploy.

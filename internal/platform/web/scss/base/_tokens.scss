@@ -1,3 +1,6 @@
+@use "sass:list";
+@use "sass:map";
+
 // Sass owns breakpoints. CSS variables change at runtime.
 $compact: 54rem;
 $mobile: 40rem;
@@ -172,6 +175,79 @@ $mobile: 40rem;
   --accent: #f3dd94; --primary: #efd989; --primary-hover: #f7e8ae;
   --primary-active: #d9c273; --primary-line: #cab66d; --on-primary: #392e10;
   --tint: #3e361b; --tint-strong: #5b4e26; --focus-ring: #f0d786;
+}
+
+$extra-accents: (
+  "purple": (
+    light: (#7040a0, #cbb7f4, #bca4ee, #ab90e2, #8e72bd, #302044, #f2ecfc, #e5d9fa, #7546a6,
+      #f4f0fa, #e9e0f6, #e1d9ea, #c9b9d9, #9583a7, #72598a),
+    dark: (#d5c1fa, #cbb7f4, #ddcef9, #b8a0e7, #b69be8, #302044, #352942, #4b385e, #d5bafa,
+      #292929, #3b3345, #414141, #626262, #a598b4, #c8b7da)
+  ),
+  "teal": (
+    light: (#17665f, #89ded5, #70cfc5, #58bdb2, #438d86, #163b37, #e2f6f2, #c5ebe4, #24766e,
+      #ebf6f3, #dcefe9, #d4e5e0, #b2d1c9, #6e9990, #4b756d),
+    dark: (#9ce6dc, #89ded5, #a7eae2, #73c8be, #68bdb3, #163b37, #203b38, #2d514b, #90e0d6,
+      #292929, #2d403d, #414141, #626262, #8da9a3, #b2cbc5)
+  ),
+  "orange": (
+    light: (#884618, #f8bc88, #f1a970, #e79759, #aa7043, #42270f, #fff0e3, #f9ddc4, #96541f,
+      #faf2ea, #f8e6d5, #eadccd, #d8bda3, #a18a74, #80684f),
+    dark: (#f8c395, #f8bc88, #ffd1a8, #e8a775, #d59a68, #42270f, #402e20, #5c4029, #f3bb8b,
+      #292929, #43352b, #414141, #626262, #b6a08c, #d3baa4)
+  ),
+  "graphite": (
+    light: (#414c60, #c6cbd4, #b5bdc9, #a4adbc, #788494, #252c38, #edf0f4, #dce1e8, #4d5c72,
+      #eff1f4, #e1e5eb, #d9dde3, #bfc6d0, #818c9c, #606d80),
+    dark: (#d6dbe4, #c6cbd4, #dce0e7, #afb7c4, #9ca7b7, #252c38, #30343b, #444a55, #cbd3e0,
+      #292929, #373d47, #414141, #626262, #969eac, #bcc5d2)
+  ),
+  "red": (
+    light: (#922e35, #f5a6a6, #ed9294, #df7d80, #ad555b, #49191d, #fcebed, #f6d3d7, #a23c43,
+      #faf0f0, #f6dfe1, #ead7d9, #d7b8bd, #a47b82, #80565e),
+    dark: (#ffb3b5, #f5a6a6, #ffc2c2, #e88f91, #d98083, #49191d, #44262a, #62343b, #ffadb1,
+      #292929, #453033, #414141, #626262, #b78e93, #d8b2b7)
+  ),
+  "wine": (
+    light: (#762d49, #e4a8bc, #d995ad, #ca809b, #a95f79, #3e192a, #f9eaf0, #f0d0de, #883957,
+      #f7eff2, #f1dce5, #e5d5dd, #cdb0bd, #987786, #755363),
+    dark: (#f2b8ce, #e4a8bc, #f4bfd1, #d092aa, #c3829c, #3e192a, #3e2632, #573447, #ecb2cb,
+      #292929, #40303a, #414141, #626262, #ae91a0, #d0adbf)
+  ),
+  "indigo": (
+    light: (#41438e, #b3b5f3, #9da1e9, #888edc, #6e73b7, #24264c, #eeeefe, #dcdcf9, #4d50a2,
+      #f0f0fa, #e0e1f7, #d9daec, #b9bbda, #8388a8, #5e638c),
+    dark: (#c4c5ff, #b3b5f3, #cbcdfb, #999de2, #9096d9, #24264c, #2b2c46, #3d4063, #bfc2ff,
+      #292929, #34364c, #414141, #626262, #979bbd, #b9bce0)
+  ),
+  "brown": (
+    light: (#70482e, #d9b69b, #cda387, #bd9275, #99765e, #382519, #f6eee7, #ebdcd0, #805536,
+      #f5f0eb, #ece0d5, #e4d9ce, #cbb8a7, #998474, #756253),
+    dark: (#e5c2a7, #d9b69b, #ebcbb3, #c6a189, #b8957d, #382519, #392e26, #504034, #dfb99d,
+      #292929, #40362e, #414141, #626262, #a99a8c, #cbb9a9)
+  )
+);
+
+@mixin extra-accent-tokens($colors) {
+  $names: accent, primary, primary-hover, primary-active, primary-line, on-primary, tint, tint-strong, focus-ring,
+    surface-subtle, surface-hover, line, line-strong, control, control-hover;
+  @for $index from 1 through list.length($names) {
+    --#{list.nth($names, $index)}: #{list.nth($colors, $index)};
+  }
+}
+
+// Non-lime palettes use neutral reading surfaces in the light theme.
+:root[data-theme="light"][data-accent]:not([data-accent="lime"]) {
+  --canvas: #eef0f2;
+  --surface: #ffffff;
+  --surface-elevated: #ffffff;
+  --text: #24272c;
+  --muted: #535b66;
+}
+
+@each $name, $themes in $extra-accents {
+  :root[data-accent="#{$name}"] { @include extra-accent-tokens(map.get($themes, light)); }
+  :root[data-theme="dark"][data-accent="#{$name}"] { @include extra-accent-tokens(map.get($themes, dark)); }
 }
 
 @media (prefers-color-scheme: dark) {

@@ -15,6 +15,7 @@
 </div>
 {{template "feedback" .}}
 {{template "notification-rules" .}}
+{{template "system-alert-rules" .}}
 <section class="panel panel--section stack" aria-labelledby="outbox-heading">
   <h2 id="outbox-heading">Fila persistente de e-mails</h2>
   {{if .OutboxJobs}}
@@ -109,3 +110,25 @@
 {{end}}
 
 {{define "notification-trigger-label"}}{{if eq . "appointment_confirm"}}Confirmação de agendamento{{else if eq . "appointment_reminder"}}Lembrete de agendamento{{else if eq . "appointment_change"}}Alteração de agendamento{{else if eq . "appointment_cancel"}}Cancelamento{{else if eq . "daily_summary"}}Resumo diário{{else if eq . "campaign_email"}}Campanha por e-mail{{else}}Evento indisponível{{end}}{{end}}
+
+{{define "system-alert-rules"}}
+<section class="panel panel--section stack" aria-labelledby="system-alert-rules-heading">
+  <div class="table-toolbar">
+    <h2 id="system-alert-rules-heading">Regras automáticas do sistema</h2>
+    <span class="badge badge--plain">Somente leitura</span>
+  </div>
+  <p>Estas condições são definidas pelo sistema e geram alertas automaticamente.</p>
+  <div class="data-table-wrap">
+    <table class="data-table">
+      <caption>Condições dos alertas automáticos</caption>
+      <thead><tr><th scope="col">Alerta</th><th scope="col">Quando é gerado</th></tr></thead>
+      <tbody>
+        {{range systemAlertRules}}
+          <tr><td data-label="Alerta"><strong class="data-table__primary">{{.Name}}</strong></td>
+              <td data-label="Quando é gerado">{{.Description}}</td></tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+</section>
+{{end}}

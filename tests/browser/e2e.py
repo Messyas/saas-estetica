@@ -373,6 +373,11 @@ def run_suite(args: argparse.Namespace) -> None:
         page.get_by_role("button", name="Escolher data: Data").click()
         picker = page.get_by_role("dialog", name="Escolher data", exact=True)
         expect(picker).to_be_visible()
+        assert picker.evaluate("el => el.matches(':popover-open') && !el.matches(':modal')")
+        date_field = page.locator('.temporal-field').filter(has=date_input).bounding_box()
+        date_panel = picker.bounding_box()
+        assert date_field and date_panel
+        assert 0 <= date_panel["y"] - (date_field["y"] + date_field["height"]) <= 8
         page.keyboard.press("ArrowRight")
         page.keyboard.press("Enter")
         expect(picker).to_be_hidden()
@@ -388,8 +393,16 @@ def run_suite(args: argparse.Namespace) -> None:
         page.goto(f"{base}/clients")
         month_input = page.locator('#clients-filters input[name="month"]')
         previous_month = month_input.input_value()
-        month_input.click()
+        month_field = page.locator('#clients-filters .temporal-field').filter(has=month_input)
+        month_field.get_by_role("button", name="Escolher mês: Mês").click()
         picker = page.get_by_role("dialog", name="Escolher mês", exact=True)
+        anchor_box = month_field.locator('input:not([hidden])').bounding_box()
+        picker_box = picker.bounding_box()
+        assert anchor_box and picker_box
+        assert 0 <= picker_box["y"] - (anchor_box["y"] + anchor_box["height"]) <= 8
+        centered = anchor_box["x"] + (anchor_box["width"] - picker_box["width"]) / 2
+        expected_left = max(8, min(centered, page.viewport_size["width"] - picker_box["width"] - 8))
+        assert abs(picker_box["x"] - expected_left) <= 2
         picker.get_by_role("button", name="Ano anterior").click()
         picker.locator("button[data-value]").first.click()
         expect(picker).to_be_hidden()
@@ -423,8 +436,9 @@ def run_suite(args: argparse.Namespace) -> None:
         # --- Journey 1: Team Reference Screen (invalid, dirty cancel, create, focus, filter+edit, 10x cycle) ---
         page.goto(f"{base}/team", wait_until="networkidle")
         opener = page.locator('a[data-focus-key="team-add-btn"]')
-        team_count = page.locator("#team-count")
-        before_count = int(team_count.inner_text().strip())
+        expect(page.locator("#team-count")).to_have_count(0)
+        team_rows = page.locator("#team-table [data-member-row]")
+        before_count = team_rows.count()
         dlg = page.locator("#modal-dialog")
         confirm_dlg = page.locator("#confirm-dialog")
         table = page.locator("#team-table")
@@ -460,7 +474,7 @@ def run_suite(args: argparse.Namespace) -> None:
         expect(dlg.locator('input[name="password"]')).to_have_value("")
         expect(dlg.locator('[aria-invalid="true"]').first).to_be_focused()
         expect(dlg.locator('input[name="role_operator"]')).not_to_be_checked()
-        expect(team_count).to_have_text(str(before_count))
+        expect(team_rows).to_have_count(before_count)
         page.screenshot(path=str(out_dir / "team_modal_error_1440.png"), full_page=False)
 
         # Valid submit (count network POST /team requests -> strictly 1)
@@ -480,7 +494,7 @@ def run_suite(args: argparse.Namespace) -> None:
 
         expect(dlg).to_be_hidden()
         expect(table.get_by_text(new_email, exact=True)).to_have_count(1)
-        expect(team_count).to_have_text(str(before_count + 1))
+        expect(team_rows).to_have_count(before_count + 1)
         expect(opener).to_be_focused()
         assert post_count == 1, f"expected strictly 1 POST /team request after 10 cycles, got {post_count}"
         page.reload(wait_until="networkidle")
@@ -522,7 +536,7 @@ def run_suite(args: argparse.Namespace) -> None:
         dlg.locator('button[type="submit"]').click()
         expect(dlg).to_be_hidden()
         expect(table.get_by_text(new_email, exact=True)).to_have_count(0)
-        expect(team_count).to_have_text(str(before_count + 1))
+        expect(page.locator("#team-filtered-count")).to_contain_text(f"de {before_count + 1} membros.")
         page.remove_listener("request", on_req)
 
         # Private team search must not enter history or query strings.

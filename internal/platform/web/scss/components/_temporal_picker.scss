@@ -66,6 +66,44 @@ dialog.temporal-picker {
   .dialog__footer > .button--primary { margin-inline-start: auto; }
 }
 
+.temporal-calendar-popover {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  inline-size: min(17rem, calc(100vw - 1rem));
+  max-block-size: calc(100dvh - 1rem);
+  overflow: auto;
+  padding: var(--sm);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface-elevated);
+  color: var(--text);
+  box-shadow: var(--shadow-overlay);
+
+  &--date { inline-size: min(20rem, calc(100vw - 1rem)); }
+
+  &__content {
+    display: grid;
+    gap: var(--xs);
+  }
+
+  &__footer {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--xs);
+    margin-top: var(--xs);
+    padding-top: var(--xs);
+    border-top: 1px solid var(--line);
+  }
+
+  .button {
+    min-height: 2rem;
+    padding: var(--xs) var(--sm);
+  }
+
+  .button[data-value] { padding-inline: 0; }
+}
+
 .temporal-picker {
   &__header {
     display: flex;

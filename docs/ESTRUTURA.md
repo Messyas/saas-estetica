@@ -42,7 +42,7 @@ Na raiz, README.md explica como rodar o sistema, AGENTS.md orienta contribuiçõ
 
 | Região | Contrato |
 |---|---|
-| Estrutura | Um #shell envolve menu e área principal. HTMX substitui o conjunto ao trocar de rota, mantendo links normais para navegação sem JS. |
+| Estrutura | Um #shell envolve menu e área principal. HTMX substitui o conjunto ao trocar de rota. |
 | Cabeçalho | O componente topbar apresenta a clínica, o contexto e o tema. As páginas de acesso usam a marca no lugar do menu. |
 | Conteúdo | Um h1 por tela. Use .stack para grupos verticais e .cluster para alinhar o título e o controle de uma seção. |
 | Painéis | .panel define o contorno. .metrics organiza dois indicadores. .empty explica o próximo passo quando não há registros. |
@@ -71,7 +71,7 @@ Exemplo de composição para uma seção futura. O handler fornece os dados já 
 2. Procure o componente em templates/components e o estilo em scss/components. Nomeie blocos, partes e variantes como .button, .schedule__time e .button--primary. Evite depender da ordem das colunas ou de seletores globais.
 3. Para uma tela nova, crie um template nomeado em templates/pages e inclua a chamada no layout. As duas pastas de HTML são lidas na inicialização. Se introduzir outro nível de pastas, ajuste ParseFS em render.go.
 4. Para um componente visual novo, crie um parcial como _example.scss e declare @use "components/example" em ui.scss. Mantenha as variáveis de tema em _tokens.scss. Atualize o catálogo com os caminhos correspondentes.
-5. Gere o CSS e a amostra conforme abaixo. Revise a tela com teclado, sem JS, nos dois temas e em larguras de celular e desktop.
+5. Gere o CSS e a amostra conforme abaixo. Revise a tela com teclado, nos dois temas e em larguras de celular e desktop.
 
 ## Compilar e conferir
 

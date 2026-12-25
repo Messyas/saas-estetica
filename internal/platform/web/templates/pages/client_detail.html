@@ -54,7 +54,7 @@
       {{if and .Client.Active .Roles.CanOperate}}<a class="button button--sm button--primary"
         href="/appointments/new?client_id={{.Client.ID}}">Agendar visita</a>{{end}}
       {{if .Roles.CanOperate}}
-      {{$query := ""}}{{if .ClientSheet}}{{$query = "?from=list"}}{{end}}
+      {{$query := ""}}{{if .ClientSheet}}{{$query = "?from=client"}}{{end}}
       {{template "client-actions" (dict "ID" .Client.ID "Name" .Client.Name "Active" .Client.Active "Query" $query "Key"
       (printf "client-card-%d" .Client.ID))}}
       {{end}}

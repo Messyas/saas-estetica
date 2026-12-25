@@ -18,7 +18,7 @@
   {{else if .ClientReturnFragment}}
     <a class="button button--quiet" href="{{.ClientReturnURL}}"
        hx-get="{{.ClientReturnFragment}}" hx-target="#modal-dialog [data-dialog-body]" hx-swap="innerHTML"
-       {{if ne .ClientAction "edit"}}autofocus{{end}}>Cancelar</a>
+       {{if ne .ClientAction "edit"}}autofocus{{end}}>Voltar</a>
   {{else}}
     <button type="button" class="button button--quiet" data-dialog-close {{if ne .ClientAction "edit"}}autofocus{{end}}>Cancelar</button>
   {{end}}

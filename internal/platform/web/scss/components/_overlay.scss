@@ -26,6 +26,16 @@ dialog.dialog {
     width: min(calc(100% - 1.5rem), 26rem);
   }
 
+  &:has(.sale-sheet) {
+    width: min(calc(100% - 2rem), 56rem);
+    max-height: min(calc(100dvh - 2rem), 46rem);
+
+    @media (max-width: tokens.$mobile) {
+      width: calc(100% - 1rem);
+      max-height: 92dvh;
+    }
+  }
+
   &:has(.client-sheet) {
     width: min(calc(100% - 2rem), 56rem);
     max-height: min(calc(100dvh - 2rem), 46rem);
@@ -151,6 +161,26 @@ dialog.dialog {
   gap: var(--sm);
   padding-top: var(--md);
   border-top: 1px solid var(--line);
+}
+
+.sale-sheet {
+  min-width: 0;
+
+  &__head {
+    display: grid;
+    gap: var(--xs);
+    padding-bottom: var(--md);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .kpi-strip {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  }
+
+  .kpi-cell {
+    padding: var(--md);
+    gap: var(--xs);
+  }
 }
 
 @keyframes dialog-in {

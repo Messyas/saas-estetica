@@ -140,6 +140,10 @@ function calendarPicker(field, content, footer, commit) {
 }
 
 export function openTemporalPicker(field, trigger) {
+  if (trigger.dataset.picker === 'month' || trigger.dataset.picker === 'date') {
+    openCalendarPopover(field, trigger);
+    return;
+  }
   if (document.querySelector('.temporal-picker[open]')) return;
   const dialog = node('dialog', 'dialog temporal-picker');
   const type = trigger.dataset.picker;
@@ -170,5 +174,91 @@ export function openTemporalPicker(field, trigger) {
   }, { once: true });
   document.body.append(dialog);
   dialog.showModal();
+  initial.focus({ preventScroll: true });
+}
+
+function openCalendarPopover(field, trigger) {
+  const existing = document.querySelector('.temporal-calendar-popover');
+  if (existing) {
+    const sameTrigger = existing.parentElement === trigger.parentElement;
+    existing.dispatchEvent(new Event('close-temporal-picker'));
+    if (sameTrigger) return;
+  }
+  const monthOnly = trigger.dataset.picker === 'month';
+  const nativePopover = 'showPopover' in HTMLElement.prototype;
+  const panel = node('div', `temporal-picker temporal-calendar-popover${monthOnly ? '' : ' temporal-calendar-popover--date'}`);
+  if (nativePopover) panel.setAttribute('popover', 'auto');
+  else panel.hidden = true;
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-label', monthOnly ? 'Escolher mês' : 'Escolher data');
+  const content = node('div', 'temporal-calendar-popover__content');
+  const footer = node('div', 'temporal-calendar-popover__footer');
+  function commit(value) {
+    if (!temporalAllowed(field, value)) return;
+    close();
+    trigger.focus({ preventScroll: true });
+    if (field.value === value) return;
+    field.value = value;
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    field.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  if (!field.required) footer.append(button('Limpar', () => commit('')));
+  const initial = calendarPicker(field, content, footer, commit);
+  panel.append(content, footer);
+  panel.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      close();
+      trigger.focus({ preventScroll: true });
+    }
+  });
+  trigger.parentElement.append(panel);
+  const position = () => {
+    const fieldControl = trigger.parentElement.querySelector('input:not([hidden])') || trigger.parentElement;
+    const anchor = fieldControl.getBoundingClientRect();
+    const rect = panel.getBoundingClientRect();
+    const margin = 8;
+    const centered = anchor.left + (anchor.width - rect.width) / 2;
+    const left = Math.max(margin, Math.min(centered, window.innerWidth - rect.width - margin));
+    const top = anchor.bottom + 4;
+    panel.style.left = `${left}px`;
+    panel.style.top = `${top}px`;
+    panel.style.maxHeight = `${Math.max(0, window.innerHeight - top - margin)}px`;
+  };
+  trigger.setAttribute('aria-expanded', 'true');
+  function dispose() {
+    trigger.setAttribute('aria-expanded', 'false');
+    window.removeEventListener('resize', position);
+    window.removeEventListener('scroll', position, true);
+    document.removeEventListener('htmx:beforeCleanupElement', cleanup);
+    document.removeEventListener('pointerdown', dismissOutside, true);
+    queueMicrotask(() => panel.remove());
+  }
+  function close() {
+    if (nativePopover) panel.hidePopover();
+    else dispose();
+  }
+  function dismissOutside(event) {
+    if (!panel.contains(event.target) && !trigger.parentElement.contains(event.target)) close();
+  }
+  panel.addEventListener('close-temporal-picker', close, { once: true });
+  panel.addEventListener('beforetoggle', event => {
+    if (event.newState === 'closed') dispose();
+  });
+  function cleanup(event) {
+    if (event.detail?.elt?.contains(trigger)) close();
+  }
+  document.addEventListener('htmx:beforeCleanupElement', cleanup);
+  if (window.innerHeight - trigger.parentElement.getBoundingClientRect().bottom < 160) {
+    trigger.parentElement.scrollIntoView({ block: 'center', inline: 'nearest' });
+  }
+  if (nativePopover) panel.showPopover();
+  else {
+    panel.hidden = false;
+    document.addEventListener('pointerdown', dismissOutside, true);
+  }
+  position();
+  window.addEventListener('resize', position);
+  window.addEventListener('scroll', position, true);
   initial.focus({ preventScroll: true });
 }

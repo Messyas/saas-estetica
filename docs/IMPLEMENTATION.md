@@ -89,7 +89,7 @@ Manter rotas já existentes em inglês (/login, /logout, /account, /second-facto
 | Financeiro | /billing?month=…; /sales/{id} | POST /sales, /sales/{id}/confirm, /installments/{id}/payments, /sales/{id}/adjustments |
 | Minha conta | /account | Rotas de autenticação existentes; preferências de comunicação e clínica autorizadas |
 
-GET seguros não mudam estado; filtros não sensíveis podem usar query string. Link normal e formulário sem JS, POST + 303 após sucesso. HTMX seleciona fragmentos explicitamente permitidos, preserva foco e estado; no histórico restaurado entregar documento completo. Ver GUIA seção 3. Proteger cache, CSRF, tamanho do corpo e validação; sessão pendente não é sessão autenticada.
+GET seguros não mudam estado; filtros não sensíveis podem usar query string. POST + 303 após sucesso quando aplicável. HTMX seleciona fragmentos explicitamente permitidos, preserva foco e estado; no histórico restaurado entregar documento completo. Ver GUIA seção 3. Proteger cache, CSRF, tamanho do corpo e validação; sessão pendente não é sessão autenticada.
 
 ## 6. Ordem de trabalho (fatias verticais)
 
@@ -106,7 +106,7 @@ A ordem de construção original abaixo serve para conferir dependências e regr
 | 6 — campanhas e modelos | CA-01/02/03, MSG-01/02, calendário anual, fila manual, origem e resultados; link sem envio automático. |
 | 7 — e-mail e alertas | MSG-03 e AL-01, worker/outbox e Mailpit/fake, persistência, retry, pausa/resolução, métricas e configurações; nenhum envio externo. |
 | 8 — dashboards | DASH-01, ADM-01 e PERF-01; integrar projeções de cada fase, consolidação global, segurança e benchmark nos dois painéis com critério de freshness. |
-| 9 — endurecimento local | Executar matriz completa, jornada ponta a ponta, dois temas, responsivo, teclado, no JS, review de segurança e desempenho; fechar TODOs bloqueantes e registrar pendências externas. |
+| 9 — endurecimento local | Executar matriz completa, jornada ponta a ponta, dois temas, responsivo, teclado, review de segurança e desempenho; fechar TODOs bloqueantes e registrar pendências externas. |
 
 ## 7. Telemetria, qualidade e limites de entrega
 
@@ -117,7 +117,7 @@ A ordem de construção original abaixo serve para conferir dependências e regr
 
 ## 8. Relatório por fase
 
-Registrar commit, IDs entregues, arquivos e novas migrations, RED observado (teste e razão), GREEN (comando e resultado), refatoração e regressão, evidência de browser/sem JS quando houver interface, segurança e limitações. Não modificar testes para aprovar regressão, não inventar logs, não marcar pulados como aprovados. Se não houver ambiente, registrar BLOCKED e motivo. O [modelo de evidência](TESTING.md#registro-de-evidências) permite retomada por outro agente.
+Registrar commit, IDs entregues, arquivos e novas migrations, RED observado (teste e razão), GREEN (comando e resultado), refatoração e regressão, evidência de browser quando houver interface, segurança e limitações. Não modificar testes para aprovar regressão, não inventar logs, não marcar pulados como aprovados. Se não houver ambiente, registrar BLOCKED e motivo. O [modelo de evidência](TESTING.md#registro-de-evidências) permite retomada por outro agente.
 
 ## Extensão CARE · ordem de trabalho após a base comercial
 

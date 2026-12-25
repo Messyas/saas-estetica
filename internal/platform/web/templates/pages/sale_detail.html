@@ -1,14 +1,22 @@
 {{define "sale-detail-card"}}
-<div data-dialog-title="Venda #{{.Sale.ID}}" class="stack">
-  <div class="cluster">
-    <h2 id="sale-card-heading">Venda #{{.Sale.ID}} de <bdi>{{.Sale.ClientName}}</bdi></h2>
-    <span class="badge" data-state="confirmed">Confirmada</span>
-  </div>
+<div data-dialog-title="Venda #{{.Sale.ID}}" class="sale-sheet stack">
+  <header class="sale-sheet__head">
+    <div class="cluster">
+      <h2 id="sale-card-heading">Venda #{{.Sale.ID}} de <bdi>{{.Sale.ClientName}}</bdi></h2>
+      <span class="badge" data-state="confirmed">Confirmada</span>
+    </div>
+    <p>Profissional: <bdi>{{.Sale.ProfessionalName}}</bdi></p>
+  </header>
   {{if .Error}}<p role="alert" class="notice notice--danger">{{.Error}}</p>{{end}}
   {{if .Notice}}<p role="status" class="notice notice--positive">{{.Notice}}</p>{{end}}
-  <p>Profissional: <bdi>{{.Sale.ProfessionalName}}</bdi></p>
-  <p>Bruto: <span class="tabular">{{moneyBRL .Sale.GrossCents}}</span>, desconto: <span class="tabular">{{moneyBRL .Sale.DiscountCents}}</span> e líquido: <strong class="tabular">{{moneyBRL .Sale.NetCents}}</strong></p>
+  <section class="kpi-strip kpi-strip--3" aria-label="Resumo da venda">
+    <div class="kpi-cell"><span class="kpi-cell__label">Valor bruto</span><strong class="kpi-cell__value">{{moneyBRL .Sale.GrossCents}}</strong></div>
+    <div class="kpi-cell"><span class="kpi-cell__label">Desconto</span><strong class="kpi-cell__value">{{moneyBRL .Sale.DiscountCents}}</strong></div>
+    <div class="kpi-cell"><span class="kpi-cell__label">Valor líquido</span><strong class="kpi-cell__value">{{moneyBRL .Sale.NetCents}}</strong></div>
+  </section>
   {{if .Sale.Items}}
+    <section class="stack stack--sm">
+    <h3>Itens da venda</h3>
     <div class="data-table-wrap">
       <table class="data-table">
         <caption>Itens congelados da venda</caption>
@@ -32,8 +40,11 @@
         </tbody>
       </table>
     </div>
+    </section>
   {{end}}
   {{if .Sale.Installments}}
+    <section class="stack stack--sm">
+    <h3>Parcelas e pagamentos</h3>
     <div class="data-table-wrap">
       <table class="data-table">
         <caption>Parcelas</caption>
@@ -61,7 +72,7 @@
                 {{if gt .OpenCents 0}}
                   <form class="form" method="post" action="/installments/{{.ID}}/payments"
                         hx-post="/installments/{{.ID}}/payments"
-                        hx-target="#sheet-dialog [data-dialog-body]"
+                        hx-target="#modal-dialog [data-dialog-body]"
                         hx-swap="innerHTML">
                     <input type="hidden" name="idempotency_key" value="{{index $.PaymentIdempotencyKeys .ID}}">
                     <input type="hidden" name="sale_id" value="{{$.Sale.ID}}">
@@ -89,6 +100,7 @@
         </tbody>
       </table>
     </div>
+    </section>
   {{end}}
   {{if .Sale.Entitlements}}
     <div class="stack">
@@ -99,7 +111,7 @@
           {{if and $.Roles.CanOperate (gt .RemainingSessions 0)}}
             <form method="post" action="/packages/{{.ID}}/consume"
                   hx-post="/packages/{{.ID}}/consume"
-                  hx-target="#sheet-dialog [data-dialog-body]"
+                  hx-target="#modal-dialog [data-dialog-body]"
                   hx-swap="innerHTML">
               <input type="hidden" name="idempotency_key" value="{{index $.PackageIdempotencyKeys .ID}}">
               <input type="hidden" name="sale_id" value="{{$.Sale.ID}}">
@@ -126,7 +138,7 @@
     <summary>Registrar devolução ou cancelamento</summary>
     <form class="form form--wide" method="post" action="/sales/{{.Sale.ID}}/adjustments"
           hx-post="/sales/{{.Sale.ID}}/adjustments"
-          hx-target="#sheet-dialog [data-dialog-body]"
+          hx-target="#modal-dialog [data-dialog-body]"
           hx-swap="innerHTML"
           data-confirm-title="Confirmar devolução"
           data-confirm="Esta operação ajusta o saldo e o histórico financeiro desta venda. Deseja continuar?"
@@ -153,7 +165,7 @@
     <h1>Detalhe da venda</h1>
   </div>
 </div>
-<section class="panel stack">
+<section class="panel stack" hx-disable>
   {{template "sale-detail-card" .}}
 </section>
 {{end}}
