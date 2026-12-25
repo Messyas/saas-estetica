@@ -4,7 +4,12 @@
     <h1>Financeiro</h1>
   </div>
   <div class="page-header__actions cluster">
-    <a class="button button--quiet button--sm" href="/settings/payments">Pagamentos online</a>
+    <a class="button button--quiet button--sm"
+       href="/settings/payments"
+       data-focus-key="billing-payments-btn"
+       hx-get="/settings/payments"
+       hx-target="#modal-dialog [data-dialog-body]"
+       hx-swap="innerHTML">Pagamentos online</a>
     {{if and .Professionals .CatalogItems .AgendaClients}}
       <a class="button button--primary button--sm"
          href="/sales/new?month={{.SaleFilter.Month}}&amp;professional_id={{.SaleFilter.ProfessionalID}}"

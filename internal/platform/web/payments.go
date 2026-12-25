@@ -156,6 +156,10 @@ func (a *app) paymentSettingsPage(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Get("saved") == "1" {
 		v.Notice = "Configuração de pagamentos atualizada."
 	}
+	if r.Header.Get("HX-Request") == "true" {
+		renderFragment(w, http.StatusOK, "payment-settings-form", v)
+		return
+	}
 	render(w, http.StatusOK, v)
 }
 
@@ -164,6 +168,7 @@ func (a *app) paymentSettingsSave(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	isHTMX := r.Header.Get("HX-Request") == "true"
 	r.Body = http.MaxBytesReader(w, r.Body, 8192)
 	if err := r.ParseForm(); err != nil {
 		reject(w, fault.CodeInvalidForm, "payments.settings_save", http.StatusBadRequest)
@@ -191,10 +196,27 @@ func (a *app) paymentSettingsSave(w http.ResponseWriter, r *http.Request) {
 		var fe *fault.Error
 		if errors.As(err, &fe) {
 			v.Error = publicMessage(fe.Code, fe.Status)
+			if isHTMX {
+				w.Header().Set("X-Error-Code", string(fe.Code))
+				w.Header().Set("X-Error-Fragment", "1")
+				renderFragment(w, fe.Status, "payment-settings-form", v)
+				return
+			}
 			render(w, fe.Status, v)
 			return
 		}
 		unavailable(w, fault.CodeDatabaseQueryFailed, "payments.settings_save", err)
+		return
+	}
+	if isHTMX {
+		v, vErr := a.paymentSettingsView(r, account)
+		if vErr != nil {
+			unavailable(w, fault.CodeDatabaseQueryFailed, "payments.settings_save", vErr)
+			return
+		}
+		v.Notice = "Configuração de pagamentos atualizada."
+		setHXTriggerAfterSwap(w, true, "Configuração de pagamentos atualizada.", "success")
+		renderFragment(w, http.StatusOK, "payment-settings-form", v)
 		return
 	}
 	http.Redirect(w, r, "/settings/payments?saved=1", http.StatusSeeOther)

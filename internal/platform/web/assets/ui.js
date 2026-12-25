@@ -408,6 +408,26 @@ document.addEventListener('click', event => {
     return;
   }
 
+  const copyBtn = target.closest('[data-copy-text]');
+  if (copyBtn) {
+    const text = copyBtn.getAttribute('data-copy-text');
+    const label = copyBtn.getAttribute('data-copy-label') || 'Link copiado.';
+    if (!text) return;
+    if (!navigator.clipboard?.writeText) {
+      showToast('Não foi possível copiar o link.', 'error');
+      console.warn('clipboard_copy_failed', { error_type: 'ClipboardUnavailable' });
+      return;
+    }
+    navigator.clipboard.writeText(text).then(
+      () => showToast(label, 'success'),
+      error => {
+        showToast('Não foi possível copiar o link.', 'error');
+        console.warn('clipboard_copy_failed', { error_type: error?.name });
+      }
+    );
+    return;
+  }
+
   if (target.closest('[data-confirm-accept]')) {
     acceptConfirm();
     return;

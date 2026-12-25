@@ -96,7 +96,7 @@
                     {{if eq $charge.Status "pending"}}
                       <div class="cluster table-actions">
                         <span class="badge" data-state="waiting">{{chargeStatusLabel $charge.Status}} · {{moneyBRL $charge.AmountCents}}</span>
-                        {{if $charge.CheckoutURL}}<a class="button button--sm button--quiet" href="{{$charge.CheckoutURL}}" target="_blank" rel="noopener noreferrer">Abrir link</a>{{end}}
+                        {{if $charge.CheckoutURL}}<a class="button button--sm button--quiet" href="{{$charge.CheckoutURL}}" target="_blank" rel="noopener noreferrer">Abrir link</a><button type="button" class="button button--sm button--quiet" data-copy-text="{{$charge.CheckoutURL}}" data-copy-label="Link de pagamento copiado.">Copiar link</button>{{end}}
                         {{if $charge.WhatsAppURL}}<a class="button button--sm button--quiet" href="{{$charge.WhatsAppURL}}" target="_blank" rel="noopener noreferrer">Enviar no WhatsApp</a>{{end}}
                         <form method="post" action="/charges/{{$charge.ID}}/check"
                               hx-post="/charges/{{$charge.ID}}/check"

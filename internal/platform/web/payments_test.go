@@ -52,9 +52,33 @@ func TestPaymentsHTTPAuthorizationAndBoundaries(t *testing.T) {
 		t.Fatalf("expected 403 for operator on /settings/payments, got %d", w.Code)
 	}
 
-	// Owner can open /settings/payments.
-	if w := webReq(h, "GET", "/settings/payments", nil, cOwner, false); w.Code != http.StatusOK {
-		t.Fatalf("expected 200 for owner on /settings/payments, got %d", w.Code)
+	// Owner can open /settings/payments as full page or HTMX modal fragment.
+	if w := webReq(h, "GET", "/settings/payments", nil, cOwner, false); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "<!doctype html>") {
+		t.Fatalf("expected 200 full page for owner on /settings/payments, got %d", w.Code)
+	}
+	wModal := webReq(h, "GET", "/settings/payments", nil, cOwner, true)
+	if wModal.Code != http.StatusOK || strings.Contains(wModal.Body.String(), "<!doctype html>") || !strings.Contains(wModal.Body.String(), `data-dialog-title="Pagamentos online"`) || !strings.Contains(wModal.Body.String(), "choice-card") {
+		t.Fatalf("expected HTMX modal fragment for /settings/payments, got %d", wModal.Code)
+	}
+
+	// HTMX invalid POST returns 400 + X-Error-Fragment without closing dialog.
+	wBad := webReq(h, "POST", "/settings/payments", url.Values{
+		"provider":       {"infinitepay"},
+		"account_handle": {"x"},
+	}, cOwner, true)
+	if wBad.Code != http.StatusBadRequest || wBad.Header().Get("X-Error-Fragment") != "1" {
+		t.Fatalf("expected 400 X-Error-Fragment for invalid modal save, got %d xErr=%q", wBad.Code, wBad.Header().Get("X-Error-Fragment"))
+	}
+
+	// HTMX valid POST returns HX-Trigger-After-Swap closing dialog with toast.
+	wSave := webReq(h, "POST", "/settings/payments", url.Values{
+		"provider":       {"infinitepay"},
+		"account_handle": {"clinica-modal"},
+		"methods":        {"pix_and_card"},
+		"active":         {"1"},
+	}, cOwner, true)
+	if wSave.Code != http.StatusOK || !strings.Contains(wSave.Header().Get("HX-Trigger-After-Swap"), "closeOverlay") {
+		t.Fatalf("expected 200 with HX-Trigger-After-Swap closeOverlay, got %d hdr=%q", wSave.Code, wSave.Header().Get("HX-Trigger-After-Swap"))
 	}
 
 	// Owner without idempotency_key is rejected with 400.
