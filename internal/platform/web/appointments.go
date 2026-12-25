@@ -566,6 +566,9 @@ func (a *app) buildAppointmentDetailView(r *http.Request, account identity.Accou
 	v.AgendaView = filterView
 	v.AgendaDate = filterDate
 	v.AgendaProfID = filterProfID
+	if err := a.enrichAppointmentDeposit(r, account, ap.ID, ap.ClientID, ap.ClientName, &v); err != nil {
+		return view{}, err
+	}
 	return v, nil
 }
 

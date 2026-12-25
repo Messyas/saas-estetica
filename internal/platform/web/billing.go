@@ -542,6 +542,9 @@ func (a *app) buildSaleDetailView(r *http.Request, account identity.AccountSumma
 	v.AdjustIdempotencyKey = adjustKey
 	v.PaymentIdempotencyKeys = payKeys
 	v.PackageIdempotencyKeys = pkgKeys
+	if err := a.enrichSaleCharges(r, account, det, &v); err != nil {
+		return view{}, err
+	}
 	return v, nil
 }
 

@@ -14,6 +14,8 @@ O projeto tem um executável web. Go renderiza HTML no servidor, Sass compila o 
 | [internal/appointments/](../internal/appointments/) | Agendamentos (`AG-01`/`AG-02`), máquina de estados, bloqueio concorrente por profissional, reagendamento transacional e histórico append-only. |
 | [internal/alerts/](../internal/alerts/) | Central de alertas (`AL-01`), deduplicação por regra/ocorrência, agrupamento mensal, adiamento e resolução automática. |
 | [internal/billing/](../internal/billing/) | Vendas, parcelas, baixas, devoluções, estornos, pacotes/créditos e indicadores financeiros exatos em centavos (`FIN-01`/`FIN-02`/`FIN-03`). |
+| [internal/payments/](../internal/payments/) | Provedores de pagamento por clínica com credenciais cifradas (AES-256-GCM), links de checkout para parcelas e sinais de agendamento, verificação de webhook e conciliação idempotente. Sem dependência HTTP. |
+| [internal/platform/paygateway/](../internal/platform/paygateway/) | Adaptadores de gateway para `internal/payments`: `infinitepay/` (Checkout Integrado Pix + Cartão) e `fake/` (simulador local para desenvolvimento e testes). |
 | [internal/campaigns/](../internal/campaigns/) | Planejamento anual, recorrência determinística, elegibilidade, tarefas únicas e atribuição de campanhas (`CA-01`/`CA-02`/`CA-03`). |
 | [internal/catalog/](../internal/catalog/) | Profissionais, serviços, produtos, pacotes, conversão BRL em centavos inteiros (`int64`) e persistência escopada por clínica. |
 | [internal/clients/](../internal/clients/) | Cadastro/ficha de clientes, acompanhamento mensal (`CL-02`), normalização de telefone internacional, detecção de duplicidade, paginação por cursor e detalhe sob demanda. |

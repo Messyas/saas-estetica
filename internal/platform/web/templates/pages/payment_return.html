@@ -1,0 +1,22 @@
+{{define "payment-return"}}
+<section class="panel stack" aria-labelledby="pay-return-heading">
+  <h1 id="pay-return-heading"><bdi>{{.PaymentReturn.ClinicName}}</bdi></h1>
+  <div class="cluster">
+    <span class="badge" data-state="{{chargeStatusState .PaymentReturn.Status}}">{{chargeStatusLabel .PaymentReturn.Status}}</span>
+    <strong>{{moneyBRL .PaymentReturn.AmountCents}}</strong>
+  </div>
+  {{if eq .PaymentReturn.Status "paid"}}
+    <p class="notice notice--positive">Pagamento confirmado{{if .PaymentReturn.CaptureMethod}} via {{paymentMethodLabel .PaymentReturn.CaptureMethod}}{{end}}. Obrigada!</p>
+  {{else if eq .PaymentReturn.Status "conflict"}}
+    <p class="notice notice--positive">Recebemos a confirmação do seu pagamento. A clínica fará a conferência do lançamento.</p>
+  {{else if eq .PaymentReturn.Status "cancelled"}}
+    <p>Este link de pagamento foi cancelado. Fale com a clínica se precisar de um novo link.</p>
+  {{else if eq .PaymentReturn.Status "expired"}}
+    <p>Este link de pagamento expirou. Solicite um novo link para a clínica.</p>
+  {{else}}
+    <p>Estamos confirmando o status do pagamento junto ao provedor. Você já pode fechar esta página — a clínica receberá a atualização automaticamente.</p>
+    <p><a class="button button--quiet button--sm" href="/payments/return/{{.PaymentReturn.ID}}">Atualizar status</a></p>
+  {{end}}
+</section>
+{{end}}
+

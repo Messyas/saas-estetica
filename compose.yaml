@@ -26,6 +26,7 @@ services:
       MAILPIT_ADDR: mailpit:1025
       SMTP_FROM: ${SMTP_FROM:-no-reply@estudio.local}
       MFA_KEY: ${MFA_KEY:-}
+      PAYMENTS_KEY: ${PAYMENTS_KEY:-}
       APP_URL: ${APP_URL:-http://localhost:8080}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}

@@ -17,6 +17,7 @@ import (
 	"estetica/internal/dashboard"
 	"estetica/internal/identity"
 	"estetica/internal/messaging"
+	"estetica/internal/payments"
 	"estetica/internal/platform/fault"
 )
 
@@ -56,6 +57,9 @@ var tmpl = template.Must(template.New("layout.html").Funcs(template.FuncMap{
 	"paymentStatusLabel":   paymentStatusLabel,
 	"paymentStatusState":   paymentStatusState,
 	"paymentMethodLabel":   paymentMethodLabel,
+	"chargeStatusLabel":    chargeStatusLabel,
+	"chargeStatusState":    chargeStatusState,
+	"providerLabel":        providerLabel,
 	"clientAdvFilterCount": clientAdvFilterCount,
 	"clientActivityLabel":  clientActivityLabel,
 	"clientContactLabel":   clientContactLabel,
@@ -188,6 +192,18 @@ type view struct {
 	AdjustIdempotencyKey                       string
 	PaymentIdempotencyKeys                     map[int64]string
 	PackageIdempotencyKeys                     map[int64]string
+	ChargeIdempotencyKeys                      map[int64]string
+	DepositIdempotencyKey                      string
+	PaymentSettings                            bool
+	PaymentKeyReady                            bool
+	PaymentAllowFake                           bool
+	OnlinePayConfigured                        bool
+	OnlinePayCardEnabled                       bool
+	PaymentProvider                            payments.ProviderConfig
+	PaymentReturn                              *payments.PublicChargeStatus
+	FakeCheckout                               *FakeCheckoutView
+	InstallmentCharges                         map[int64]ChargeView
+	DepositCharges                             []ChargeView
 	CampaignYear                               int
 	CampaignList                               []campaigns.Campaign
 	Campaign                                   campaigns.Campaign
@@ -276,6 +292,12 @@ func (v view) PageTitle() string {
 		return "Registrar venda"
 	case v.SaleDetail:
 		return "Detalhe da venda"
+	case v.PaymentSettings:
+		return "Pagamentos online"
+	case v.PaymentReturn != nil:
+		return "Status do pagamento"
+	case v.FakeCheckout != nil:
+		return "Checkout simulado"
 	case v.Billing:
 		return "Financeiro"
 	case v.CampaignNew:
@@ -331,7 +353,7 @@ func (v view) ActiveSection() string {
 		return "catalog"
 	case v.Clients || v.ClientNew || v.ClientDetail:
 		return "clients"
-	case v.Billing || v.SaleNew || v.SaleDetail:
+	case v.Billing || v.SaleNew || v.SaleDetail || v.PaymentSettings:
 		return "billing"
 	case v.Campaigns || v.CampaignNew || v.CampaignDetail || v.CampaignAction != "":
 		return "campaigns"

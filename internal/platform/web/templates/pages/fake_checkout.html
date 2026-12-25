@@ -1,0 +1,22 @@
+{{define "fake-checkout"}}
+<section class="panel stack" aria-labelledby="fake-checkout-heading">
+  <h1 id="fake-checkout-heading">Checkout simulado · <bdi>{{.FakeCheckout.ClinicName}}</bdi></h1>
+  <p>Ambiente local de testes (sem cobrança real).</p>
+  <p>Descrição: <strong><bdi>{{.FakeCheckout.Description}}</bdi></strong></p>
+  <p>Valor: <strong>{{moneyBRL .FakeCheckout.AmountCents}}</strong></p>
+  <p>Status atual: <span class="badge" data-state="{{chargeStatusState .FakeCheckout.Status}}">{{chargeStatusLabel .FakeCheckout.Status}}</span></p>
+  {{if eq .FakeCheckout.Status "pending"}}
+    <div class="cluster">
+      <form method="post" action="/dev/fake-checkout/{{.FakeCheckout.OrderNSU}}">
+        <input type="hidden" name="method" value="pix">
+        <button class="button button--primary" type="submit">Simular Pix pago</button>
+      </form>
+      <form method="post" action="/dev/fake-checkout/{{.FakeCheckout.OrderNSU}}">
+        <input type="hidden" name="method" value="credit_card">
+        <button class="button" type="submit">Simular Cartão pago</button>
+      </form>
+    </div>
+  {{end}}
+</section>
+{{end}}
+

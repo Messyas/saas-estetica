@@ -34,7 +34,7 @@ try {
 
     if (-not (Test-Path -LiteralPath '.env')) {
         if ($Check) { throw 'Missing .env. Run dev.ps1 to initialize local settings.' }
-        $settings = "DB_PASSWORD=$(New-LocalSecret)`nMFA_KEY=$(New-LocalSecret)`n"
+        $settings = "DB_PASSWORD=$(New-LocalSecret)`nMFA_KEY=$(New-LocalSecret)`nPAYMENTS_KEY=$(New-LocalSecret)`n"
         [System.IO.File]::WriteAllText((Join-Path $PSScriptRoot '.env'), $settings, (New-Object System.Text.UTF8Encoding $false))
         Write-Host 'Created local .env with random secrets.'
     }

@@ -10,9 +10,13 @@ import (
 	"time"
 
 	"estetica/internal/alerts"
+	"estetica/internal/appointments"
+	"estetica/internal/billing"
 	"estetica/internal/campaigns"
 	"estetica/internal/dashboard"
 	"estetica/internal/messaging"
+	"estetica/internal/payments"
+	"estetica/internal/platform/paygateway/infinitepay"
 	"estetica/internal/platform/web"
 )
 
@@ -167,6 +171,27 @@ func runWorkerTick(ctx context.Context, db *sql.DB, sender messaging.Sender, log
 		processed += n
 		if batchErr {
 			hadErr = true
+		}
+	}
+
+	if payKey, err := payments.ParseKey(os.Getenv("PAYMENTS_KEY")); err == nil {
+		payStore := payments.NewStore(payments.Config{
+			DB:           db,
+			Billing:      billing.NewStore(db, time.Now),
+			Appointments: appointments.NewStore(db, time.Now),
+			Key:          payKey,
+			Gateways: map[string]payments.Gateway{
+				payments.ProviderInfinitePay: infinitepay.NewClient("", nil),
+			},
+			AppURL:    os.Getenv("APP_URL"),
+			AllowFake: false,
+			Now:       time.Now,
+		})
+		if n, err := payStore.ReconcilePendingBatch(tickCtx, 10, 2*time.Minute); err != nil {
+			hadErr = true
+			logger.Warn("payments_reconcile_worker_error", "error_code", "DATABASE_QUERY_FAILED")
+		} else {
+			processed += n
 		}
 	}
 

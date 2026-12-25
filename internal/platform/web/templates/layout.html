@@ -18,8 +18,10 @@
     <main class="workspace" id="agenda">
       {{template "topbar" .}}
       <div class="workspace__canvas"{{if $app}} tabindex="0" role="region" aria-label="Conteúdo da página"{{end}}>
-        <div class="workspace__body stack"{{if or .TeamNew .TeamRolesPage .ClientNew .ClientAction .AppointmentNew .AppointmentEdit .SaleNew .CampaignNew .CampaignAction .TemplateNew .CatalogProfNew .CatalogItemNew .CatalogMutation .NotificationRuleNew}} hx-disable{{end}}>
-          {{if .CarePhotos}}{{template "care-gallery-page" .}}{{else if .Care}}{{template "care" .Care}}{{else if .AdminClinics}}{{template "admin-clinics" .}}
+        <div class="workspace__body stack"{{if or .TeamNew .TeamRolesPage .ClientNew .ClientAction .AppointmentNew .AppointmentEdit .SaleNew .CampaignNew .CampaignAction .TemplateNew .CatalogProfNew .CatalogItemNew .CatalogMutation .NotificationRuleNew .PaymentSettings}} hx-disable{{end}}>
+          {{if .CarePhotos}}{{template "care-gallery-page" .}}{{else if .Care}}{{template "care" .Care}}{{else if .PaymentReturn}}{{template "payment-return" .}}
+          {{else if .FakeCheckout}}{{template "fake-checkout" .}}
+          {{else if .AdminClinics}}{{template "admin-clinics" .}}
           {{else if .Admin}}{{template "admin" .}}
           {{else if .DevProposal}}{{template "dev-proposals" .}}
           {{else if .DevComponents}}{{template "dev-components" .}}
@@ -40,6 +42,7 @@
           {{else if .AppointmentDetail}}{{template "appointment-detail" .}}
           {{else if .SaleNew}}{{template "sale-new-page" .}}
           {{else if .SaleDetail}}{{template "sale-detail" .}}
+          {{else if .PaymentSettings}}{{template "payment-settings" .}}
           {{else if .Billing}}{{template "billing" .}}
           {{else if .CampaignNew}}{{template "campaign-new-page" .}}
           {{else if .CampaignAction}}{{template "campaign-action-page" .}}

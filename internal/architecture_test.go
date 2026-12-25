@@ -13,7 +13,7 @@ import (
 
 // Persistence can use SQL; transport must use typed queries instead of issuing SQL itself.
 func TestDependencyBoundaries(t *testing.T) {
-	for _, root := range []string{"care", "identity", "catalog", "clients", "appointments", "billing", "campaigns", "messaging", "alerts", "dashboard", "platform/database", "platform/pagination", "platform/web"} {
+	for _, root := range []string{"care", "identity", "catalog", "clients", "appointments", "billing", "payments", "campaigns", "messaging", "alerts", "dashboard", "platform/database", "platform/pagination", "platform/web"} {
 		if err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 			if err != nil {
 				return err
@@ -83,10 +83,12 @@ func TestFinancialFormsRequireIdempotencyKey(t *testing.T) {
 			if !strings.Contains(block, `method="post"`) {
 				continue
 			}
-			isFinancial := strings.Contains(block, `action="/sales"`) ||
-				strings.Contains(block, `/payments"`) ||
-				strings.Contains(block, `/adjustments"`) ||
-				strings.Contains(block, `/consume"`)
+			isFinancial := !strings.Contains(block, `action="/settings/payments"`) &&
+				(strings.Contains(block, `action="/sales"`) ||
+					strings.Contains(block, `/payments"`) ||
+					strings.Contains(block, `/charges"`) ||
+					strings.Contains(block, `/adjustments"`) ||
+					strings.Contains(block, `/consume"`))
 			if !isFinancial {
 				continue
 			}

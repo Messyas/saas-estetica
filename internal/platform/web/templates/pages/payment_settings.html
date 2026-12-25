@@ -1,0 +1,66 @@
+{{define "payment-settings"}}
+<div class="page-header">
+  <div class="page-header__titles">
+    <small><a href="/billing">← Voltar para financeiro</a></small>
+    <h1>Pagamentos online</h1>
+    <p>Configure o recebimento via Pix e cartão com link de pagamento direto na conta da clínica.</p>
+  </div>
+</div>
+{{template "feedback" .}}
+{{if not .PaymentKeyReady}}
+  <p role="alert" class="notice notice--danger">A variável <code>PAYMENTS_KEY</code> não está configurada no servidor. Defina uma chave hexadecimal de 64 caracteres antes de salvar a chave da API.</p>
+{{end}}
+<section class="panel stack" aria-labelledby="payment-provider-heading">
+  <div class="cluster">
+    <h2 id="payment-provider-heading">Provedor de pagamento</h2>
+    {{if .OnlinePayConfigured}}
+      <span class="badge" data-state="completed">Ativo · {{providerLabel .PaymentProvider.Provider}}</span>
+    {{else}}
+      <span class="badge" data-state="cancelled">Não configurado</span>
+    {{end}}
+  </div>
+  <form class="form form--wide" method="post" action="/settings/payments">
+    {{if .PaymentAllowFake}}
+      <label class="field">Provedor
+        <select name="provider">
+          <option value="infinitepay" {{if or (not .OnlinePayConfigured) (eq .PaymentProvider.Provider "infinitepay")}}selected{{end}}>InfinitePay (Pix e Cartão)</option>
+          <option value="fake" {{if eq .PaymentProvider.Provider "fake"}}selected{{end}}>Simulador local (apenas desenvolvimento)</option>
+        </select>
+      </label>
+    {{else}}
+      <input type="hidden" name="provider" value="infinitepay">
+      <p>Provedor: <strong>InfinitePay</strong> (Checkout Integrado — o dinheiro cai direto na conta da clínica).</p>
+    {{end}}
+    <label class="field">InfiniteTag (handle sem $)
+      <input name="account_handle" value="{{.PaymentProvider.AccountHandle}}" placeholder="minha-clinica" required minlength="2" maxlength="64">
+    </label>
+    <label class="field">API Key (<code>inchk_...</code>){{if .PaymentProvider.HasSecret}} · chave salva (final {{.PaymentProvider.SecretHint}}){{end}}
+      <input name="api_key" type="password" autocomplete="new-password" placeholder="{{if .PaymentProvider.HasSecret}}Deixe em branco para manter a chave atual{{else}}Cole sua chave gerada no app InfinitePay{{end}}">
+    </label>
+    <fieldset class="stack stack--sm">
+      <legend>Formas aceitas no link</legend>
+      <label class="cluster"><input type="radio" name="methods" value="pix_and_card" {{if or (not .OnlinePayConfigured) .OnlinePayCardEnabled}}checked{{end}}><span>Pix e Cartão de crédito (em até 12x na InfinitePay)</span></label>
+      <label class="cluster"><input type="radio" name="methods" value="pix_only" {{if and .OnlinePayConfigured (not .OnlinePayCardEnabled)}}checked{{end}}><span>Somente Pix</span></label>
+    </fieldset>
+    <label class="field">Status
+      <select name="active">
+        <option value="1" {{if or (not .OnlinePayConfigured) .PaymentProvider.Active}}selected{{end}}>Ativo</option>
+        <option value="0" {{if and .OnlinePayConfigured (not .PaymentProvider.Active)}}selected{{end}}>Desativado</option>
+      </select>
+    </label>
+    <div class="cluster">
+      <button class="button button--primary" type="submit">Salvar configuração</button>
+    </div>
+  </form>
+</section>
+<section class="panel stack">
+  <h2>Como funciona</h2>
+  <ul>
+    <li>Em qualquer parcela em aberto de uma venda ou no detalhe de um agendamento, clique em gerar link de pagamento.</li>
+    <li>Envie o link por WhatsApp ou copie para a cliente. A página de checkout aceita Pix (taxa zero na InfinitePay) e cartão conforme sua escolha acima.</li>
+    <li>Quando a InfinitePay avisar do pagamento, o sistema confirma diretamente em <code>/payment_check</code> antes de dar baixa na parcela ou confirmar o sinal do horário.</li>
+    <li>Os lançamentos manuais (dinheiro, maquininha externa, transferência) continuam funcionando normalmente.</li>
+  </ul>
+</section>
+{{end}}
+

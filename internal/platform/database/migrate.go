@@ -36,6 +36,7 @@ var versions = []string{
 	"0018_alert_soft_delete.sql",
 	"0019_campaign_soft_delete.sql",
 	"0020_payment_card_methods.sql",
+	"0021_payments_gateway.sql",
 }
 
 func Migrate(ctx context.Context, db *sql.DB) (result error) {

@@ -69,30 +69,76 @@
               <td data-label="Cancelado" class="data-table__num">{{moneyBRL .CancelledCents}}</td>
               <td data-label="Saldo" class="data-table__num">{{moneyBRL .OpenCents}}</td>
               <td data-label="Baixa">
+                {{$charge := index $.InstallmentCharges .ID}}
                 {{if gt .OpenCents 0}}
-                  <form class="form" method="post" action="/installments/{{.ID}}/payments"
-                        hx-post="/installments/{{.ID}}/payments"
-                        hx-target="#modal-dialog [data-dialog-body]"
-                        hx-swap="innerHTML">
-                    <input type="hidden" name="idempotency_key" value="{{index $.PaymentIdempotencyKeys .ID}}">
-                    <input type="hidden" name="sale_id" value="{{$.Sale.ID}}">
-                    <input type="hidden" name="filter_month" value="{{$.SaleFilter.Month}}">
-                    <input type="hidden" name="filter_professional_id" value="{{$.SaleFilter.ProfessionalID}}">
-                    <div class="cluster table-actions">
-                      <input name="amount" placeholder="200,00" required aria-label="Valor do pagamento">
-                      <select name="method" aria-label="Forma de pagamento">
-                        <option value="pix">Pix</option>
-                        <option value="cash">Dinheiro</option>
-                        <option value="debit_card">Cartão de débito</option>
-                        <option value="credit_card">Cartão de crédito</option>
-                        <option value="transfer">Transferência</option>
-                        <option value="other">Outro</option>
-                      </select>
-                      <button class="button button--sm button--primary" type="submit">Receber</button>
-                    </div>
-                  </form>
+                  <div class="stack stack--sm">
+                    <form class="form" method="post" action="/installments/{{.ID}}/payments"
+                          hx-post="/installments/{{.ID}}/payments"
+                          hx-target="#modal-dialog [data-dialog-body]"
+                          hx-swap="innerHTML">
+                      <input type="hidden" name="idempotency_key" value="{{index $.PaymentIdempotencyKeys .ID}}">
+                      <input type="hidden" name="sale_id" value="{{$.Sale.ID}}">
+                      <input type="hidden" name="filter_month" value="{{$.SaleFilter.Month}}">
+                      <input type="hidden" name="filter_professional_id" value="{{$.SaleFilter.ProfessionalID}}">
+                      <div class="cluster table-actions">
+                        <input name="amount" placeholder="200,00" required aria-label="Valor do pagamento">
+                        <select name="method" aria-label="Forma de pagamento">
+                          <option value="pix">Pix</option>
+                          <option value="cash">Dinheiro</option>
+                          <option value="debit_card">Cartão de débito</option>
+                          <option value="credit_card">Cartão de crédito</option>
+                          <option value="transfer">Transferência</option>
+                          <option value="other">Outro</option>
+                        </select>
+                        <button class="button button--sm button--primary" type="submit">Receber</button>
+                      </div>
+                    </form>
+                    {{if eq $charge.Status "pending"}}
+                      <div class="cluster table-actions">
+                        <span class="badge" data-state="waiting">{{chargeStatusLabel $charge.Status}} · {{moneyBRL $charge.AmountCents}}</span>
+                        {{if $charge.CheckoutURL}}<a class="button button--sm button--quiet" href="{{$charge.CheckoutURL}}" target="_blank" rel="noopener noreferrer">Abrir link</a>{{end}}
+                        {{if $charge.WhatsAppURL}}<a class="button button--sm button--quiet" href="{{$charge.WhatsAppURL}}" target="_blank" rel="noopener noreferrer">Enviar no WhatsApp</a>{{end}}
+                        <form method="post" action="/charges/{{$charge.ID}}/check"
+                              hx-post="/charges/{{$charge.ID}}/check"
+                              hx-target="#modal-dialog [data-dialog-body]"
+                              hx-swap="innerHTML">
+                          <input type="hidden" name="sale_id" value="{{$.Sale.ID}}">
+                          <input type="hidden" name="filter_month" value="{{$.SaleFilter.Month}}">
+                          <input type="hidden" name="filter_professional_id" value="{{$.SaleFilter.ProfessionalID}}">
+                          <button class="button button--sm" type="submit">Verificar</button>
+                        </form>
+                        <form method="post" action="/charges/{{$charge.ID}}/cancel"
+                              hx-post="/charges/{{$charge.ID}}/cancel"
+                              hx-target="#modal-dialog [data-dialog-body]"
+                              hx-swap="innerHTML">
+                          <input type="hidden" name="sale_id" value="{{$.Sale.ID}}">
+                          <input type="hidden" name="filter_month" value="{{$.SaleFilter.Month}}">
+                          <input type="hidden" name="filter_professional_id" value="{{$.SaleFilter.ProfessionalID}}">
+                          <button class="button button--sm button--quiet" type="submit">Cancelar link</button>
+                        </form>
+                      </div>
+                    {{else if $.OnlinePayConfigured}}
+                      <form method="post" action="/installments/{{.ID}}/charges"
+                            hx-post="/installments/{{.ID}}/charges"
+                            hx-target="#modal-dialog [data-dialog-body]"
+                            hx-swap="innerHTML">
+                        <input type="hidden" name="idempotency_key" value="{{index $.ChargeIdempotencyKeys .ID}}">
+                        <input type="hidden" name="sale_id" value="{{$.Sale.ID}}">
+                        <input type="hidden" name="filter_month" value="{{$.SaleFilter.Month}}">
+                        <input type="hidden" name="filter_professional_id" value="{{$.SaleFilter.ProfessionalID}}">
+                        <button class="button button--sm" type="submit">{{if $.OnlinePayCardEnabled}}Gerar link Pix / Cartão{{else}}Gerar link Pix{{end}}</button>
+                      </form>
+                    {{end}}
+                  </div>
                 {{else}}
-                  <span class="badge" data-state="completed">Quitada</span>
+                  <div class="cluster">
+                    <span class="badge" data-state="completed">Quitada</span>
+                    {{if eq $charge.Status "paid"}}
+                      <span class="badge" data-state="completed">{{providerLabel $charge.Provider}}{{if $charge.CaptureMethod}} · {{paymentMethodLabel $charge.CaptureMethod}}{{end}}</span>
+                    {{else if eq $charge.Status "conflict"}}
+                      <span class="badge" data-state="no_show">{{chargeStatusLabel $charge.Status}}</span>
+                    {{end}}
+                  </div>
                 {{end}}
               </td>
             </tr>

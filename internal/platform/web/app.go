@@ -20,8 +20,11 @@ import (
 	"estetica/internal/clients"
 	"estetica/internal/identity"
 	"estetica/internal/messaging"
+	"estetica/internal/payments"
 	"estetica/internal/platform/fault"
 	"estetica/internal/platform/pagination"
+	"estetica/internal/platform/paygateway/fake"
+	"estetica/internal/platform/paygateway/infinitepay"
 )
 
 type app struct {
@@ -33,6 +36,8 @@ type app struct {
 	clients      clients.Store
 	appointments appointments.Store
 	billing      billing.Store
+	payments     payments.Store
+	fakeGateway  *fake.Gateway
 	campaigns    campaigns.Store
 	messaging    messaging.Store
 	alerts       alerts.Store
@@ -55,21 +60,51 @@ func cursorKey() []byte {
 }
 
 func New(db *sql.DB, log *slog.Logger, secure bool) http.Handler {
+	appURL := os.Getenv("APP_URL")
+	if appURL == "" {
+		appURL = "http://localhost:8080"
+	}
+	allowFake := os.Getenv("APP_ENV") == "local"
+	var fakeGW *fake.Gateway
+	gateways := map[string]payments.Gateway{
+		payments.ProviderInfinitePay: infinitepay.NewClient("", nil),
+	}
+	if allowFake {
+		fakeGW = fake.NewGateway(appURL)
+		gateways[payments.ProviderFake] = fakeGW
+	}
+	var payKey []byte
+	if k, err := payments.ParseKey(os.Getenv("PAYMENTS_KEY")); err == nil {
+		payKey = k
+	}
+	apptStore := appointments.NewStore(db, time.Now)
+	billStore := billing.NewStore(db, time.Now)
 	a := app{
 		mediaSlots:   make(chan struct{}, 2),
 		db:           db,
 		store:        identity.NewStore(db),
 		catalog:      catalog.NewStore(db),
 		clients:      clients.NewStore(db),
-		appointments: appointments.NewStore(db, time.Now),
-		billing:      billing.NewStore(db, time.Now),
-		campaigns:    campaigns.NewStore(db, time.Now),
-		messaging:    messaging.NewStore(db, time.Now),
-		alerts:       alerts.NewStore(db, time.Now),
-		pager:        pagination.NewCodec(cursorKey(), time.Now),
-		secure:       secure,
-		slots:        make(chan bool, 4),
-		logger:       log,
+		appointments: apptStore,
+		billing:      billStore,
+		payments: payments.NewStore(payments.Config{
+			DB:           db,
+			Billing:      billStore,
+			Appointments: apptStore,
+			Key:          payKey,
+			Gateways:     gateways,
+			AppURL:       appURL,
+			AllowFake:    allowFake,
+			Now:          time.Now,
+		}),
+		fakeGateway: fakeGW,
+		campaigns:   campaigns.NewStore(db, time.Now),
+		messaging:   messaging.NewStore(db, time.Now),
+		alerts:      alerts.NewStore(db, time.Now),
+		pager:       pagination.NewCodec(cursorKey(), time.Now),
+		secure:      secure,
+		slots:       make(chan bool, 4),
+		logger:      log,
 	}
 	m := http.NewServeMux()
 	if os.Getenv("APP_ENV") == "local" && os.Getenv("CARE_LOCAL_MEMBERS") != "" {
@@ -188,6 +223,16 @@ func New(db *sql.DB, log *slog.Logger, secure bool) http.Handler {
 	m.HandleFunc("GET /sales/{id}", a.saleDetailPage)
 	m.HandleFunc("GET /sales/{id}/detail", a.saleDetailFragment)
 	m.HandleFunc("POST /installments/{id}/payments", a.installmentPay)
+	m.HandleFunc("POST /installments/{id}/charges", a.installmentChargeCreate)
+	m.HandleFunc("POST /appointments/{id}/charges", a.appointmentDepositChargeCreate)
+	m.HandleFunc("POST /charges/{id}/check", a.chargeCheck)
+	m.HandleFunc("POST /charges/{id}/cancel", a.chargeCancel)
+	m.HandleFunc("GET /settings/payments", a.paymentSettingsPage)
+	m.HandleFunc("POST /settings/payments", a.paymentSettingsSave)
+	m.HandleFunc("POST /webhooks/payments/{provider}/{id}/{token}", a.paymentWebhook)
+	m.HandleFunc("GET /payments/return/{id}", a.paymentReturnPage)
+	m.HandleFunc("GET /dev/fake-checkout/{order_nsu}", a.fakeCheckoutPage)
+	m.HandleFunc("POST /dev/fake-checkout/{order_nsu}", a.fakeCheckoutPage)
 	m.HandleFunc("POST /sales/{id}/adjustments", a.saleAdjust)
 	m.HandleFunc("POST /packages/{id}/consume", a.packageConsume)
 	m.HandleFunc("GET /campaigns", a.campaignsPage)

@@ -99,6 +99,55 @@
        hx-get="/appointments/{{.Appointment.ID}}/detail?section=reschedule"
        hx-target="#modal-dialog [data-dialog-body]" hx-swap="innerHTML">Reagendar horário</a>
   {{end}}
+  {{if .Roles.CanAccessFinance}}
+    <section class="stack stack--sm" aria-labelledby="deposit-heading">
+      <h3 id="deposit-heading">Sinal online</h3>
+      {{range .DepositCharges}}
+        <div class="cluster table-actions">
+          <span class="badge" data-state="{{chargeStatusState .Status}}">{{chargeStatusLabel .Status}} · {{moneyBRL .AmountCents}}{{if and (eq .Status "paid") .CaptureMethod}} · {{paymentMethodLabel .CaptureMethod}}{{end}}</span>
+          {{if eq .Status "pending"}}
+            {{if .CheckoutURL}}<a class="button button--sm button--quiet" href="{{.CheckoutURL}}" target="_blank" rel="noopener noreferrer">Abrir link</a>{{end}}
+            {{if .WhatsAppURL}}<a class="button button--sm button--quiet" href="{{.WhatsAppURL}}" target="_blank" rel="noopener noreferrer">Enviar no WhatsApp</a>{{end}}
+            <form method="post" action="/charges/{{.ID}}/check"
+                  hx-post="/charges/{{.ID}}/check"
+                  hx-target="#modal-dialog [data-dialog-body]"
+                  hx-swap="innerHTML">
+              <input type="hidden" name="appointment_id" value="{{$.Appointment.ID}}">
+              <input type="hidden" name="filter_view" value="{{$.AgendaView}}">
+              <input type="hidden" name="filter_date" value="{{$.AgendaDate}}">
+              <button class="button button--sm" type="submit">Verificar</button>
+            </form>
+            <form method="post" action="/charges/{{.ID}}/cancel"
+                  hx-post="/charges/{{.ID}}/cancel"
+                  hx-target="#modal-dialog [data-dialog-body]"
+                  hx-swap="innerHTML">
+              <input type="hidden" name="appointment_id" value="{{$.Appointment.ID}}">
+              <input type="hidden" name="filter_view" value="{{$.AgendaView}}">
+              <input type="hidden" name="filter_date" value="{{$.AgendaDate}}">
+              <button class="button button--sm button--quiet" type="submit">Cancelar link</button>
+            </form>
+          {{end}}
+        </div>
+      {{end}}
+      {{if and .OnlinePayConfigured (or (eq .Appointment.Status "scheduled") (eq .Appointment.Status "confirmed"))}}
+        <form class="form" method="post" action="/appointments/{{.Appointment.ID}}/charges"
+              hx-post="/appointments/{{.Appointment.ID}}/charges"
+              hx-target="#modal-dialog [data-dialog-body]"
+              hx-swap="innerHTML">
+          <input type="hidden" name="idempotency_key" value="{{.DepositIdempotencyKey}}">
+          <input type="hidden" name="filter_view" value="{{.AgendaView}}">
+          <input type="hidden" name="filter_date" value="{{.AgendaDate}}">
+          <input type="hidden" name="filter_professional_id" value="{{.AgendaProfID}}">
+          <div class="cluster table-actions">
+            <input name="amount" placeholder="50,00" required aria-label="Valor do sinal">
+            <button class="button button--sm" type="submit">{{if .OnlinePayCardEnabled}}Cobrar sinal (Pix / Cartão){{else}}Cobrar sinal (Pix){{end}}</button>
+          </div>
+        </form>
+      {{else if and (not .OnlinePayConfigured) (or (eq .Appointment.Status "scheduled") (eq .Appointment.Status "confirmed"))}}
+        <p><a href="/settings/payments">Configurar pagamentos online</a> para enviar link de sinal.</p>
+      {{end}}
+    </section>
+  {{end}}
   {{if .AppointmentEvents}}
     <a href="/appointments/{{.Appointment.ID}}?section=history"
        hx-get="/appointments/{{.Appointment.ID}}/detail?section=history"

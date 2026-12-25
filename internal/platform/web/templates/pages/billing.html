@@ -3,16 +3,17 @@
   <div class="page-header__titles">
     <h1>Financeiro</h1>
   </div>
-  {{if and .Professionals .CatalogItems .AgendaClients}}
-    <div class="page-header__actions">
+  <div class="page-header__actions cluster">
+    <a class="button button--quiet button--sm" href="/settings/payments">Pagamentos online</a>
+    {{if and .Professionals .CatalogItems .AgendaClients}}
       <a class="button button--primary button--sm"
          href="/sales/new?month={{.SaleFilter.Month}}&amp;professional_id={{.SaleFilter.ProfessionalID}}"
          data-focus-key="billing-add-btn"
          hx-get="/sales/new?month={{.SaleFilter.Month}}&amp;professional_id={{.SaleFilter.ProfessionalID}}"
          hx-target="#modal-dialog [data-dialog-body]"
          hx-swap="innerHTML">Registrar venda</a>
-    </div>
-  {{end}}
+    {{end}}
+  </div>
 </div>
 {{template "feedback" .}}
 {{template "billing-workspace" .}}

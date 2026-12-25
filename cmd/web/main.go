@@ -91,6 +91,12 @@ func run(ctx context.Context, logger *slog.Logger, args []string, input io.Reade
 			return fault.New(fault.CodeMFAKeyInvalid, "startup.config", 500, err)
 		}
 	}
+	if x := os.Getenv("PAYMENTS_KEY"); x != "" {
+		value, err := hex.DecodeString(x)
+		if err != nil || len(value) != 32 {
+			return fault.New(fault.CodePaymentKeyInvalid, "startup.config", 500, err)
+		}
+	}
 	addr := os.Getenv("HTTP_ADDR")
 	if addr == "" {
 		addr = "127.0.0.1:8080"
