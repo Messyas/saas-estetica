@@ -87,26 +87,60 @@ func randomHex(byteLen int) (string, error) {
 	return hex.EncodeToString(b), nil
 }
 
+// ProviderSettingsInput configures a clinic's payment provider.
+type ProviderSettingsInput struct {
+	Provider       string
+	Handle         string
+	APIKey         string
+	MerchantName   string
+	MerchantCity   string
+	Sandbox        bool
+	AllowedMethods []string
+	Active         bool
+}
+
 // UpsertProviderConfig saves or updates a clinic's payment provider settings.
 // When apiKey is empty on an existing provider row, the stored secret ciphertext is preserved.
 func (s Store) UpsertProviderConfig(ctx context.Context, clinicID, actorID int64, provider, rawHandle, apiKey string, allowedMethods []string, active bool) (ProviderConfig, error) {
+	return s.UpsertProviderSettings(ctx, clinicID, actorID, ProviderSettingsInput{
+		Provider:       provider,
+		Handle:         rawHandle,
+		APIKey:         apiKey,
+		AllowedMethods: allowedMethods,
+		Active:         active,
+	})
+}
+
+// UpsertProviderSettings saves or updates a clinic's payment provider settings including Pix/Asaas options.
+func (s Store) UpsertProviderSettings(ctx context.Context, clinicID, actorID int64, in ProviderSettingsInput) (ProviderConfig, error) {
 	const op = "payments.upsert_provider"
-	provider = strings.TrimSpace(provider)
+	provider := strings.TrimSpace(in.Provider)
 	if !ValidProvider(provider) || (provider == ProviderFake && !s.allowFake) {
 		return ProviderConfig{}, fault.New(fault.CodeInvalidForm, op, 400, nil)
 	}
-	handle, ok := NormalizeHandle(rawHandle)
+	handle, ok := NormalizeProviderHandle(provider, in.Handle)
 	if !ok {
 		return ProviderConfig{}, fault.New(fault.CodeInvalidForm, op, 400, nil)
+	}
+	allowedMethods := in.AllowedMethods
+	if provider == ProviderPixStatic {
+		allowedMethods = []string{MethodPix}
 	}
 	methods, ok := NormalizeAllowedMethods(allowedMethods)
 	if !ok {
 		return ProviderConfig{}, fault.New(fault.CodeInvalidForm, op, 400, nil)
 	}
-	apiKey = strings.TrimSpace(apiKey)
+	apiKey := strings.TrimSpace(in.APIKey)
 	if len(apiKey) > 512 {
 		return ProviderConfig{}, fault.New(fault.CodeInvalidForm, op, 400, nil)
 	}
+	merchantName := strings.TrimSpace(in.MerchantName)
+	merchantCity := strings.TrimSpace(in.MerchantCity)
+	if len(merchantName) > 60 || len(merchantCity) > 40 {
+		return ProviderConfig{}, fault.New(fault.CodeInvalidForm, op, 400, nil)
+	}
+	active := in.Active
+	sandbox := in.Sandbox && provider == ProviderAsaas
 
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -158,18 +192,21 @@ func (s Store) UpsertProviderConfig(ctx context.Context, clinicID, actorID int64
 	var outMethods pq.StringArray
 	err = tx.QueryRowContext(
 		ctx,
-		`INSERT INTO clinic_payment_providers(clinic_id, provider, active, account_handle, secret_ciphertext, secret_hint, allowed_methods, created_at, updated_at)
-		 VALUES($1,$2,$3,$4,$5,$6,$7,$8,$8)
+		`INSERT INTO clinic_payment_providers(clinic_id, provider, active, account_handle, secret_ciphertext, secret_hint, merchant_name, merchant_city, sandbox, allowed_methods, created_at, updated_at)
+		 VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11)
 		 ON CONFLICT (clinic_id, provider) DO UPDATE
 		 SET active = EXCLUDED.active,
 		     account_handle = EXCLUDED.account_handle,
 		     secret_ciphertext = EXCLUDED.secret_ciphertext,
 		     secret_hint = EXCLUDED.secret_hint,
+		     merchant_name = EXCLUDED.merchant_name,
+		     merchant_city = EXCLUDED.merchant_city,
+		     sandbox = EXCLUDED.sandbox,
 		     allowed_methods = EXCLUDED.allowed_methods,
 		     updated_at = EXCLUDED.updated_at
-		 RETURNING id, clinic_id, provider, active, account_handle, secret_hint, (octet_length(secret_ciphertext) > 0), allowed_methods, updated_at`,
-		clinicID, provider, active, handle, cipherBytes, hint, pq.Array(methods), now,
-	).Scan(&out.ID, &out.ClinicID, &out.Provider, &out.Active, &out.AccountHandle, &out.SecretHint, &out.HasSecret, &outMethods, &out.UpdatedAt)
+		 RETURNING id, clinic_id, provider, active, account_handle, secret_hint, (octet_length(secret_ciphertext) > 0), merchant_name, merchant_city, sandbox, allowed_methods, updated_at`,
+		clinicID, provider, active, handle, cipherBytes, hint, merchantName, merchantCity, sandbox, pq.Array(methods), now,
+	).Scan(&out.ID, &out.ClinicID, &out.Provider, &out.Active, &out.AccountHandle, &out.SecretHint, &out.HasSecret, &out.MerchantName, &out.MerchantCity, &out.Sandbox, &outMethods, &out.UpdatedAt)
 	if err != nil {
 		return ProviderConfig{}, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
 	}
@@ -200,13 +237,13 @@ func (s Store) GetActiveProviderConfig(ctx context.Context, clinicID int64) (Pro
 	var methods pq.StringArray
 	err := s.db.QueryRowContext(
 		ctx,
-		`SELECT id, clinic_id, provider, active, account_handle, secret_hint, (octet_length(secret_ciphertext) > 0), allowed_methods, updated_at
+		`SELECT id, clinic_id, provider, active, account_handle, secret_hint, (octet_length(secret_ciphertext) > 0), merchant_name, merchant_city, sandbox, allowed_methods, updated_at
 		 FROM clinic_payment_providers
 		 WHERE clinic_id=$1 AND active=true
 		 ORDER BY updated_at DESC, id DESC
 		 LIMIT 1`,
 		clinicID,
-	).Scan(&out.ID, &out.ClinicID, &out.Provider, &out.Active, &out.AccountHandle, &out.SecretHint, &out.HasSecret, &methods, &out.UpdatedAt)
+	).Scan(&out.ID, &out.ClinicID, &out.Provider, &out.Active, &out.AccountHandle, &out.SecretHint, &out.HasSecret, &out.MerchantName, &out.MerchantCity, &out.Sandbox, &methods, &out.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ProviderConfig{}, false, nil
 	}
@@ -221,6 +258,9 @@ type providerCredentials struct {
 	provider       string
 	handle         string
 	apiKey         string
+	merchantName   string
+	merchantCity   string
+	sandbox        bool
 	allowedMethods []string
 }
 
@@ -233,21 +273,21 @@ func (s Store) loadActiveCredentials(ctx context.Context, clinicID int64, provid
 	if providerFilter != "" {
 		err = s.db.QueryRowContext(
 			ctx,
-			`SELECT provider, account_handle, secret_ciphertext, allowed_methods
+			`SELECT provider, account_handle, secret_ciphertext, merchant_name, merchant_city, sandbox, allowed_methods
 			 FROM clinic_payment_providers
 			 WHERE clinic_id=$1 AND provider=$2`,
 			clinicID, providerFilter,
-		).Scan(&out.provider, &out.handle, &cipherBytes, &methods)
+		).Scan(&out.provider, &out.handle, &cipherBytes, &out.merchantName, &out.merchantCity, &out.sandbox, &methods)
 	} else {
 		err = s.db.QueryRowContext(
 			ctx,
-			`SELECT provider, account_handle, secret_ciphertext, allowed_methods
+			`SELECT provider, account_handle, secret_ciphertext, merchant_name, merchant_city, sandbox, allowed_methods
 			 FROM clinic_payment_providers
 			 WHERE clinic_id=$1 AND active=true
 			 ORDER BY updated_at DESC, id DESC
 			 LIMIT 1`,
 			clinicID,
-		).Scan(&out.provider, &out.handle, &cipherBytes, &methods)
+		).Scan(&out.provider, &out.handle, &cipherBytes, &out.merchantName, &out.merchantCity, &out.sandbox, &methods)
 	}
 	if errors.Is(err, sql.ErrNoRows) {
 		return providerCredentials{}, fault.New(fault.CodePaymentProviderNotConfigured, op, 409, nil)
@@ -279,7 +319,7 @@ func (s Store) resolveGateway(provider string) (Gateway, error) {
 }
 
 const chargeColumns = `id, clinic_id, COALESCE(sale_id, 0), COALESCE(installment_id, 0), COALESCE(appointment_id, 0),
-	provider, order_nsu, description, amount_cents, status, checkout_url, provider_slug, provider_transaction_nsu,
+	provider, order_nsu, description, amount_cents, status, checkout_url, pix_emv, provider_slug, provider_transaction_nsu,
 	capture_method, COALESCE(billing_payment_id, 0), expires_at, paid_at, last_checked_at, created_at, updated_at`
 
 func scanCharge(row interface{ Scan(...any) error }) (Charge, error) {
@@ -287,7 +327,7 @@ func scanCharge(row interface{ Scan(...any) error }) (Charge, error) {
 	var paidAt, lastChecked sql.NullTime
 	err := row.Scan(
 		&c.ID, &c.ClinicID, &c.SaleID, &c.InstallmentID, &c.AppointmentID,
-		&c.Provider, &c.OrderNSU, &c.Description, &c.AmountCents, &c.Status, &c.CheckoutURL,
+		&c.Provider, &c.OrderNSU, &c.Description, &c.AmountCents, &c.Status, &c.CheckoutURL, &c.PixEMV,
 		&c.ProviderSlug, &c.ProviderTransactionNSU, &c.CaptureMethod, &c.BillingPaymentID,
 		&c.ExpiresAt, &paidAt, &lastChecked, &c.CreatedAt, &c.UpdatedAt,
 	)
@@ -539,6 +579,9 @@ func (s Store) createChargeWithGateway(
 	res, gwErr := gw.CreateLink(ctx, CreateLinkInput{
 		Handle:         creds.handle,
 		APIKey:         creds.apiKey,
+		MerchantName:   creds.merchantName,
+		MerchantCity:   creds.merchantCity,
+		Sandbox:        creds.sandbox,
 		OrderNSU:       orderNSU,
 		Description:    description,
 		AmountCents:    amountCents,
@@ -554,8 +597,8 @@ func (s Store) createChargeWithGateway(
 
 	if _, err := s.db.ExecContext(
 		ctx,
-		`UPDATE payment_charges SET checkout_url=$2, provider_slug=$3, updated_at=$4 WHERE id=$1`,
-		chargeID, strings.TrimSpace(res.CheckoutURL), strings.TrimSpace(res.Slug), s.now().UTC(),
+		`UPDATE payment_charges SET checkout_url=$2, pix_emv=$3, provider_slug=$4, updated_at=$5 WHERE id=$1`,
+		chargeID, strings.TrimSpace(res.CheckoutURL), strings.TrimSpace(res.PixEMV), strings.TrimSpace(res.Slug), s.now().UTC(),
 	); err != nil {
 		return Charge{}, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
 	}
@@ -638,12 +681,12 @@ func (s Store) GetChargePublicStatus(ctx context.Context, chargeID int64) (Publi
 	var paidAt sql.NullTime
 	err := s.db.QueryRowContext(
 		ctx,
-		`SELECT p.id, c.name, p.provider, p.status, p.amount_cents, p.capture_method, p.paid_at
+		`SELECT p.id, c.name, p.provider, p.status, p.amount_cents, p.capture_method, p.pix_emv, p.paid_at
 		 FROM payment_charges p
 		 JOIN clinics c ON c.id = p.clinic_id
 		 WHERE p.id=$1`,
 		chargeID,
-	).Scan(&out.ID, &out.ClinicName, &out.Provider, &out.Status, &out.AmountCents, &out.CaptureMethod, &paidAt)
+	).Scan(&out.ID, &out.ClinicName, &out.Provider, &out.Status, &out.AmountCents, &out.CaptureMethod, &out.PixEMV, &paidAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return PublicChargeStatus{}, fault.New(fault.CodeResourceNotFound, op, 404, nil)
 	}
@@ -738,7 +781,7 @@ func (s Store) VerifyAndSettle(ctx context.Context, chargeID int64, rawToken str
 		chargeID,
 	).Scan(
 		&charge.ID, &charge.ClinicID, &charge.SaleID, &charge.InstallmentID, &charge.AppointmentID,
-		&charge.Provider, &charge.OrderNSU, &charge.Description, &charge.AmountCents, &charge.Status, &charge.CheckoutURL,
+		&charge.Provider, &charge.OrderNSU, &charge.Description, &charge.AmountCents, &charge.Status, &charge.CheckoutURL, &charge.PixEMV,
 		&charge.ProviderSlug, &charge.ProviderTransactionNSU, &charge.CaptureMethod, &charge.BillingPaymentID,
 		&charge.ExpiresAt, &paidAt, &lastChecked, &charge.CreatedAt, &charge.UpdatedAt, &tokenHash,
 	)
@@ -791,6 +834,7 @@ func (s Store) VerifyAndSettle(ctx context.Context, chargeID int64, rawToken str
 	res, err := gw.CheckPayment(ctx, CheckPaymentInput{
 		Handle:         creds.handle,
 		APIKey:         creds.apiKey,
+		Sandbox:        creds.sandbox,
 		OrderNSU:       charge.OrderNSU,
 		TransactionNSU: checkTxNSU,
 		Slug:           checkSlug,
@@ -951,7 +995,7 @@ func (s Store) ReconcilePendingBatch(ctx context.Context, batchLimit int, minAge
 	rows, err := s.db.QueryContext(
 		ctx,
 		`SELECT id FROM payment_charges
-		 WHERE status='pending' AND created_at <= $1 AND (last_checked_at IS NULL OR last_checked_at <= $1)
+		 WHERE status='pending' AND provider<>'pix_static' AND created_at <= $1 AND (last_checked_at IS NULL OR last_checked_at <= $1)
 		 ORDER BY COALESCE(last_checked_at, created_at) ASC, id ASC
 		 LIMIT $2`,
 		cutoff, batchLimit,

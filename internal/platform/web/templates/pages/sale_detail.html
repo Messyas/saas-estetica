@@ -94,28 +94,45 @@
                       </div>
                     </form>
                     {{if eq $charge.Status "pending"}}
-                      <div class="cluster table-actions">
-                        <span class="badge" data-state="waiting">{{chargeStatusLabel $charge.Status}} · {{moneyBRL $charge.AmountCents}}</span>
-                        {{if $charge.CheckoutURL}}<a class="button button--sm button--quiet" href="{{$charge.CheckoutURL}}" target="_blank" rel="noopener noreferrer">Abrir link</a><button type="button" class="button button--sm button--quiet" data-copy-text="{{$charge.CheckoutURL}}" data-copy-label="Link de pagamento copiado.">Copiar link</button>{{end}}
-                        {{if $charge.WhatsAppURL}}<a class="button button--sm button--quiet" href="{{$charge.WhatsAppURL}}" target="_blank" rel="noopener noreferrer">Enviar no WhatsApp</a>{{end}}
-                        <form method="post" action="/charges/{{$charge.ID}}/check"
-                              hx-post="/charges/{{$charge.ID}}/check"
-                              hx-target="#modal-dialog [data-dialog-body]"
-                              hx-swap="innerHTML">
-                          <input type="hidden" name="sale_id" value="{{$.Sale.ID}}">
-                          <input type="hidden" name="filter_month" value="{{$.SaleFilter.Month}}">
-                          <input type="hidden" name="filter_professional_id" value="{{$.SaleFilter.ProfessionalID}}">
-                          <button class="button button--sm" type="submit">Verificar</button>
-                        </form>
-                        <form method="post" action="/charges/{{$charge.ID}}/cancel"
-                              hx-post="/charges/{{$charge.ID}}/cancel"
-                              hx-target="#modal-dialog [data-dialog-body]"
-                              hx-swap="innerHTML">
-                          <input type="hidden" name="sale_id" value="{{$.Sale.ID}}">
-                          <input type="hidden" name="filter_month" value="{{$.SaleFilter.Month}}">
-                          <input type="hidden" name="filter_professional_id" value="{{$.SaleFilter.ProfessionalID}}">
-                          <button class="button button--sm button--quiet" type="submit">Cancelar link</button>
-                        </form>
+                      <div class="stack stack--sm">
+                        {{if $charge.PixEMV}}
+                          <div class="cluster">
+                            <img src="{{$charge.QRCodeURL}}" alt="QR Code Pix" width="128" height="128">
+                            <div class="stack stack--sm">
+                              <span class="badge" data-state="waiting">{{chargeStatusLabel $charge.Status}} · {{moneyBRL $charge.AmountCents}}</span>
+                              <div class="cluster table-actions">
+                                <button type="button" class="button button--sm button--primary" data-copy-text="{{$charge.PixEMV}}" data-copy-label="Pix Copia e Cola copiado.">Copiar Pix</button>
+                                {{if $charge.WhatsAppURL}}<a class="button button--sm button--quiet" href="{{$charge.WhatsAppURL}}" target="_blank" rel="noopener noreferrer">Enviar no WhatsApp</a>{{end}}
+                                <a class="button button--sm button--quiet" href="{{$charge.CheckoutURL}}" target="_blank" rel="noopener noreferrer">Abrir tela</a>
+                              </div>
+                            </div>
+                          </div>
+                        {{end}}
+                        <div class="cluster table-actions">
+                          {{if not $charge.PixEMV}}
+                            <span class="badge" data-state="waiting">{{chargeStatusLabel $charge.Status}} · {{moneyBRL $charge.AmountCents}}</span>
+                            {{if $charge.CheckoutURL}}<a class="button button--sm button--quiet" href="{{$charge.CheckoutURL}}" target="_blank" rel="noopener noreferrer">Abrir link</a><button type="button" class="button button--sm button--quiet" data-copy-text="{{$charge.CheckoutURL}}" data-copy-label="Link de pagamento copiado.">Copiar link</button>{{end}}
+                            {{if $charge.WhatsAppURL}}<a class="button button--sm button--quiet" href="{{$charge.WhatsAppURL}}" target="_blank" rel="noopener noreferrer">Enviar no WhatsApp</a>{{end}}
+                            <form method="post" action="/charges/{{$charge.ID}}/check"
+                                  hx-post="/charges/{{$charge.ID}}/check"
+                                  hx-target="#modal-dialog [data-dialog-body]"
+                                  hx-swap="innerHTML">
+                              <input type="hidden" name="sale_id" value="{{$.Sale.ID}}">
+                              <input type="hidden" name="filter_month" value="{{$.SaleFilter.Month}}">
+                              <input type="hidden" name="filter_professional_id" value="{{$.SaleFilter.ProfessionalID}}">
+                              <button class="button button--sm" type="submit">Verificar</button>
+                            </form>
+                          {{end}}
+                          <form method="post" action="/charges/{{$charge.ID}}/cancel"
+                                hx-post="/charges/{{$charge.ID}}/cancel"
+                                hx-target="#modal-dialog [data-dialog-body]"
+                                hx-swap="innerHTML">
+                            <input type="hidden" name="sale_id" value="{{$.Sale.ID}}">
+                            <input type="hidden" name="filter_month" value="{{$.SaleFilter.Month}}">
+                            <input type="hidden" name="filter_professional_id" value="{{$.SaleFilter.ProfessionalID}}">
+                            <button class="button button--sm button--quiet" type="submit">Cancelar link</button>
+                          </form>
+                        </div>
                       </div>
                     {{else if $.OnlinePayConfigured}}
                       <form method="post" action="/installments/{{.ID}}/charges"

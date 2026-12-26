@@ -17,6 +17,7 @@ import (
 	"estetica/internal/messaging"
 	"estetica/internal/payments"
 	"estetica/internal/platform/fault"
+	qrcode "github.com/skip2/go-qrcode"
 )
 
 // ChargeView adapts payments.Charge for template rendering without exposing internal tokens.
@@ -30,6 +31,8 @@ type ChargeView struct {
 	AmountCents   int64
 	CaptureMethod string
 	CheckoutURL   string
+	PixEMV        string
+	QRCodeURL     string
 	WhatsAppURL   string
 	ExpiresLabel  string
 	PaidLabel     string
@@ -82,6 +85,10 @@ func providerLabel(provider string) string {
 	switch provider {
 	case payments.ProviderInfinitePay:
 		return "InfinitePay"
+	case payments.ProviderAsaas:
+		return "Asaas"
+	case payments.ProviderPixStatic:
+		return "Pix estático"
 	case payments.ProviderFake:
 		return "Simulador local"
 	default:
@@ -101,15 +108,26 @@ func (a *app) buildChargeView(c payments.Charge, tz, clientName, clientPhone str
 		AmountCents:   c.AmountCents,
 		CaptureMethod: c.CaptureMethod,
 		CheckoutURL:   c.CheckoutURL,
+		PixEMV:        c.PixEMV,
 		ExpiresLabel:  c.ExpiresAt.In(loc).Format("02/01/2006 15:04"),
+	}
+	if c.PixEMV != "" {
+		cv.QRCodeURL = "/payments/charges/" + strconv.FormatInt(c.ID, 10) + "/qr.png"
 	}
 	if !c.PaidAt.IsZero() {
 		cv.PaidLabel = c.PaidAt.In(loc).Format("02/01/2006 15:04")
 	}
-	if c.Status == payments.StatusPending && c.CheckoutURL != "" && strings.TrimSpace(clientPhone) != "" {
-		msg := fmt.Sprintf("Oi, %s! Segue o link para pagamento de %s (%s): %s", clientName, catalog.FormatMoneyBRL(c.AmountCents), c.Description, c.CheckoutURL)
-		if u, err := messaging.BuildWhatsAppURL(clientPhone, msg); err == nil {
-			cv.WhatsAppURL = u
+	if c.Status == payments.StatusPending && strings.TrimSpace(clientPhone) != "" {
+		var msg string
+		if c.PixEMV != "" {
+			msg = fmt.Sprintf("Oi, %s! Segue o Pix Copia e Cola de %s (%s): %s", clientName, catalog.FormatMoneyBRL(c.AmountCents), c.Description, c.PixEMV)
+		} else if c.CheckoutURL != "" {
+			msg = fmt.Sprintf("Oi, %s! Segue o link para pagamento de %s (%s): %s", clientName, catalog.FormatMoneyBRL(c.AmountCents), c.Description, c.CheckoutURL)
+		}
+		if msg != "" {
+			if u, err := messaging.BuildWhatsAppURL(clientPhone, msg); err == nil {
+				cv.WhatsAppURL = u
+			}
 		}
 	}
 	return cv
@@ -186,8 +204,20 @@ func (a *app) paymentSettingsSave(w http.ResponseWriter, r *http.Request) {
 		methods = []string{payments.MethodPix}
 	}
 	active := r.PostForm.Get("active") != "0"
+	merchantName := strings.TrimSpace(r.PostForm.Get("merchant_name"))
+	merchantCity := strings.TrimSpace(r.PostForm.Get("merchant_city"))
+	sandbox := r.PostForm.Get("sandbox") == "1"
 
-	if _, err := a.payments.UpsertProviderConfig(r.Context(), account.ClinicID, account.AccountID, provider, handle, apiKey, methods, active); err != nil {
+	if _, err := a.payments.UpsertProviderSettings(r.Context(), account.ClinicID, account.AccountID, payments.ProviderSettingsInput{
+		Provider:       provider,
+		Handle:         handle,
+		APIKey:         apiKey,
+		MerchantName:   merchantName,
+		MerchantCity:   merchantCity,
+		Sandbox:        sandbox,
+		AllowedMethods: methods,
+		Active:         active,
+	}); err != nil {
 		v, vErr := a.paymentSettingsView(r, account)
 		if vErr != nil {
 			unavailable(w, fault.CodeDatabaseQueryFailed, "payments.settings_save", vErr)
@@ -547,6 +577,29 @@ func (a *app) paymentReturnPage(w http.ResponseWriter, r *http.Request) {
 		PaymentReturn: &status,
 	}
 	render(w, http.StatusOK, v)
+}
+
+func (a *app) chargeQRCodePNG(w http.ResponseWriter, r *http.Request) {
+	chargeID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || chargeID <= 0 {
+		reject(w, fault.CodeResourceNotFound, "payments.qr_code", http.StatusNotFound)
+		return
+	}
+	status, err := a.payments.GetChargePublicStatus(r.Context(), chargeID)
+	if err != nil || strings.TrimSpace(status.PixEMV) == "" {
+		reject(w, fault.CodeResourceNotFound, "payments.qr_code", http.StatusNotFound)
+		return
+	}
+	png, err := qrcode.Encode(status.PixEMV, qrcode.Medium, 256)
+	if err != nil {
+		unavailable(w, fault.CodePaymentProviderUnavailable, "payments.qr_code", err)
+		return
+	}
+	w.Header().Set("Content-Type", "image/png")
+	w.Header().Set("Cache-Control", "private, no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(png)
 }
 
 func (a *app) fakeCheckoutPage(w http.ResponseWriter, r *http.Request) {

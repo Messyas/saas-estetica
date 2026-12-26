@@ -18,6 +18,7 @@ require (
 	github.com/boombuler/barcode v1.0.1 // indirect
 	github.com/ebitengine/purego v0.10.1 // indirect
 	github.com/go-jose/go-jose/v4 v4.1.8 // indirect
+	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e // indirect
 	github.com/tetratelabs/wazero v1.12.0 // indirect
 	golang.org/x/image v0.49.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect

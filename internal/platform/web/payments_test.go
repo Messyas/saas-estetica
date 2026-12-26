@@ -223,3 +223,108 @@ func TestFakeCheckoutLocalEndToEnd(t *testing.T) {
 		t.Fatalf("expected installment settled via 1 pix payment, got payments=%+v open=%d", after.Payments, after.Installments[0].OpenCents())
 	}
 }
+
+func TestStaticPixQRCodeAndAsaasSettingsHTTP(t *testing.T) {
+	keyBytes := make([]byte, 32)
+	if _, err := rand.Read(keyBytes); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PAYMENTS_KEY", hex.EncodeToString(keyBytes))
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("APP_URL", "https://estudio.example")
+
+	db, store, _ := openWebTestDB(t, "studio_web_payments_v2")
+	h := New(db, slog.New(slog.NewJSONHandler(io.Discard, nil)), false)
+
+	ctx := context.Background()
+	const pass = "uma-frase-longa-unica"
+	if err := store.Create(ctx, "Estúdio Aurora", "owner-v2@example.test", pass); err != nil {
+		t.Fatal(err)
+	}
+	cOwner := loginCookie(t, h, "owner-v2@example.test", pass)
+	sumOwner, err := store.Account(ctx, identity.Digest(cOwner.Value))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Save static Pix provider without API key.
+	if w := webReq(h, "POST", "/settings/payments", url.Values{
+		"provider":       {"pix_static"},
+		"account_handle": {"clinica@exemplo.com.br"},
+		"merchant_name":  {"Estúdio Aurora"},
+		"merchant_city":  {"São Paulo"},
+		"methods":        {"pix_only"},
+		"active":         {"1"},
+	}, cOwner, false); w.Code != http.StatusSeeOther {
+		t.Fatalf("save pix_static: %d %s", w.Code, w.Body.String())
+	}
+
+	profID, _ := catalog.NewStore(db).CreateProfessional(ctx, sumOwner.ClinicID, sumOwner.AccountID, "Dra. Bia", 0)
+	svcID, _ := catalog.NewStore(db).CreateItem(ctx, sumOwner.ClinicID, sumOwner.AccountID, catalog.ItemInput{
+		Kind: catalog.KindService, Name: "Limpeza", PriceCents: 12000, DurationMinutes: 50,
+	})
+	const clientName = "Cliente Sigilosa Pix"
+	clientID, _ := clients.NewStore(db).Create(ctx, sumOwner.ClinicID, sumOwner.AccountID, clients.Input{
+		Name: clientName, Phone: "+5511999990000",
+	})
+	billStore := billing.NewStore(db, time.Now)
+	saleID, err := billStore.CreateAndConfirmSale(ctx, sumOwner.ClinicID, sumOwner.AccountID, billing.CreateSaleInput{
+		ClientID: clientID, ProfessionalID: profID,
+		Items:        []billing.SaleItemInput{{CatalogItemID: svcID, Quantity: 1}},
+		Installments: 1, FirstDueOn: time.Now().Format("2006-01-02"), IdempotencyKey: "pix-static-sale-1",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	det, _ := billStore.GetDetail(ctx, sumOwner.ClinicID, saleID)
+	instID := det.Installments[0].ID
+	idemKey, _ := newIdempotencyKey()
+	if w := webReq(h, "POST", "/installments/"+strconv.FormatInt(instID, 10)+"/charges", url.Values{
+		"idempotency_key": {idemKey}, "sale_id": {strconv.FormatInt(saleID, 10)},
+	}, cOwner, false); w.Code != http.StatusSeeOther {
+		t.Fatalf("create static pix charge: %d %s", w.Code, w.Body.String())
+	}
+
+	var chargeID int64
+	var pixEMV string
+	if err := db.QueryRowContext(ctx, `SELECT id, pix_emv FROM payment_charges WHERE clinic_id=$1 AND installment_id=$2`, sumOwner.ClinicID, instID).Scan(&chargeID, &pixEMV); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(pixEMV, "000201") || !strings.Contains(pixEMV, "clinica@exemplo.com.br") {
+		t.Fatalf("unexpected pix_emv: %q", pixEMV)
+	}
+
+	// QR code endpoint returns valid PNG.
+	wQR := webReq(h, "GET", "/payments/charges/"+strconv.FormatInt(chargeID, 10)+"/qr.png", nil, nil, false)
+	if wQR.Code != http.StatusOK || wQR.Header().Get("Content-Type") != "image/png" || len(wQR.Body.Bytes()) < 100 {
+		t.Fatalf("expected valid PNG QR code, got code=%d ct=%q len=%d", wQR.Code, wQR.Header().Get("Content-Type"), len(wQR.Body.Bytes()))
+	}
+
+	// Public return page displays QR + Copy Pix without leaking client PII.
+	wRet := webReq(h, "GET", "/payments/return/"+strconv.FormatInt(chargeID, 10), nil, nil, false)
+	retBody := wRet.Body.String()
+	if wRet.Code != http.StatusOK || !strings.Contains(retBody, "/qr.png") || !strings.Contains(retBody, "Copiar código Pix") {
+		t.Fatalf("expected QR + Copy Pix on return page, got %d", wRet.Code)
+	}
+	if strings.Contains(retBody, clientName) {
+		t.Fatal("return page leaked client name")
+	}
+
+	// Save Asaas sandbox provider and confirm API key is redacted in rendered form.
+	const asaasSecret = "$aact_very_secret_key_9988"
+	if w := webReq(h, "POST", "/settings/payments", url.Values{
+		"provider":       {"asaas"},
+		"account_handle": {"estudio-asaas"},
+		"api_key":        {asaasSecret},
+		"sandbox":        {"1"},
+		"methods":        {"pix_and_card"},
+		"active":         {"1"},
+	}, cOwner, false); w.Code != http.StatusSeeOther {
+		t.Fatalf("save asaas sandbox: %d %s", w.Code, w.Body.String())
+	}
+	wSet := webReq(h, "GET", "/settings/payments", nil, cOwner, true)
+	setBody := wSet.Body.String()
+	if wSet.Code != http.StatusOK || !strings.Contains(setBody, "9988") || strings.Contains(setBody, asaasSecret) {
+		t.Fatalf("expected Asaas hint saved without leaking plaintext key, got %d", wSet.Code)
+	}
+}

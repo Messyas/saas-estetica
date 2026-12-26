@@ -12,6 +12,8 @@ import (
 
 const (
 	ProviderInfinitePay = "infinitepay"
+	ProviderAsaas       = "asaas"
+	ProviderPixStatic   = "pix_static"
 	ProviderFake        = "fake"
 
 	MethodPix        = "pix"
@@ -38,6 +40,9 @@ type ProviderConfig struct {
 	AccountHandle  string
 	SecretHint     string
 	HasSecret      bool
+	MerchantName   string
+	MerchantCity   string
+	Sandbox        bool
 	AllowedMethods []string
 	UpdatedAt      time.Time
 }
@@ -60,6 +65,7 @@ type Charge struct {
 	AmountCents            int64
 	Status                 string
 	CheckoutURL            string
+	PixEMV                 string
 	ProviderSlug           string
 	ProviderTransactionNSU string
 	CaptureMethod          string
@@ -79,6 +85,7 @@ type PublicChargeStatus struct {
 	Status        string
 	AmountCents   int64
 	CaptureMethod string
+	PixEMV        string
 	PaidAt        time.Time
 }
 
@@ -100,7 +107,37 @@ type CreateAppointmentDepositInput struct {
 
 // ValidProvider checks supported provider identifiers.
 func ValidProvider(provider string) bool {
-	return provider == ProviderInfinitePay || provider == ProviderFake
+	switch provider {
+	case ProviderInfinitePay, ProviderAsaas, ProviderPixStatic, ProviderFake:
+		return true
+	default:
+		return false
+	}
+}
+
+// NormalizeProviderHandle validates the account identifier according to provider rules.
+func NormalizeProviderHandle(provider, raw string) (string, bool) {
+	switch provider {
+	case ProviderPixStatic:
+		k := strings.TrimSpace(raw)
+		if k == "" || len(k) > 77 {
+			return "", false
+		}
+		for _, r := range k {
+			if r < 0x20 || r > 0x7E {
+				return "", false
+			}
+		}
+		return k, true
+	case ProviderAsaas:
+		k := strings.TrimSpace(raw)
+		if k == "" {
+			return "asaas", true
+		}
+		return k, len(k) <= 64
+	default:
+		return NormalizeHandle(raw)
+	}
 }
 
 // NormalizeHandle strips leading '$' and whitespace and validates the InfiniteTag format.
@@ -165,4 +202,3 @@ func hashDepositCharge(appointmentID, amountCents int64, description string) str
 	fmt.Fprintf(h, "appt_deposit|%d|%d|%s", appointmentID, amountCents, strings.TrimSpace(description))
 	return hex.EncodeToString(h.Sum(nil))
 }
-

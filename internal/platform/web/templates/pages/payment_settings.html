@@ -17,44 +17,50 @@
         hx-post="/settings/payments"
         hx-target="#modal-dialog [data-dialog-body]"
         hx-swap="innerHTML">
-    {{if .PaymentAllowFake}}
-      <div class="form-grid">
-        <label class="field">Provedor
-          <select name="provider">
-            <option value="infinitepay" {{if or (not .OnlinePayConfigured) (eq .PaymentProvider.Provider "infinitepay")}}selected{{end}}>InfinitePay (Pix e Cartão)</option>
-            <option value="fake" {{if eq .PaymentProvider.Provider "fake"}}selected{{end}}>Simulador local (desenvolvimento)</option>
-          </select>
-        </label>
-        <label class="field">Status
-          <select name="active">
-            <option value="1" {{if or (not .OnlinePayConfigured) .PaymentProvider.Active}}selected{{end}}>Ativo</option>
-            <option value="0" {{if and .OnlinePayConfigured (not .PaymentProvider.Active)}}selected{{end}}>Desativado</option>
-          </select>
-        </label>
-      </div>
-      <label class="field">InfiniteTag (handle sem $)
-        <input name="account_handle" value="{{.PaymentProvider.AccountHandle}}" placeholder="minha-clinica" required minlength="2" maxlength="64">
+    <div class="form-grid">
+      <label class="field">Provedor
+        <select name="provider">
+          <option value="infinitepay" {{if or (not .OnlinePayConfigured) (eq .PaymentProvider.Provider "infinitepay")}}selected{{end}}>InfinitePay (Pix e Cartão)</option>
+          <option value="asaas" {{if eq .PaymentProvider.Provider "asaas"}}selected{{end}}>Asaas (Pix e Cartão)</option>
+          <option value="pix_static" {{if eq .PaymentProvider.Provider "pix_static"}}selected{{end}}>Pix estático (QR Code sem PSP)</option>
+          {{if .PaymentAllowFake}}<option value="fake" {{if eq .PaymentProvider.Provider "fake"}}selected{{end}}>Simulador local (desenvolvimento)</option>{{end}}
+        </select>
       </label>
-    {{else}}
-      <input type="hidden" name="provider" value="infinitepay">
-      <div class="form-grid">
-        <label class="field">InfiniteTag (handle sem $)
-          <input name="account_handle" value="{{.PaymentProvider.AccountHandle}}" placeholder="minha-clinica" required minlength="2" maxlength="64">
-        </label>
-        <label class="field">Status
-          <select name="active">
-            <option value="1" {{if or (not .OnlinePayConfigured) .PaymentProvider.Active}}selected{{end}}>Ativo</option>
-            <option value="0" {{if and .OnlinePayConfigured (not .PaymentProvider.Active)}}selected{{end}}>Desativado</option>
-          </select>
-        </label>
-      </div>
-      <p class="field__help">Provedor: InfinitePay (Checkout Integrado — o dinheiro cai direto na conta da clínica).</p>
-    {{end}}
+      <label class="field">Status
+        <select name="active">
+          <option value="1" {{if or (not .OnlinePayConfigured) .PaymentProvider.Active}}selected{{end}}>Ativo</option>
+          <option value="0" {{if and .OnlinePayConfigured (not .PaymentProvider.Active)}}selected{{end}}>Desativado</option>
+        </select>
+      </label>
+    </div>
     <label class="field">
-      <span>API Key (inchk_...)</span>
-      <input name="api_key" type="password" autocomplete="new-password" placeholder="{{if .PaymentProvider.HasSecret}}Deixe em branco para manter a chave atual{{else}}Cole sua chave gerada no app InfinitePay{{end}}">
-      {{if .PaymentProvider.HasSecret}}<span class="field__help">Chave salva (final {{.PaymentProvider.SecretHint}}). Deixe em branco para manter.</span>{{end}}
+      <span>Identificador (InfiniteTag sem $, ou Chave Pix no modo estático)</span>
+      <input name="account_handle" value="{{.PaymentProvider.AccountHandle}}" placeholder="minha-clinica ou chave@pix.com.br" required maxlength="77">
     </label>
+    <div class="form-grid">
+      <label class="field">
+        <span>Nome do recebedor (Pix estático)</span>
+        <input name="merchant_name" value="{{.PaymentProvider.MerchantName}}" placeholder="Estúdio Aurora" maxlength="60">
+      </label>
+      <label class="field">
+        <span>Cidade (Pix estático)</span>
+        <input name="merchant_city" value="{{.PaymentProvider.MerchantCity}}" placeholder="São Paulo" maxlength="40">
+      </label>
+    </div>
+    <div class="form-grid">
+      <label class="field">
+        <span>API Key (InfinitePay / Asaas)</span>
+        <input name="api_key" type="password" autocomplete="new-password" placeholder="{{if .PaymentProvider.HasSecret}}Deixe em branco para manter a chave atual{{else}}Cole sua chave gerada no app do provedor{{end}}">
+        {{if .PaymentProvider.HasSecret}}<span class="field__help">Chave salva (final {{.PaymentProvider.SecretHint}}). Deixe em branco para manter.</span>{{end}}
+      </label>
+      <label class="field">
+        <span>Ambiente Asaas</span>
+        <select name="sandbox">
+          <option value="0" {{if not .PaymentProvider.Sandbox}}selected{{end}}>Produção</option>
+          <option value="1" {{if .PaymentProvider.Sandbox}}selected{{end}}>Sandbox (testes)</option>
+        </select>
+      </label>
+    </div>
     <fieldset class="choice-group">
       <legend class="choice-group__legend">Formas aceitas no link</legend>
       <div class="choice-cards">
@@ -62,25 +68,24 @@
           <input type="radio" name="methods" value="pix_and_card" {{if or (not .OnlinePayConfigured) .OnlinePayCardEnabled}}checked{{end}}>
           <span class="choice-card__body">
             <span class="choice-card__title">Pix e Cartão</span>
-            <span class="choice-card__desc">Pix com taxa zero e cartão de crédito em até 12x na InfinitePay.</span>
+            <span class="choice-card__desc">Pix e cartão de crédito (InfinitePay ou Asaas).</span>
           </span>
         </label>
         <label class="choice-card">
           <input type="radio" name="methods" value="pix_only" {{if and .OnlinePayConfigured (not .OnlinePayCardEnabled)}}checked{{end}}>
           <span class="choice-card__body">
             <span class="choice-card__title">Somente Pix</span>
-            <span class="choice-card__desc">Gera links aceitando apenas Pix com taxa zero.</span>
+            <span class="choice-card__desc">Gera cobranças apenas em Pix (obrigatório no Pix estático).</span>
           </span>
         </label>
       </div>
     </fieldset>
     <details class="disclosure">
-      <summary>Como funciona o pagamento online</summary>
+      <summary>Como funciona cada provedor</summary>
       <ul>
-        <li>Em qualquer parcela em aberto ou no detalhe de um agendamento, clique em gerar link de pagamento.</li>
-        <li>Envie o link por WhatsApp ou copie para a cliente.</li>
-        <li>Ao receber o aviso, o sistema confirma diretamente em <code>/payment_check</code> antes de dar baixa ou confirmar o sinal.</li>
-        <li>Os lançamentos manuais (dinheiro, maquininha externa, transferência) continuam funcionando normalmente.</li>
+        <li><strong>InfinitePay:</strong> checkout hospedado com Pix taxa zero e cartão, confirmado via <code>/payment_check</code>.</li>
+        <li><strong>Asaas:</strong> links de pagamento v3 com suporte a Produção e Sandbox.</li>
+        <li><strong>Pix estático:</strong> gera QR Code e Copia e Cola EMV direto na tela sem PSP (a baixa continua manual).</li>
       </ul>
     </details>
     <div class="dialog__footer">

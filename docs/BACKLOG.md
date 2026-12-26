@@ -31,9 +31,9 @@ Módulos afetados: `internal/payments`, `internal/platform/paygateway`, `interna
 
 | ID | Entrega | Critério de aceite / encaixe no monólito | Status |
 |---|---|---|---|
-| **BL-08** | **Pix estático direto na tela (sem PSP)** | Cadastrar chave Pix da clínica e gerar QR Code + Copia e Cola EMV (`fonini/go-pix` + `skip2/go-qrcode`, licença MIT) para quem ainda não usa InfinitePay/PSP, mantendo baixa manual. | `[ ]` |
+| **BL-08** | **Pix estático direto na tela (sem PSP)** | Payload EMV BRCode + CRC16-CCITT puro em `internal/payments/brcode.go`, QR Code PNG via `github.com/skip2/go-qrcode` (MIT), rota `/payments/charges/{id}/qr.png` e botão Copia e Cola na parcela, sinal e tela pública (baixa manual). | `[x]` |
 | **BL-09** | **Abatimento automático de sinal na venda** | Ao abrir `/sales/new?appointment_id=...`, soma sinais pagos via `payments.SumPaidDepositsByAppointment` e pré-preenche o abatimento com aviso claro no formulário de venda. | `[x]` |
-| **BL-10** | **Segundo adaptador PSP opcional** | Implementar adaptador Asaas ou Efí Bank atrás da mesma interface `payments.Gateway` em `internal/platform/paygateway/`, com zero mudança em `internal/billing`. | `[ ]` |
+| **BL-10** | **Segundo adaptador PSP opcional** | Adaptador **Asaas REST v3** (`internal/platform/paygateway/asaas`) com suporte a Produção e Sandbox atrás da mesma interface `payments.Gateway`, sem nenhuma alteração em `internal/billing`. | `[x]` |
 
 ---
 

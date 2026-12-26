@@ -13,6 +13,13 @@
     <p>Este link de pagamento foi cancelado. Fale com a clínica se precisar de um novo link.</p>
   {{else if eq .PaymentReturn.Status "expired"}}
     <p>Este link de pagamento expirou. Solicite um novo link para a clínica.</p>
+  {{else if .PaymentReturn.PixEMV}}
+    <p>Escaneie o QR Code abaixo ou copie o código Pix para pagar pelo aplicativo do seu banco.</p>
+    <div><img src="/payments/charges/{{.PaymentReturn.ID}}/qr.png" alt="QR Code Pix" width="220" height="220"></div>
+    <div class="cluster">
+      <button type="button" class="button button--primary" data-copy-text="{{.PaymentReturn.PixEMV}}" data-copy-label="Pix Copia e Cola copiado.">Copiar código Pix</button>
+    </div>
+    <p class="field__help">Após o pagamento, avise a clínica para confirmação.</p>
   {{else}}
     <p>Estamos confirmando o status do pagamento junto ao provedor. Você já pode fechar esta página — a clínica receberá a atualização automaticamente.</p>
     <p><a class="button button--quiet button--sm" href="/payments/return/{{.PaymentReturn.ID}}">Atualizar status</a></p>

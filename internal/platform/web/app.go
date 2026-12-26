@@ -23,8 +23,10 @@ import (
 	"estetica/internal/payments"
 	"estetica/internal/platform/fault"
 	"estetica/internal/platform/pagination"
+	"estetica/internal/platform/paygateway/asaas"
 	"estetica/internal/platform/paygateway/fake"
 	"estetica/internal/platform/paygateway/infinitepay"
+	"estetica/internal/platform/paygateway/pixstatic"
 )
 
 type app struct {
@@ -68,6 +70,8 @@ func New(db *sql.DB, log *slog.Logger, secure bool) http.Handler {
 	var fakeGW *fake.Gateway
 	gateways := map[string]payments.Gateway{
 		payments.ProviderInfinitePay: infinitepay.NewClient("", nil),
+		payments.ProviderAsaas:       asaas.NewClient("", "", nil),
+		payments.ProviderPixStatic:   pixstatic.NewGateway(),
 	}
 	if allowFake {
 		fakeGW = fake.NewGateway(appURL)
@@ -243,6 +247,7 @@ func New(db *sql.DB, log *slog.Logger, secure bool) http.Handler {
 	m.HandleFunc("POST /settings/payments", a.paymentSettingsSave)
 	m.HandleFunc("POST /webhooks/payments/{provider}/{id}/{token}", a.paymentWebhook)
 	m.HandleFunc("GET /payments/return/{id}", a.paymentReturnPage)
+	m.HandleFunc("GET /payments/charges/{id}/qr.png", a.chargeQRCodePNG)
 	m.HandleFunc("GET /dev/fake-checkout/{order_nsu}", a.fakeCheckoutPage)
 	m.HandleFunc("POST /dev/fake-checkout/{order_nsu}", a.fakeCheckoutPage)
 	m.HandleFunc("POST /sales/{id}/adjustments", a.saleAdjust)

@@ -16,6 +16,7 @@ import (
 	"estetica/internal/dashboard"
 	"estetica/internal/messaging"
 	"estetica/internal/payments"
+	"estetica/internal/platform/paygateway/asaas"
 	"estetica/internal/platform/paygateway/infinitepay"
 	"estetica/internal/platform/web"
 )
@@ -182,6 +183,7 @@ func runWorkerTick(ctx context.Context, db *sql.DB, sender messaging.Sender, log
 			Key:          payKey,
 			Gateways: map[string]payments.Gateway{
 				payments.ProviderInfinitePay: infinitepay.NewClient("", nil),
+				payments.ProviderAsaas:       asaas.NewClient("", "", nil),
 			},
 			AppURL:    os.Getenv("APP_URL"),
 			AllowFake: false,

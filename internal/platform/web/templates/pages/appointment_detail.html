@@ -109,17 +109,23 @@
             <a class="button button--sm button--quiet" href="/sales/new?appointment_id={{$.Appointment.ID}}" hx-get="/sales/new?appointment_id={{$.Appointment.ID}}" hx-target="#modal-dialog [data-dialog-body]" hx-swap="innerHTML">Registrar venda (abater sinal)</a>
           {{end}}
           {{if eq .Status "pending"}}
-            {{if .CheckoutURL}}<a class="button button--sm button--quiet" href="{{.CheckoutURL}}" target="_blank" rel="noopener noreferrer">Abrir link</a><button type="button" class="button button--sm button--quiet" data-copy-text="{{.CheckoutURL}}" data-copy-label="Link de sinal copiado.">Copiar link</button>{{end}}
-            {{if .WhatsAppURL}}<a class="button button--sm button--quiet" href="{{.WhatsAppURL}}" target="_blank" rel="noopener noreferrer">Enviar no WhatsApp</a>{{end}}
-            <form method="post" action="/charges/{{.ID}}/check"
-                  hx-post="/charges/{{.ID}}/check"
-                  hx-target="#modal-dialog [data-dialog-body]"
-                  hx-swap="innerHTML">
-              <input type="hidden" name="appointment_id" value="{{$.Appointment.ID}}">
-              <input type="hidden" name="filter_view" value="{{$.AgendaView}}">
-              <input type="hidden" name="filter_date" value="{{$.AgendaDate}}">
-              <button class="button button--sm" type="submit">Verificar</button>
-            </form>
+            {{if .PixEMV}}
+              <img src="{{.QRCodeURL}}" alt="QR Code Pix" width="128" height="128">
+              <button type="button" class="button button--sm button--primary" data-copy-text="{{.PixEMV}}" data-copy-label="Pix Copia e Cola copiado.">Copiar Pix</button>
+              {{if .WhatsAppURL}}<a class="button button--sm button--quiet" href="{{.WhatsAppURL}}" target="_blank" rel="noopener noreferrer">Enviar no WhatsApp</a>{{end}}
+            {{else}}
+              {{if .CheckoutURL}}<a class="button button--sm button--quiet" href="{{.CheckoutURL}}" target="_blank" rel="noopener noreferrer">Abrir link</a><button type="button" class="button button--sm button--quiet" data-copy-text="{{.CheckoutURL}}" data-copy-label="Link de sinal copiado.">Copiar link</button>{{end}}
+              {{if .WhatsAppURL}}<a class="button button--sm button--quiet" href="{{.WhatsAppURL}}" target="_blank" rel="noopener noreferrer">Enviar no WhatsApp</a>{{end}}
+              <form method="post" action="/charges/{{.ID}}/check"
+                    hx-post="/charges/{{.ID}}/check"
+                    hx-target="#modal-dialog [data-dialog-body]"
+                    hx-swap="innerHTML">
+                <input type="hidden" name="appointment_id" value="{{$.Appointment.ID}}">
+                <input type="hidden" name="filter_view" value="{{$.AgendaView}}">
+                <input type="hidden" name="filter_date" value="{{$.AgendaDate}}">
+                <button class="button button--sm" type="submit">Verificar</button>
+              </form>
+            {{end}}
             <form method="post" action="/charges/{{.ID}}/cancel"
                   hx-post="/charges/{{.ID}}/cancel"
                   hx-target="#modal-dialog [data-dialog-body]"
