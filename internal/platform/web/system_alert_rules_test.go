@@ -48,7 +48,12 @@ func TestSystemAlertCatalogIsReadOnly(t *testing.T) {
 		}
 		seen[rule.Key] = true
 	}
-	if len(seen) != 8 {
-		t.Errorf("expected 8 system alert rules, got %d", len(seen))
+	if len(seen) != 10 {
+		t.Errorf("expected 10 system alert rules, got %d", len(seen))
+	}
+	for _, key := range []string{"supply_low_stock", "supply_expiring"} {
+		if !seen[key] {
+			t.Errorf("missing supply alert rule %q", key)
+		}
 	}
 }

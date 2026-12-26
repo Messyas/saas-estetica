@@ -1,0 +1,361 @@
+{{define "proposals"}}
+<div class="page-header">
+  <div class="page-header__titles">
+    <small><a href="/billing">← Voltar para financeiro</a></small>
+    <h1>Orçamentos</h1>
+  </div>
+  <div class="page-header__actions cluster">
+    <a class="button button--primary button--sm" href="/proposals/new">Novo orçamento</a>
+  </div>
+</div>
+{{template "feedback" .}}
+<nav class="cluster segmented" aria-label="Filtrar orçamentos">
+  <a class="segmented__item" href="/proposals" {{if eq .ProposalStatus ""}}aria-current="page"{{end}}>Todos</a>
+  <a class="segmented__item" href="/proposals?status=sent" {{if eq .ProposalStatus "sent"}}aria-current="page"{{end}}>Enviados</a>
+  <a class="segmented__item" href="/proposals?status=approved" {{if eq .ProposalStatus "approved"}}aria-current="page"{{end}}>Aprovados</a>
+  <a class="segmented__item" href="/proposals?status=converted" {{if eq .ProposalStatus "converted"}}aria-current="page"{{end}}>Convertidos</a>
+  <a class="segmented__item" href="/proposals?status=cancelled" {{if eq .ProposalStatus "cancelled"}}aria-current="page"{{end}}>Cancelados</a>
+</nav>
+{{if .ProposalList}}
+  <div class="data-table-wrap">
+    <table class="data-table">
+      <caption>Orçamentos e planos de tratamento comerciais</caption>
+      <thead>
+        <tr>
+          <th scope="col">Orçamento</th>
+          <th scope="col">Cliente</th>
+          <th scope="col">Status</th>
+          <th scope="col">Validade</th>
+          <th scope="col" class="data-table__num">Total</th>
+          <th scope="col" class="data-table__actions">Ações</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .ProposalList}}
+          <tr>
+            <td data-label="Orçamento">
+              <div class="table-cell-stack">
+                <span class="data-table__primary"><bdi>{{.Title}}</bdi></span>
+                <span class="data-table__sub"><bdi>{{.ProfessionalName}}</bdi> · {{.Installments}}x</span>
+              </div>
+            </td>
+            <td data-label="Cliente"><bdi>{{.ClientName}}</bdi></td>
+            <td data-label="Status">
+              {{if .Expired}}
+                <span class="badge" data-state="no_show">Vencido</span>
+              {{else if eq .Status "approved"}}
+                <span class="badge" data-state="confirmed">Aprovado</span>
+              {{else if eq .Status "converted"}}
+                <span class="badge" data-state="completed">Convertido</span>
+              {{else if eq .Status "cancelled"}}
+                <span class="badge" data-state="cancelled">Cancelado</span>
+              {{else}}
+                <span class="badge" data-state="waiting">Enviado</span>
+              {{end}}
+            </td>
+            <td data-label="Validade" class="nowrap tnum">{{if .ValidUntil}}{{dateBR .ValidUntil}}{{else}}—{{end}}</td>
+            <td data-label="Total" class="data-table__num">{{moneyBRL .NetCents}}</td>
+            <td data-label="Ações" class="data-table__actions">
+              <div class="cluster table-actions">
+                <a class="button button--sm button--quiet" href="/proposals/{{.ID}}">Abrir</a>
+                {{if or (eq .Status "sent") (eq .Status "approved")}}
+                  <button type="button" class="button button--sm button--quiet" data-copy-text="{{.PublicURL}}" data-copy-label="Link do orçamento copiado.">Copiar link</button>
+                {{end}}
+              </div>
+            </td>
+          </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+{{else}}
+  <div class="empty">
+    <h3>Nenhum orçamento encontrado</h3>
+    <p>Monte uma proposta com procedimentos ou pacotes e envie o link para aprovação da cliente.</p>
+  </div>
+{{end}}
+{{end}}
+
+{{define "proposal-new-page"}}
+<div class="page-header">
+  <div class="page-header__titles">
+    <small><a href="/proposals">← Voltar para orçamentos</a></small>
+    <h1>Novo orçamento</h1>
+  </div>
+</div>
+{{template "feedback" .}}
+<section class="panel stack">
+  {{template "client-picker-search" .}}
+  <form class="form form--wide stack" method="post" action="/proposals">
+    <div class="form-grid">
+      <label class="field">Título da proposta
+        <input name="title" required maxlength="160" placeholder="Plano Facial 3 Sessões">
+      </label>
+      <label class="field">Validade
+        <input type="date" name="valid_until" value="{{.ProposalValidDefault}}">
+      </label>
+    </div>
+    <div class="form-grid">
+      <div class="field">
+        <span>Cliente</span>
+        {{template "client-combobox" (dict "ID" "prop-cb" "Clients" .AgendaClients)}}
+      </div>
+      <label class="field">Profissional responsável
+        <select name="professional_id" required>
+          <option value="">Selecione uma profissional</option>
+          {{range .Professionals}}
+            <option value="{{.ID}}">{{.Name}}</option>
+          {{end}}
+        </select>
+      </label>
+    </div>
+    <fieldset class="stack stack--sm">
+      <legend>Itens da proposta</legend>
+      <div class="form-grid">
+        <label class="field">Item 1
+          <select name="catalog_item_id" required>
+            <option value="">Selecione um item</option>
+            {{range .CatalogItems}}
+              <option value="{{.ID}}">{{.Name}} ({{moneyBRL .PriceCents}})</option>
+            {{end}}
+          </select>
+        </label>
+        <label class="field">Quantidade
+          <input type="number" name="quantity" min="1" max="1000" value="1" required>
+        </label>
+      </div>
+      <div class="form-grid">
+        <label class="field">Item 2 (opcional)
+          <select name="catalog_item_id">
+            <option value="">Nenhum</option>
+            {{range .CatalogItems}}
+              <option value="{{.ID}}">{{.Name}} ({{moneyBRL .PriceCents}})</option>
+            {{end}}
+          </select>
+        </label>
+        <label class="field">Quantidade
+          <input type="number" name="quantity" min="1" max="1000" value="1">
+        </label>
+      </div>
+      <div class="form-grid">
+        <label class="field">Item 3 (opcional)
+          <select name="catalog_item_id">
+            <option value="">Nenhum</option>
+            {{range .CatalogItems}}
+              <option value="{{.ID}}">{{.Name}} ({{moneyBRL .PriceCents}})</option>
+            {{end}}
+          </select>
+        </label>
+        <label class="field">Quantidade
+          <input type="number" name="quantity" min="1" max="1000" value="1">
+        </label>
+      </div>
+    </fieldset>
+    <div class="form-grid">
+      <label class="field">Desconto (R$)
+        <input name="discount" placeholder="0,00">
+      </label>
+      <label class="field">Parcelas sugeridas
+        <input type="number" name="installments" min="1" max="24" value="1" required>
+      </label>
+    </div>
+    <label class="field">Condições e observações
+      <textarea name="notes" rows="3" maxlength="1000" placeholder="Inclui retorno de avaliação em 15 dias."></textarea>
+    </label>
+    <div class="cluster">
+      <button class="button button--primary" type="submit">Criar orçamento</button>
+      <a class="button button--quiet" href="/proposals">Cancelar</a>
+    </div>
+  </form>
+</section>
+{{end}}
+
+{{define "proposal-detail"}}
+{{with .ProposalDetail}}
+<div class="page-header">
+  <div class="page-header__titles">
+    <small><a href="/proposals">← Voltar para orçamentos</a></small>
+    <h1><bdi>{{.Title}}</bdi></h1>
+  </div>
+  <div class="page-header__actions cluster">
+    {{if .Expired}}
+      <span class="badge" data-state="no_show">Vencido</span>
+    {{else if eq .Status "approved"}}
+      <span class="badge" data-state="confirmed">Aprovado</span>
+    {{else if eq .Status "converted"}}
+      <span class="badge" data-state="completed">Convertido em venda</span>
+    {{else if eq .Status "cancelled"}}
+      <span class="badge" data-state="cancelled">Cancelado</span>
+    {{else}}
+      <span class="badge" data-state="waiting">Aguardando aprovação</span>
+    {{end}}
+  </div>
+</div>
+{{end}}
+{{template "feedback" .}}
+{{with .ProposalDetail}}
+<section class="panel stack">
+  <div class="kpi-strip kpi-strip--3" aria-label="Resumo do orçamento">
+    <div class="kpi-cell"><span class="kpi-cell__label">Bruto</span><strong class="kpi-cell__value">{{moneyBRL .GrossCents}}</strong></div>
+    <div class="kpi-cell"><span class="kpi-cell__label">Desconto</span><strong class="kpi-cell__value">{{moneyBRL .DiscountCents}}</strong></div>
+    <div class="kpi-cell"><span class="kpi-cell__label">Total líquido</span><strong class="kpi-cell__value">{{moneyBRL .NetCents}}</strong><span class="kpi-cell__meta">{{.Installments}}x</span></div>
+  </div>
+  <p>Cliente: <a href="/clients/{{.ClientID}}"><bdi>{{.ClientName}}</bdi></a> · Profissional: <bdi>{{.ProfessionalName}}</bdi>{{if .ValidUntil}} · Validade: {{dateBR .ValidUntil}}{{end}}</p>
+  {{if .ApprovedByName}}<p class="notice notice--positive">Aprovado por <bdi>{{.ApprovedByName}}</bdi>.</p>{{end}}
+  {{if .Notes}}<p>Observações: <bdi>{{.Notes}}</bdi></p>{{end}}
+
+  <div class="data-table-wrap">
+    <table class="data-table">
+      <caption>Itens do orçamento</caption>
+      <thead>
+        <tr>
+          <th scope="col">Item</th>
+          <th scope="col" class="data-table__num">Qtd</th>
+          <th scope="col" class="data-table__num">Unitário</th>
+          <th scope="col" class="data-table__num">Subtotal</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Items}}
+          <tr>
+            <td data-label="Item"><span class="data-table__primary"><bdi>{{.ItemName}}</bdi></span></td>
+            <td data-label="Qtd" class="data-table__num">{{.Quantity}}</td>
+            <td data-label="Unitário" class="data-table__num">{{moneyBRL .UnitPriceCents}}</td>
+            <td data-label="Subtotal" class="data-table__num">{{moneyBRL .LineTotalCents}}</td>
+          </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+
+  {{if or (eq .Status "sent") (eq .Status "approved")}}
+    <section class="stack stack--sm">
+      <h3>Link para aprovação da cliente</h3>
+      <div class="cluster">
+        <input type="text" readonly value="{{.PublicURL}}" aria-label="Link público do orçamento">
+        <button type="button" class="button button--sm button--primary" data-copy-text="{{.PublicURL}}" data-copy-label="Link do orçamento copiado.">Copiar link</button>
+        {{if .WhatsAppURL}}<a class="button button--sm button--quiet" href="{{.WhatsAppURL}}" target="_blank" rel="noopener noreferrer">Enviar no WhatsApp</a>{{end}}
+        <a class="button button--sm button--quiet" href="{{.PublicURL}}" target="_blank" rel="noopener noreferrer">Abrir visualização</a>
+      </div>
+    </section>
+
+    <section class="stack stack--sm">
+      <h3>Converter em venda</h3>
+      <form class="form" method="post" action="/proposals/{{.ID}}/convert">
+        <input type="hidden" name="idempotency_key" value="{{.ConvertKey}}">
+        <div class="form-grid">
+          <label class="field">Primeiro vencimento
+            <input type="date" name="first_due_on" value="{{.FirstDueOn}}" required>
+          </label>
+          {{if .OnlinePayReady}}
+            <label class="field">
+              <input type="checkbox" name="create_charge" value="1" checked>
+              Gerar link/QR de pagamento da 1ª parcela automaticamente
+            </label>
+          {{end}}
+        </div>
+        <div class="cluster">
+          <button class="button button--primary" type="submit">Converter em venda em 1 clique</button>
+        </div>
+      </form>
+      <form method="post" action="/proposals/{{.ID}}/cancel" data-confirm-title="Cancelar orçamento" data-confirm="Deseja cancelar este orçamento?" data-confirm-label="Cancelar orçamento">
+        <button class="button button--sm button--quiet" type="submit">Cancelar orçamento</button>
+      </form>
+    </section>
+  {{else if gt .ConvertedSaleID 0}}
+    <div class="cluster">
+      <a class="button button--primary" href="/sales/{{.ConvertedSaleID}}">Abrir venda #{{.ConvertedSaleID}}</a>
+    </div>
+  {{end}}
+</section>
+{{end}}
+{{end}}
+
+{{define "public-proposal"}}
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Orçamento · {{.PublicProposal.ClinicName}}</title>
+  <link rel="stylesheet" href="/assets/ui.css">
+  <script src="/assets/theme.js"></script>
+</head>
+<body>
+  <main class="workspace">
+    <div class="workspace__canvas">
+      <div class="workspace__body stack" style="max-width:42rem;margin:0 auto">
+        {{with .PublicProposal}}
+        <header class="page-header">
+          <div class="page-header__titles">
+            <small><bdi>{{.ClinicName}}</bdi></small>
+            <h1><bdi>{{.Title}}</bdi></h1>
+          </div>
+          <div class="page-header__actions">
+            {{if .Expired}}
+              <span class="badge" data-state="no_show">Vencido</span>
+            {{else if eq .Status "approved"}}
+              <span class="badge" data-state="confirmed">Aprovado</span>
+            {{else if eq .Status "converted"}}
+              <span class="badge" data-state="completed">Confirmado</span>
+            {{else if eq .Status "cancelled"}}
+              <span class="badge" data-state="cancelled">Cancelado</span>
+            {{else}}
+              <span class="badge" data-state="waiting">Pendente</span>
+            {{end}}
+          </div>
+        </header>
+        {{end}}
+        {{if .Error}}<p role="alert" class="notice notice--danger">{{.Error}}</p>{{end}}
+        {{if .Notice}}<p role="status" class="notice notice--positive">{{.Notice}}</p>{{end}}
+        {{with .PublicProposal}}
+        <section class="panel stack">
+          {{if .ValidUntil}}<p><small>Validade: {{dateBR .ValidUntil}}</small></p>{{end}}
+          {{if .Notes}}<p><bdi>{{.Notes}}</bdi></p>{{end}}
+          <div class="data-table-wrap">
+            <table class="data-table">
+              <caption>Itens incluídos</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Procedimento / pacote</th>
+                  <th scope="col" class="data-table__num">Qtd</th>
+                  <th scope="col" class="data-table__num">Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {{range .Items}}
+                  <tr>
+                    <td data-label="Item"><span class="data-table__primary"><bdi>{{.ItemName}}</bdi></span></td>
+                    <td data-label="Qtd" class="data-table__num">{{.Quantity}}</td>
+                    <td data-label="Total" class="data-table__num">{{moneyBRL .LineTotalCents}}</td>
+                  </tr>
+                {{end}}
+              </tbody>
+            </table>
+          </div>
+          <div class="kpi-strip kpi-strip--3" aria-label="Resumo de valores">
+            <div class="kpi-cell"><span class="kpi-cell__label">Subtotal</span><strong class="kpi-cell__value">{{moneyBRL .GrossCents}}</strong></div>
+            <div class="kpi-cell"><span class="kpi-cell__label">Desconto</span><strong class="kpi-cell__value">{{moneyBRL .DiscountCents}}</strong></div>
+            <div class="kpi-cell"><span class="kpi-cell__label">Total</span><strong class="kpi-cell__value">{{moneyBRL .NetCents}}</strong><span class="kpi-cell__meta">{{.Installments}}x</span></div>
+          </div>
+          {{if and (eq .Status "sent") (not .Expired)}}
+            <form class="form stack" method="post" action="/proposals/p/{{$.PublicProposalToken}}/approve">
+              <label class="field">Seu nome completo para confirmar a aprovação
+                <input name="approver_name" required minlength="2" maxlength="120" placeholder="Nome e sobrenome">
+              </label>
+              <button class="button button--primary" type="submit">Aprovar orçamento</button>
+            </form>
+          {{else if eq .Status "approved"}}
+            <p class="notice notice--positive">Orçamento aprovado por <bdi>{{.ApprovedByName}}</bdi>.</p>
+          {{else if .Expired}}
+            <p class="notice notice--danger">Este orçamento está vencido. Solicite uma atualização à clínica.</p>
+          {{end}}
+        </section>
+        {{end}}
+      </div>
+    </div>
+  </main>
+</body>
+</html>
+{{end}}
+

@@ -572,6 +572,18 @@ func (a *app) buildAppointmentDetailView(r *http.Request, account identity.Accou
 	if tasks, tErr := a.appointments.ListPostCareTasksByAppointment(r.Context(), account.ClinicID, ap.ID); tErr == nil {
 		v.AppointmentPostCare = a.buildPostCareTaskViews(tasks, account.Timezone)
 	}
+	if mvs, mErr := a.catalog.ListSupplyMovementsByAppointment(r.Context(), account.ClinicID, ap.ID); mErr == nil {
+		v.AppointmentSupplies = mvs
+	}
+	if account.Roles.CanOperate() && (ap.Status == appointments.StatusWaiting || ap.Status == appointments.StatusInProgress || ap.Status == appointments.StatusCompleted) {
+		todayLocal := time.Now().In(loc).Format("2006-01-02")
+		if lots, lErr := a.catalog.ListAvailableLots(r.Context(), account.ClinicID, todayLocal); lErr == nil {
+			v.AvailableSupplyLots = lots
+		}
+		if key, kErr := newIdempotencyKey(); kErr == nil {
+			v.SupplyIdempotencyKey = key
+		}
+	}
 	return v, nil
 }
 

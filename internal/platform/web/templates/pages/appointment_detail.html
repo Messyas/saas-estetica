@@ -191,6 +191,38 @@
       {{end}}
     </section>
   {{end}}
+  {{if or .AppointmentSupplies (and .Roles.CanOperate .AvailableSupplyLots)}}
+    <section class="stack stack--sm" aria-labelledby="appt-supplies-heading">
+      <h3 id="appt-supplies-heading">Insumos utilizados (lote e validade)</h3>
+      {{if .AppointmentSupplies}}
+        <ul>
+          {{range .AppointmentSupplies}}
+            <li><bdi>{{.SupplyName}}</bdi> · Lote <bdi>{{.LotCode}}</bdi>{{if .ExpiresOn}} (val. {{dateBR .ExpiresOn}}){{end}} · {{absInt .QuantityDelta}} {{.SupplyUnit}}</li>
+          {{end}}
+        </ul>
+      {{end}}
+      {{if and .Roles.CanOperate .AvailableSupplyLots .SupplyIdempotencyKey}}
+        <form class="form" method="post" action="/appointments/{{.Appointment.ID}}/supplies/consume"
+              hx-post="/appointments/{{.Appointment.ID}}/supplies/consume"
+              hx-target="#modal-dialog [data-dialog-body]"
+              hx-swap="innerHTML">
+          <input type="hidden" name="idempotency_key" value="{{.SupplyIdempotencyKey}}">
+          <input type="hidden" name="filter_view" value="{{.AgendaView}}">
+          <input type="hidden" name="filter_date" value="{{.AgendaDate}}">
+          <div class="cluster table-actions">
+            <select name="lot_id" required aria-label="Lote do insumo">
+              <option value="">Selecionar lote...</option>
+              {{range .AvailableSupplyLots}}
+                <option value="{{.ID}}">{{.SupplyName}} — {{.LotCode}} ({{.RemainingQuantity}} {{.SupplyUnit}})</option>
+              {{end}}
+            </select>
+            <input type="number" name="quantity" min="1" value="1" required aria-label="Quantidade">
+            <button class="button button--sm" type="submit">Baixar insumo</button>
+          </div>
+        </form>
+      {{end}}
+    </section>
+  {{end}}
   {{if .AppointmentEvents}}
     <a href="/appointments/{{.Appointment.ID}}?section=history"
        hx-get="/appointments/{{.Appointment.ID}}/detail?section=history"

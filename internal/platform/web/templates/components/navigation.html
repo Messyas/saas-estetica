@@ -67,14 +67,16 @@
       {{end}}
       {{$catalog := eq .ActiveSection "catalog"}}
       {{$items := or .CatalogShowItems .CatalogItemNew}}
+      {{$supplies := .CatalogShowSupplies}}
       <details class="sidebar__section" {{if $catalog}}open{{end}}>
         <summary>
           {{template "catalog-nav-icon"}}
           <span>Catálogo</span>
         </summary>
         <div class="sidebar__subnav">
-          <a href="/catalog/professionals" {{if and $catalog (not $items)}}aria-current="page"{{end}}>Profissionais</a>
+          <a href="/catalog/professionals" {{if and $catalog (not $items) (not $supplies)}}aria-current="page"{{end}}>Profissionais</a>
           <a href="/catalog/items" {{if and $catalog $items}}aria-current="page"{{end}}>Itens</a>
+          <a href="/catalog/supplies" {{if and $catalog $supplies}}aria-current="page"{{end}}>Estoque</a>
         </div>
       </details>
       <a class="sidebar__catalog-compact" href="/catalog" title="Catálogo" {{if $catalog}}aria-current="page"{{end}}>

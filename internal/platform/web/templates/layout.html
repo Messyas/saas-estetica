@@ -18,7 +18,7 @@
     <main class="workspace" id="agenda">
       {{template "topbar" .}}
       <div class="workspace__canvas"{{if $app}} tabindex="0" role="region" aria-label="Conteúdo da página"{{end}}>
-        <div class="workspace__body stack"{{if or .TeamNew .TeamRolesPage .ClientNew .ClientAction .AppointmentNew .AppointmentEdit .SaleNew .CampaignNew .CampaignAction .TemplateNew .CatalogProfNew .CatalogItemNew .CatalogMutation .NotificationRuleNew .PaymentSettings .BookingSettings}} hx-disable{{end}}>
+        <div class="workspace__body stack"{{if or .TeamNew .TeamRolesPage .ClientNew .ClientAction .AppointmentNew .AppointmentEdit .SaleNew .ProposalNew .CampaignNew .CampaignAction .TemplateNew .CatalogProfNew .CatalogItemNew .CatalogMutation .NotificationRuleNew .PaymentSettings .BookingSettings}} hx-disable{{end}}>
           {{if .CarePhotos}}{{template "care-gallery-page" .}}{{else if .Care}}{{template "care" .Care}}{{else if .CareQuestionnaires}}{{template "care-questionnaires" .}}{{else if .CareQuestionnaireEdit}}{{template "care-questionnaire-editor" .}}{{else if .PaymentReturn}}{{template "payment-return" .}}
           {{else if .FakeCheckout}}{{template "fake-checkout" .}}
           {{else if .AdminClinics}}{{template "admin-clinics" .}}
@@ -32,6 +32,7 @@
           {{else if .CatalogProfNew}}{{template "catalog-professional-new-page" .}}
           {{else if .CatalogItemNew}}{{template "catalog-item-new-page" .}}
           {{else if .CatalogMutation}}{{template "catalog-mutation-page" .}}
+          {{else if .CatalogShowSupplies}}{{template "supplies" .}}
           {{else if .Catalog}}{{template "catalog" .}}
           {{else if .ClientNew}}{{template "client-new-page" .}}
           {{else if .ClientAction}}{{template "client-action-page" .}}
@@ -44,6 +45,10 @@
           {{else if .SaleNew}}{{template "sale-new-page" .}}
           {{else if .SaleDetail}}{{template "sale-detail" .}}
           {{else if .PaymentSettings}}{{template "payment-settings" .}}
+          {{else if .ProposalNew}}{{template "proposal-new-page" .}}
+          {{else if .ProposalDetail}}{{template "proposal-detail" .}}
+          {{else if .Proposals}}{{template "proposals" .}}
+          {{else if .Commissions}}{{template "commissions" .}}
           {{else if .Billing}}{{template "billing" .}}
           {{else if .CampaignNew}}{{template "campaign-new-page" .}}
           {{else if .CampaignAction}}{{template "campaign-action-page" .}}

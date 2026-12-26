@@ -329,6 +329,82 @@ func (s Store) EvaluateClinic(ctx context.Context, clinicID int64, tz string, no
 			errs = append(errs, err)
 		}
 	}
+
+	// 6. Low stock supplies (set-based insert + auto-resolve when restocked or inactive).
+	if _, err := s.db.ExecContext(
+		ctx,
+		`INSERT INTO alerts(clinic_id, rule_key, occurrence_key, entity_type, entity_id, reason, status)
+		 SELECT si.clinic_id, $3, 'supply:' || si.id::text, 'supply_item', si.id,
+		        'Insumo com estoque abaixo do mínimo: ' || si.name, 'open'
+		 FROM supply_items si
+		 WHERE si.clinic_id = $1 AND si.active = true AND si.min_quantity > 0
+		   AND COALESCE((
+		     SELECT SUM(l.remaining_quantity)
+		     FROM supply_lots l
+		     WHERE l.clinic_id = si.clinic_id AND l.supply_id = si.id
+		       AND l.remaining_quantity > 0
+		       AND (l.expires_on IS NULL OR l.expires_on >= $2)
+		   ), 0) <= si.min_quantity
+		 ON CONFLICT (clinic_id, rule_key, occurrence_key) DO NOTHING`,
+		clinicID, todayLocal, RuleSupplyLowStock,
+	); err != nil {
+		errs = append(errs, err)
+	}
+	if _, err := s.db.ExecContext(
+		ctx,
+		`UPDATE alerts a
+		 SET status = 'resolved', resolved_at = $4, resolved_reason = 'supply_restocked', updated_at = $4
+		 WHERE a.clinic_id = $1 AND a.rule_key = $3 AND a.status <> 'resolved' AND a.deleted_at IS NULL
+		   AND NOT EXISTS (
+		     SELECT 1 FROM supply_items si
+		     WHERE si.clinic_id = a.clinic_id AND si.id = a.entity_id
+		       AND si.active = true AND si.min_quantity > 0
+		       AND COALESCE((
+		         SELECT SUM(l.remaining_quantity)
+		         FROM supply_lots l
+		         WHERE l.clinic_id = si.clinic_id AND l.supply_id = si.id
+		           AND l.remaining_quantity > 0
+		           AND (l.expires_on IS NULL OR l.expires_on >= $2)
+		       ), 0) <= si.min_quantity
+		   )`,
+		clinicID, todayLocal, RuleSupplyLowStock, nowUTC,
+	); err != nil {
+		errs = append(errs, err)
+	}
+
+	// 7. Expiring or expired supply lots within 30 days (set-based insert + auto-resolve when depleted).
+	soonLocal := now.In(loc).AddDate(0, 0, 30).Format("2006-01-02")
+	if _, err := s.db.ExecContext(
+		ctx,
+		`INSERT INTO alerts(clinic_id, rule_key, occurrence_key, entity_type, entity_id, reason, due_at, status)
+		 SELECT l.clinic_id, $3, 'lot:' || l.id::text, 'supply_lot', l.id,
+		        'Lote ' || l.lot_code || ' (' || si.name || ') próximo do vencimento ou vencido',
+		        (l.expires_on::timestamp AT TIME ZONE $4), 'open'
+		 FROM supply_lots l
+		 JOIN supply_items si ON si.clinic_id = l.clinic_id AND si.id = l.supply_id
+		 WHERE l.clinic_id = $1 AND si.active = true AND l.remaining_quantity > 0
+		   AND l.expires_on IS NOT NULL AND l.expires_on <= $2
+		 ON CONFLICT (clinic_id, rule_key, occurrence_key) DO NOTHING`,
+		clinicID, soonLocal, RuleSupplyExpiring, loc.String(),
+	); err != nil {
+		errs = append(errs, err)
+	}
+	if _, err := s.db.ExecContext(
+		ctx,
+		`UPDATE alerts a
+		 SET status = 'resolved', resolved_at = $4, resolved_reason = 'lot_depleted', updated_at = $4
+		 WHERE a.clinic_id = $1 AND a.rule_key = $3 AND a.status <> 'resolved' AND a.deleted_at IS NULL
+		   AND NOT EXISTS (
+		     SELECT 1 FROM supply_lots l
+		     JOIN supply_items si ON si.clinic_id = l.clinic_id AND si.id = l.supply_id
+		     WHERE l.clinic_id = a.clinic_id AND l.id = a.entity_id
+		       AND si.active = true AND l.remaining_quantity > 0
+		       AND l.expires_on IS NOT NULL AND l.expires_on <= $2
+		   )`,
+		clinicID, soonLocal, RuleSupplyExpiring, nowUTC,
+	); err != nil {
+		errs = append(errs, err)
+	}
 	return errors.Join(errs...)
 }
 

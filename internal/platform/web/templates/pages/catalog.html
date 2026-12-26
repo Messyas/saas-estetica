@@ -21,6 +21,7 @@
 <nav class="cluster segmented catalog-sections" aria-label="Seções do catálogo" hx-boost="true" hx-target="#catalog-workspace" hx-select="#catalog-workspace" hx-swap="outerHTML" hx-push-url="true" hx-sync="#catalog-workspace:replace">
   <a class="segmented__item" href="/catalog/professionals" {{if not .CatalogShowItems}}aria-current="page"{{end}}>Profissionais</a>
   <a class="segmented__item" href="/catalog/items" {{if .CatalogShowItems}}aria-current="page"{{end}}>Itens</a>
+  <a class="segmented__item" href="/catalog/supplies">Estoque</a>
 </nav>
 {{template "feedback" .}}
 {{template "catalog-results" .}}

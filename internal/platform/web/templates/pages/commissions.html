@@ -1,0 +1,212 @@
+{{define "commissions"}}
+<div class="page-header">
+  <div class="page-header__titles">
+    <small><a href="/billing">← Voltar para financeiro</a></small>
+    <h1>Comissões</h1>
+  </div>
+  <div class="page-header__actions">
+    <form class="filter-bar" method="get" action="/commissions">
+      <label class="field field--inline">Competência
+        <input type="month" name="month" value="{{.CommissionReport.Month}}">
+      </label>
+      <button class="button button--sm" type="submit">Atualizar</button>
+    </form>
+  </div>
+</div>
+{{template "feedback" .}}
+
+{{with .CommissionReport}}
+<div class="kpi-strip kpi-strip--3" aria-label="Resumo de comissões do mês">
+  <article class="kpi-cell">
+    <span class="kpi-cell__label">Base líquida ({{monthBR .Month}})</span>
+    <span class="kpi-cell__value">{{moneyBRL .TotalBaseCents}}</span>
+  </article>
+  <article class="kpi-cell">
+    <span class="kpi-cell__label">Ajustes / estornos</span>
+    <span class="kpi-cell__value">{{moneyBRL .TotalAdjustmentCents}}</span>
+  </article>
+  <article class="kpi-cell">
+    <span class="kpi-cell__label">Total de comissões</span>
+    <span class="kpi-cell__value">{{moneyBRL .TotalCommissionCents}}</span>
+    {{if .Closing}}
+      <span class="kpi-cell__meta">Fechado ({{if eq .Closing.Status "paid"}}Pago{{else}}Aguardando pagamento{{end}})</span>
+    {{end}}
+  </article>
+</div>
+
+<section class="panel stack" aria-labelledby="comm-preview-heading">
+  <div class="table-toolbar">
+    <h2 id="comm-preview-heading">Demonstrativo de {{monthBR .Month}}</h2>
+    {{if not .Closing}}
+      <form method="post" action="/commissions/close" data-confirm-title="Fechar comissões" data-confirm="Gerar o fechamento imutável deste mês?" data-confirm-label="Fechar mês">
+        <input type="hidden" name="month" value="{{.Month}}">
+        <button class="button button--primary button--sm" type="submit">Fechar mês</button>
+      </form>
+    {{else if eq .Closing.Status "closed"}}
+      <form method="post" action="/commissions/closings/{{.Closing.ID}}/paid">
+        <button class="button button--primary button--sm" type="submit">Marcar como pago</button>
+      </form>
+    {{else}}
+      <span class="badge" data-state="completed">Pago</span>
+    {{end}}
+  </div>
+  {{if .Lines}}
+    <div class="data-table-wrap">
+      <table class="data-table">
+        <caption>Comissões apuradas por profissional</caption>
+        <thead>
+          <tr>
+            <th scope="col">Profissional</th>
+            <th scope="col">Regime</th>
+            <th scope="col" class="data-table__num">Vendas</th>
+            <th scope="col" class="data-table__num">Base bruta</th>
+            <th scope="col" class="data-table__num">Estornos</th>
+            <th scope="col" class="data-table__num">Base líquida</th>
+            <th scope="col" class="data-table__num">Comissão</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .Lines}}
+            <tr>
+              <td data-label="Profissional"><span class="data-table__primary"><bdi>{{.ProfessionalName}}</bdi></span></td>
+              <td data-label="Regime"><span class="badge badge--plain">{{if eq .Basis "received"}}Caixa recebido{{else}}Competência{{end}}</span></td>
+              <td data-label="Vendas" class="data-table__num">{{.SalesCount}}</td>
+              <td data-label="Base bruta" class="data-table__num">{{moneyBRL .GrossBaseCents}}</td>
+              <td data-label="Estornos" class="data-table__num">{{moneyBRL .AdjustmentCents}}</td>
+              <td data-label="Base líquida" class="data-table__num">{{moneyBRL .NetBaseCents}}</td>
+              <td data-label="Comissão" class="data-table__num"><strong>{{moneyBRL .CommissionCents}}</strong></td>
+            </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  {{else}}
+    <div class="empty">
+      <h3>Nenhuma comissão apurada neste mês</h3>
+      <p>Cadastre regras abaixo para calcular comissões por competência ou caixa recebido.</p>
+    </div>
+  {{end}}
+</section>
+{{end}}
+
+<section class="panel stack" aria-labelledby="comm-rules-heading">
+  <h2 id="comm-rules-heading">Regras de comissão</h2>
+  <form class="form form--wide stack" method="post" action="/commissions/rules">
+    <input type="hidden" name="month" value="{{.CommissionReport.Month}}">
+    <div class="form-grid">
+      <label class="field">Profissional
+        <select name="professional_id" required>
+          <option value="">Selecione</option>
+          {{range .Professionals}}
+            <option value="{{.ID}}">{{.Name}}</option>
+          {{end}}
+        </select>
+      </label>
+      <label class="field">Item (opcional — vazio = padrão)
+        <select name="catalog_item_id">
+          <option value="">Regra padrão da profissional</option>
+          {{range .CatalogItems}}
+            <option value="{{.ID}}">{{.Name}}</option>
+          {{end}}
+        </select>
+      </label>
+      <label class="field">Regime
+        <select name="basis" required>
+          <option value="accrual">Competência (vendas − devoluções)</option>
+          <option value="received">Caixa recebido (pagamentos − reembolsos)</option>
+        </select>
+      </label>
+    </div>
+    <div class="form-grid">
+      <label class="field">Cálculo
+        <select name="calc_mode" required>
+          <option value="percent">Percentual (%)</option>
+          <option value="fixed">Valor fixo por unidade (R$)</option>
+        </select>
+      </label>
+      <label class="field">Percentual (%)
+        <input name="rate_percent" placeholder="30">
+      </label>
+      <label class="field">Valor fixo (R$)
+        <input name="fixed_amount" placeholder="0,00">
+      </label>
+    </div>
+    <div class="cluster">
+      <button class="button button--primary button--sm" type="submit">Salvar regra</button>
+    </div>
+  </form>
+
+  {{if .CommissionRules}}
+    <div class="data-table-wrap">
+      <table class="data-table">
+        <caption>Regras ativas de comissão</caption>
+        <thead>
+          <tr>
+            <th scope="col">Profissional</th>
+            <th scope="col">Escopo</th>
+            <th scope="col">Regime</th>
+            <th scope="col">Valor</th>
+            <th scope="col" class="data-table__actions">Ação</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .CommissionRules}}
+            <tr>
+              <td data-label="Profissional"><bdi>{{.ProfessionalName}}</bdi></td>
+              <td data-label="Escopo">{{if .CatalogItemName}}<bdi>{{.CatalogItemName}}</bdi>{{else}}Padrão{{end}}</td>
+              <td data-label="Regime">{{if eq .Basis "received"}}Caixa recebido{{else}}Competência{{end}}</td>
+              <td data-label="Valor" class="tnum">{{if eq .CalcMode "percent"}}{{ratePercentLabel .RateBps}}{{else}}{{moneyBRL .FixedCents}}{{end}}</td>
+              <td data-label="Ação" class="data-table__actions">
+                <form method="post" action="/commissions/rules/{{.ID}}/delete">
+                  <button class="button button--sm button--quiet" type="submit">Remover</button>
+                </form>
+              </td>
+            </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  {{end}}
+</section>
+
+{{if .CommissionClosings}}
+<section class="panel stack" aria-labelledby="comm-closings-heading">
+  <h2 id="comm-closings-heading">Fechamentos anteriores</h2>
+  <div class="data-table-wrap">
+    <table class="data-table">
+      <caption>Histórico de fechamentos mensais</caption>
+      <thead>
+        <tr>
+          <th scope="col">Competência</th>
+          <th scope="col">Status</th>
+          <th scope="col" class="data-table__num">Base</th>
+          <th scope="col" class="data-table__num">Comissão</th>
+          <th scope="col" class="data-table__actions">Ação</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .CommissionClosings}}
+          <tr>
+            <td data-label="Competência">{{monthBR .Month}}</td>
+            <td data-label="Status"><span class="badge" data-state="{{if eq .Status "paid"}}completed{{else}}waiting{{end}}">{{if eq .Status "paid"}}Pago{{else}}Fechado{{end}}</span></td>
+            <td data-label="Base" class="data-table__num">{{moneyBRL .TotalBaseCents}}</td>
+            <td data-label="Comissão" class="data-table__num">{{moneyBRL .TotalCommissionCents}}</td>
+            <td data-label="Ação" class="data-table__actions">
+              <div class="cluster table-actions">
+                <a class="button button--sm button--quiet" href="/commissions?month={{.Month}}">Ver</a>
+                {{if eq .Status "closed"}}
+                  <form method="post" action="/commissions/closings/{{.ID}}/paid">
+                    <button class="button button--sm" type="submit">Marcar pago</button>
+                  </form>
+                {{end}}
+              </div>
+            </td>
+          </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+</section>
+{{end}}
+{{end}}
+

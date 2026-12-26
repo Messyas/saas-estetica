@@ -32,6 +32,8 @@ func systemAlertRules() []systemAlertRule {
 		{alerts.RuleMissingEmail, "E-mail não cadastrado", "O envio não pode ser realizado porque o destinatário não tem e-mail cadastrado."},
 		{alerts.RuleEmailFailed, "Falha no e-mail", "O envio falhou ou a cota diária de e-mails foi atingida."},
 		{alerts.RuleEmailUnknown, "Entrega de e-mail incerta", "Não foi possível confirmar se o servidor de e-mail aceitou o envio."},
+		{alerts.RuleSupplyLowStock, "Estoque abaixo do mínimo", "Insumo ativo com quantidade válida igual ou abaixo do mínimo configurado."},
+		{alerts.RuleSupplyExpiring, "Validade de lote próxima", "Lote com saldo positivo vencido ou com vencimento nos próximos 30 dias."},
 	}
 }
 
@@ -59,6 +61,8 @@ func alertTypeLabel(ruleKey string) string {
 		return "Campanha"
 	case alerts.RuleMissingEmail, alerts.RuleEmailFailed, alerts.RuleEmailUnknown:
 		return "E-mail"
+	case alerts.RuleSupplyLowStock, alerts.RuleSupplyExpiring:
+		return "Estoque"
 	default:
 		return "Operacional"
 	}
@@ -97,6 +101,8 @@ func alertActionHref(al alerts.Alert) string {
 		return "/billing"
 	case "email_outbox", "notification_rule":
 		return "/notifications"
+	case "supply_item", "supply_lot":
+		return "/catalog/supplies"
 	default:
 		return ""
 	}
@@ -124,6 +130,8 @@ func alertActionLabel(al alerts.Alert) string {
 		return "Ver fila"
 	case "notification_rule":
 		return "Ver regras"
+	case "supply_item", "supply_lot":
+		return "Ver estoque"
 	default:
 		return ""
 	}

@@ -54,9 +54,9 @@ Módulos afetados: `internal/billing`, `internal/catalog`, `internal/alerts`.
 
 | ID | Entrega | Critério de aceite / encaixe no monólito | Status |
 |---|---|---|---|
-| **BL-13** | **Orçamentos / Planos de Tratamento comerciais** | Montar proposta com opções de procedimentos/pacotes, enviar link para aprovação da cliente e converter em venda + cobrança online em 1 clique. | `[ ]` |
-| **BL-14** | **Comissionamento da equipe** | Regras por profissional e item do catálogo (% ou fixo, por competência ou caixa recebido) com fechamento mensal auditável e sem duplicação em devoluções/estornos. | `[ ]` |
-| **BL-15** | **Estoque de insumos, lote e validade** | Controle de insumos descartáveis/injetáveis com baixa vinculada à execução do procedimento, rastreio estruturado de lote/validade e alertas de estoque mínimo via `internal/alerts`. | `[ ]` |
+| **BL-13** | **Orçamentos / Planos de Tratamento comerciais** | Montar proposta com opções de procedimentos/pacotes, enviar link para aprovação da cliente e converter em venda + cobrança online em 1 clique. | `[x]` |
+| **BL-14** | **Comissionamento da equipe** | Regras por profissional e item do catálogo (% ou fixo, por competência ou caixa recebido) com fechamento mensal auditável e sem duplicação em devoluções/estornos. | `[x]` |
+| **BL-15** | **Estoque de insumos, lote e validade** | Controle de insumos descartáveis/injetáveis com baixa vinculada à execução do procedimento, rastreio estruturado de lote/validade e alertas de estoque mínimo via `internal/alerts`. | `[x]` |
 
 ---
 

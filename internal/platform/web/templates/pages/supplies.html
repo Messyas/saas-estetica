@@ -1,0 +1,200 @@
+{{define "supplies"}}
+<div id="catalog-workspace" class="stack">
+<div class="page-header">
+  <div class="page-header__titles">
+    <h1>Estoque de insumos</h1>
+  </div>
+</div>
+<nav class="cluster segmented catalog-sections" aria-label="Seções do catálogo">
+  <a class="segmented__item" href="/catalog/professionals">Profissionais</a>
+  <a class="segmented__item" href="/catalog/items">Itens</a>
+  <a class="segmented__item" href="/catalog/supplies" aria-current="page">Estoque</a>
+</nav>
+{{template "feedback" .}}
+
+{{if .Roles.Owner}}
+<section class="panel stack" aria-labelledby="supply-new-heading">
+  <h2 id="supply-new-heading">Cadastrar insumo</h2>
+  <form class="form form--wide" method="post" action="/catalog/supplies">
+    <div class="form-grid">
+      <label class="field">Nome do insumo
+        <input name="name" required maxlength="120" placeholder="Ácido Hialurônico 1ml">
+      </label>
+      <label class="field">Unidade
+        <input name="unit" required maxlength="24" placeholder="seringa, frasco, unidade">
+      </label>
+      <label class="field">Estoque mínimo
+        <input type="number" name="min_quantity" min="0" value="5" required>
+      </label>
+    </div>
+    <div class="cluster">
+      <button class="button button--primary button--sm" type="submit">Adicionar insumo</button>
+    </div>
+  </form>
+</section>
+{{end}}
+
+<section class="stack" aria-labelledby="supplies-heading">
+  <div class="table-toolbar">
+    <h2 id="supplies-heading">Insumos e lotes</h2>
+    <nav class="cluster segmented" aria-label="Situação dos insumos">
+      <a class="segmented__item" href="/catalog/supplies" {{if not .CatalogArchived}}aria-current="page"{{end}}>Ativos</a>
+      <a class="segmented__item" href="/catalog/supplies?status=archived" {{if .CatalogArchived}}aria-current="page"{{end}}>Arquivados</a>
+    </nav>
+  </div>
+  {{if .SupplyItems}}
+    {{range .SupplyItems}}
+      <section class="panel stack stack--sm">
+        <div class="table-toolbar">
+          <div class="cluster">
+            <h3><bdi>{{.Name}}</bdi></h3>
+            <span class="badge badge--plain">{{.TotalRemaining}} {{.Unit}} válidos</span>
+            {{if .LowStock}}<span class="badge" data-state="no_show">Estoque baixo (mín. {{.MinQuantity}})</span>{{end}}
+            {{if gt .ExpiredCount 0}}<span class="badge" data-state="cancelled">{{.ExpiredCount}} lote(s) vencido(s)</span>{{end}}
+            {{if gt .ExpiringSoonCount 0}}<span class="badge" data-state="waiting">{{.ExpiringSoonCount}} a vencer</span>{{end}}
+          </div>
+          {{if $.Roles.Owner}}
+            <form method="post" action="/catalog/supplies/{{.ID}}/toggle">
+              <button class="button button--sm button--quiet" type="submit">{{if .Active}}Arquivar{{else}}Reativar{{end}}</button>
+            </form>
+          {{end}}
+        </div>
+
+        {{if .Lots}}
+          <div class="data-table-wrap">
+            <table class="data-table">
+              <caption>Lotes disponíveis</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Lote</th>
+                  <th scope="col">Validade</th>
+                  <th scope="col" class="data-table__num">Saldo</th>
+                  <th scope="col" class="data-table__num">Custo un.</th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {{range .Lots}}
+                  <tr>
+                    <td data-label="Lote"><span class="data-table__primary"><bdi>{{.LotCode}}</bdi></span></td>
+                    <td data-label="Validade" class="nowrap tnum">{{if .ExpiresOn}}{{dateBR .ExpiresOn}}{{else}}Sem validade{{end}}</td>
+                    <td data-label="Saldo" class="data-table__num">{{.RemainingQuantity}} / {{.InitialQuantity}}</td>
+                    <td data-label="Custo un." class="data-table__num">{{moneyBRL .UnitCostCents}}</td>
+                    <td data-label="Status">
+                      {{if .Expired}}
+                        <span class="badge" data-state="cancelled">Vencido</span>
+                      {{else if .ExpiringSoon}}
+                        <span class="badge" data-state="waiting">Vence em breve</span>
+                      {{else}}
+                        <span class="badge" data-state="confirmed">Válido</span>
+                      {{end}}
+                    </td>
+                  </tr>
+                {{end}}
+              </tbody>
+            </table>
+          </div>
+        {{else}}
+          <p><small>Nenhum lote com saldo positivo.</small></p>
+        {{end}}
+
+        {{if and $.Roles.Owner .Active}}
+          <details class="disclosure">
+            <summary>Registrar entrada de lote</summary>
+            <form class="form form--wide" method="post" action="/catalog/supplies/{{.ID}}/lots">
+              <div class="form-grid">
+                <label class="field">Código do lote
+                  <input name="lot_code" required maxlength="64" placeholder="L2026-01">
+                </label>
+                <label class="field">Validade (opcional)
+                  <input type="date" name="expires_on">
+                </label>
+                <label class="field">Quantidade
+                  <input type="number" name="quantity" min="1" required>
+                </label>
+                <label class="field">Custo unitário (R$)
+                  <input name="unit_cost" placeholder="0,00">
+                </label>
+              </div>
+              <button class="button button--sm button--primary" type="submit">Salvar entrada</button>
+            </form>
+          </details>
+        {{end}}
+      </section>
+    {{end}}
+  {{else}}
+    <div class="empty">
+      <h3>Nenhum insumo nesta visualização</h3>
+    </div>
+  {{end}}
+</section>
+
+{{if and .Roles.CanOperate .AvailableSupplyLots}}
+<section class="panel stack" aria-labelledby="supply-consume-heading">
+  <h2 id="supply-consume-heading">Baixa manual / perda</h2>
+  <form class="form form--wide" method="post" action="/catalog/supplies/consume">
+    <input type="hidden" name="idempotency_key" value="{{.SupplyIdempotencyKey}}">
+    <div class="form-grid">
+      <label class="field">Lote
+        <select name="lot_id" required>
+          <option value="">Selecione um lote</option>
+          {{range .AvailableSupplyLots}}
+            <option value="{{.ID}}">{{.SupplyName}} — Lote {{.LotCode}} ({{.RemainingQuantity}} {{.SupplyUnit}}{{if .ExpiresOn}}, val. {{dateBR .ExpiresOn}}{{end}})</option>
+          {{end}}
+        </select>
+      </label>
+      <label class="field">Tipo
+        <select name="kind">
+          <option value="consume">Consumo</option>
+          <option value="loss">Perda / descarte</option>
+        </select>
+      </label>
+      <label class="field">Quantidade
+        <input type="number" name="quantity" min="1" value="1" required>
+      </label>
+    </div>
+    <label class="field">Motivo (opcional)
+      <input name="reason" maxlength="300" placeholder="Ajuste de abertura">
+    </label>
+    <div class="cluster">
+      <button class="button button--sm" type="submit">Registrar baixa</button>
+    </div>
+  </form>
+</section>
+{{end}}
+
+{{if .SupplyMovements}}
+<section class="panel stack" aria-labelledby="supply-movements-heading">
+  <h2 id="supply-movements-heading">Movimentações recentes</h2>
+  <div class="data-table-wrap">
+    <table class="data-table">
+      <caption>Histórico de entradas e saídas</caption>
+      <thead>
+        <tr>
+          <th scope="col">Insumo</th>
+          <th scope="col">Lote</th>
+          <th scope="col">Tipo</th>
+          <th scope="col" class="data-table__num">Qtd</th>
+          <th scope="col">Motivo</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .SupplyMovements}}
+          <tr>
+            <td data-label="Insumo"><bdi>{{.SupplyName}}</bdi></td>
+            <td data-label="Lote"><bdi>{{.LotCode}}</bdi></td>
+            <td data-label="Tipo">
+              <span class="badge badge--plain">{{if eq .Kind "in"}}Entrada{{else if eq .Kind "consume"}}Consumo{{else if eq .Kind "loss"}}Perda{{else}}Ajuste{{end}}</span>
+            </td>
+            <td data-label="Qtd" class="data-table__num">{{if gt .QuantityDelta 0}}+{{.QuantityDelta}}{{else}}{{.QuantityDelta}}{{end}} {{.SupplyUnit}}</td>
+            <td data-label="Motivo">{{if .Reason}}<bdi>{{.Reason}}</bdi>{{else}}—{{end}}</td>
+          </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+</section>
+{{end}}
+</div>
+{{end}}
+

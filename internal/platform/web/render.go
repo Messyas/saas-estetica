@@ -5,6 +5,8 @@ import (
 	"embed"
 	"html/template"
 	"net/http"
+	"strconv"
+	"strings"
 	"time"
 
 	"estetica/internal/alerts"
@@ -40,26 +42,38 @@ var tmpl = template.Must(template.New("layout.html").Funcs(template.FuncMap{
 		}
 		return date.Format("02/01/2006")
 	},
-	"nameInitials":         nameInitials,
-	"intakeRows":           intakeRows,
-	"blankIntake":          func(n int) intakeRow { return intakeRow{Position: n, Blank: true} },
-	"nextPosition":         func(n int) int { return n + 1 },
-	"stateLabel":           stateLabel,
-	"alertTypeLabel":       alertTypeLabel,
-	"systemAlertRules":     systemAlertRules,
-	"alertStatusLabel":     alertStatusLabel,
-	"alertActionHref":      alertActionHref,
-	"alertActionLabel":     alertActionLabel,
-	"alertMeta":            alertMeta,
-	"outboxStatusLabel":    outboxStatusLabel,
-	"outboxErrorLabel":     outboxErrorLabel,
-	"saleStatusLabel":      saleStatusLabel,
-	"paymentStatusLabel":   paymentStatusLabel,
-	"paymentStatusState":   paymentStatusState,
-	"paymentMethodLabel":   paymentMethodLabel,
-	"chargeStatusLabel":    chargeStatusLabel,
-	"chargeStatusState":    chargeStatusState,
-	"providerLabel":        providerLabel,
+	"nameInitials":       nameInitials,
+	"intakeRows":         intakeRows,
+	"blankIntake":        func(n int) intakeRow { return intakeRow{Position: n, Blank: true} },
+	"nextPosition":       func(n int) int { return n + 1 },
+	"stateLabel":         stateLabel,
+	"alertTypeLabel":     alertTypeLabel,
+	"systemAlertRules":   systemAlertRules,
+	"alertStatusLabel":   alertStatusLabel,
+	"alertActionHref":    alertActionHref,
+	"alertActionLabel":   alertActionLabel,
+	"alertMeta":          alertMeta,
+	"outboxStatusLabel":  outboxStatusLabel,
+	"outboxErrorLabel":   outboxErrorLabel,
+	"saleStatusLabel":    saleStatusLabel,
+	"paymentStatusLabel": paymentStatusLabel,
+	"paymentStatusState": paymentStatusState,
+	"paymentMethodLabel": paymentMethodLabel,
+	"chargeStatusLabel":  chargeStatusLabel,
+	"chargeStatusState":  chargeStatusState,
+	"providerLabel":      providerLabel,
+	"ratePercentLabel": func(bps int) string {
+		if bps%100 == 0 {
+			return strconv.Itoa(bps/100) + "%"
+		}
+		return strconv.Itoa(bps/100) + "," + strings.Repeat("0", 2-len(strconv.Itoa(bps%100))) + strconv.Itoa(bps%100) + "%"
+	},
+	"absInt": func(n int) int {
+		if n < 0 {
+			return -n
+		}
+		return n
+	},
 	"clientAdvFilterCount": clientAdvFilterCount,
 	"clientActivityLabel":  clientActivityLabel,
 	"clientContactLabel":   clientContactLabel,
@@ -120,6 +134,7 @@ type view struct {
 	AdminClinics, ClinicDashboard              bool
 	Catalog, CatalogProfNew, CatalogItemNew    bool
 	CatalogShowItems                           bool
+	CatalogShowSupplies                        bool
 	CatalogArchived                            bool
 	CatalogMutation                            *catalogMutationView
 	Clients, ClientNew, ClientDetail           bool
@@ -239,6 +254,23 @@ type view struct {
 	PostCareSettings                           appointments.PostCareSettings
 	PostCareTasks                              []PostCareTaskView
 	AppointmentPostCare                        []PostCareTaskView
+	Proposals                                  bool
+	ProposalNew                                bool
+	ProposalStatus                             string
+	ProposalList                               []ProposalView
+	ProposalDetail                             *ProposalDetailView
+	ProposalValidDefault                       string
+	PublicProposal                             *billing.PublicProposal
+	PublicProposalToken                        string
+	Commissions                                bool
+	CommissionReport                           *billing.CommissionReport
+	CommissionRules                            []billing.CommissionRule
+	CommissionClosings                         []billing.CommissionClosing
+	SupplyItems                                []catalog.SupplyItem
+	AvailableSupplyLots                        []catalog.SupplyLot
+	SupplyMovements                            []catalog.SupplyMovement
+	AppointmentSupplies                        []catalog.SupplyMovement
+	SupplyIdempotencyKey                       string
 	DashboardBalanceAsOf                       string
 	DashboardSnap                              dashboard.ClinicDashboard
 	DashboardFreshText                         string
@@ -288,6 +320,8 @@ func (v view) PageTitle() string {
 		return "Novo item"
 	case v.CatalogMutation != nil:
 		return v.CatalogMutation.Title
+	case v.Catalog && v.CatalogShowSupplies:
+		return "Estoque de insumos"
 	case v.Catalog && v.CatalogShowItems:
 		return "Catálogo de itens"
 	case v.Catalog:
@@ -316,6 +350,10 @@ func (v view) PageTitle() string {
 		return "Status do pagamento"
 	case v.FakeCheckout != nil:
 		return "Checkout simulado"
+	case v.Proposals || v.ProposalNew || v.ProposalDetail != nil:
+		return "Orçamentos"
+	case v.Commissions:
+		return "Comissões"
 	case v.Billing:
 		return "Financeiro"
 	case v.CampaignNew:
@@ -371,7 +409,7 @@ func (v view) ActiveSection() string {
 		return "catalog"
 	case v.Clients || v.ClientNew || v.ClientDetail:
 		return "clients"
-	case v.Billing || v.SaleNew || v.SaleDetail || v.PaymentSettings:
+	case v.Billing || v.SaleNew || v.SaleDetail || v.PaymentSettings || v.Proposals || v.ProposalNew || v.ProposalDetail != nil || v.Commissions:
 		return "billing"
 	case v.BookingSettings:
 		return "agenda"

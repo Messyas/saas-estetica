@@ -16,6 +16,8 @@ const (
 	RuleMissingEmail     = "missing_email"
 	RuleEmailFailed      = "email_failed"
 	RuleEmailUnknown     = "email_unknown"
+	RuleSupplyLowStock   = "supply_low_stock"
+	RuleSupplyExpiring   = "supply_expiring"
 )
 
 type Alert struct {
