@@ -34,6 +34,7 @@ type Page struct {
 	Submitted     []Intake
 	Survey        *Survey
 	Responses     []Survey
+	Alerts        []AlertFlag
 	Review        *PlanReview
 	Access
 	Progress
@@ -115,6 +116,11 @@ func (s Store) Read(ctx context.Context, a Actor, id, section string, after time
 					return err
 				}
 			}
+			if section == "intake" || section == "entries" {
+				if p.Alerts, err = q.loadCaseAlerts(p.ID); err != nil {
+					return err
+				}
+			}
 			p.ReadOnly = readOnly || p.Role == "viewer" || !p.Active
 			if (section == "documents" || section == "team") && p.Role != "owner" || section == "gallery" && p.Role == "viewer" {
 				return denied()
@@ -150,7 +156,7 @@ func (s Store) Read(ctx context.Context, a Actor, id, section string, after time
 			case "team":
 				rows, err = q.QueryContext(ctx, `SELECT m.account_id,u.email,coalesce(a.access,'') FROM memberships m JOIN accounts u ON u.id=m.account_id
      LEFT JOIN care_assignments a ON a.clinic_id=m.clinic_id AND a.client_id=$2 AND a.case_id=$3 AND a.account_id=m.account_id
-     WHERE m.clinic_id=$1 AND m.account_id<>$4 AND m.active AND concat(m.clinic_id,':',m.account_id)=ANY(string_to_array($5,',')) ORDER BY u.email LIMIT 100`, a.Clinic, a.Client, id, a.Account, s.Members)
+     WHERE m.clinic_id=$1 AND m.account_id<>$4 AND m.active AND (m.role_clinical OR concat(m.clinic_id,':',m.account_id)=ANY(string_to_array($5,','))) ORDER BY u.email LIMIT 100`, a.Clinic, a.Client, id, a.Account, s.Members)
 				if err != nil {
 					return err
 				}

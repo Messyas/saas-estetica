@@ -53,6 +53,7 @@ func (s Store) Account(ctx context.Context, token []byte) (v AccountSummary, err
 		        COALESCE(m.role_owner, false),
 		        COALESCE(m.role_operator, false),
 		        COALESCE(m.role_finance, false),
+		        COALESCE(m.role_clinical, false),
 		        COALESCE(pr.platform_admin, false),
 		        COALESCE(pr.platform_finance_read, false)
 		 FROM accounts a
@@ -75,6 +76,7 @@ func (s Store) Account(ctx context.Context, token []byte) (v AccountSummary, err
 		&v.Roles.Owner,
 		&v.Roles.Operator,
 		&v.Roles.Finance,
+		&v.Roles.Clinical,
 		&v.Platform.Admin,
 		&v.Platform.FinanceRead,
 	)

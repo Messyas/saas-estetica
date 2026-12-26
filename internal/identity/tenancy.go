@@ -12,10 +12,11 @@ type Roles struct {
 	Owner    bool
 	Operator bool
 	Finance  bool
+	Clinical bool
 }
 
 func (r Roles) Valid() bool {
-	return r.Owner || r.Operator || r.Finance
+	return r.Owner || r.Operator || r.Finance || r.Clinical
 }
 
 func (r Roles) CanManageTeam() bool {
@@ -28,6 +29,11 @@ func (r Roles) CanOperate() bool {
 
 func (r Roles) CanAccessFinance() bool {
 	return r.Owner || r.Finance
+}
+
+// CanAccessClinical is never inherited from commercial Owner.
+func (r Roles) CanAccessClinical() bool {
+	return r.Clinical
 }
 
 // ParseRoles parses a comma-separated list of clinic roles ("owner", "operator", "finance").
@@ -43,6 +49,8 @@ func ParseRoles(raw string) (Roles, error) {
 			r.Operator = true
 		case "finance":
 			r.Finance = true
+		case "clinical":
+			r.Clinical = true
 		default:
 			return Roles{}, fault.New(fault.CodeInvalidRole, "identity.parse_roles", 400, nil)
 		}

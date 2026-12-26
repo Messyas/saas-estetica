@@ -485,7 +485,7 @@ func (a *app) buildClientDetailView(r *http.Request, account identity.AccountSum
 	v.ClientDetail = true
 	v.ClientSection = section
 	v.ClientSheet = r.Header.Get("HX-Request") == "true"
-	v.CareEnabled = a.care.Enabled(clinic, account.AccountID)
+	v.CareEnabled = a.hasClinicalAccess(account)
 	v.ClientSections = []clientSection{{"overview", "Resumo"}, {"timeline", "Histórico"}, {"profile", "Cadastro"}, {"visits", "Agendamentos"}, {"communication", "Comunicação"}}
 	if account.Roles.CanAccessFinance() {
 		v.ClientSections = append(v.ClientSections, clientSection{"finance", "Financeiro"}, clientSection{"packages", "Pacotes"})

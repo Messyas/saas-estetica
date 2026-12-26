@@ -19,6 +19,7 @@ func parseFormRoles(r *http.Request) identity.Roles {
 		Owner:    r.PostForm.Get("role_owner") == "on",
 		Operator: r.PostForm.Get("role_operator") == "on",
 		Finance:  r.PostForm.Get("role_finance") == "on",
+		Clinical: r.PostForm.Get("role_clinical") == "on",
 	}
 }
 
@@ -57,6 +58,10 @@ func filterMembers(all []identity.Member, q, role, status string) []identity.Mem
 			}
 		case "finance":
 			if !m.Roles.Finance {
+				continue
+			}
+		case "clinical":
+			if !m.Roles.Clinical {
 				continue
 			}
 		}

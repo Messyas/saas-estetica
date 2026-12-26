@@ -19,7 +19,7 @@
       {{template "topbar" .}}
       <div class="workspace__canvas"{{if $app}} tabindex="0" role="region" aria-label="Conteúdo da página"{{end}}>
         <div class="workspace__body stack"{{if or .TeamNew .TeamRolesPage .ClientNew .ClientAction .AppointmentNew .AppointmentEdit .SaleNew .CampaignNew .CampaignAction .TemplateNew .CatalogProfNew .CatalogItemNew .CatalogMutation .NotificationRuleNew .PaymentSettings}} hx-disable{{end}}>
-          {{if .CarePhotos}}{{template "care-gallery-page" .}}{{else if .Care}}{{template "care" .Care}}{{else if .PaymentReturn}}{{template "payment-return" .}}
+          {{if .CarePhotos}}{{template "care-gallery-page" .}}{{else if .Care}}{{template "care" .Care}}{{else if .CareQuestionnaires}}{{template "care-questionnaires" .}}{{else if .CareQuestionnaireEdit}}{{template "care-questionnaire-editor" .}}{{else if .PaymentReturn}}{{template "payment-return" .}}
           {{else if .FakeCheckout}}{{template "fake-checkout" .}}
           {{else if .AdminClinics}}{{template "admin-clinics" .}}
           {{else if .Admin}}{{template "admin" .}}

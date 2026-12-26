@@ -74,9 +74,9 @@ func (s Store) CreateMember(ctx context.Context, clinicID, actorAccountID int64,
 
 	_, err = tx.ExecContext(
 		ctx,
-		`INSERT INTO memberships(clinic_id, account_id, role_owner, role_operator, role_finance, active)
-VALUES($1, $2, $3, $4, $5, true)`,
-		clinicID, accountID, roles.Owner, roles.Operator, roles.Finance,
+		`INSERT INTO memberships(clinic_id, account_id, role_owner, role_operator, role_finance, role_clinical, active)
+VALUES($1, $2, $3, $4, $5, $6, true)`,
+		clinicID, accountID, roles.Owner, roles.Operator, roles.Finance, roles.Clinical,
 	)
 	if err != nil {
 		return 0, fault.New(fault.CodeSecurityUpdateFailed, op, 503, err)
@@ -116,14 +116,15 @@ func (s Store) AddExistingMember(ctx context.Context, clinicID, accountID, actor
 
 	_, err = tx.ExecContext(
 		ctx,
-		`INSERT INTO memberships(clinic_id, account_id, role_owner, role_operator, role_finance, active)
-VALUES($1, $2, $3, $4, $5, true)
+		`INSERT INTO memberships(clinic_id, account_id, role_owner, role_operator, role_finance, role_clinical, active)
+VALUES($1, $2, $3, $4, $5, $6, true)
 ON CONFLICT (clinic_id, account_id) DO UPDATE SET
   role_owner = excluded.role_owner,
   role_operator = excluded.role_operator,
   role_finance = excluded.role_finance,
+  role_clinical = excluded.role_clinical,
   active = true`,
-		clinicID, accountID, roles.Owner, roles.Operator, roles.Finance,
+		clinicID, accountID, roles.Owner, roles.Operator, roles.Finance, roles.Clinical,
 	)
 	if err != nil {
 		return fault.New(fault.CodeSecurityUpdateFailed, op, 503, err)
@@ -144,7 +145,7 @@ ON CONFLICT (clinic_id, account_id) DO UPDATE SET
 func (s Store) ListMembers(ctx context.Context, clinicID int64) ([]Member, error) {
 	rows, err := s.db.QueryContext(
 		ctx,
-		`SELECT m.id, m.account_id, m.clinic_id, a.email, m.role_owner, m.role_operator, m.role_finance, m.active
+		`SELECT m.id, m.account_id, m.clinic_id, a.email, m.role_owner, m.role_operator, m.role_finance, m.role_clinical, m.active
 FROM memberships m
 JOIN accounts a ON a.id = m.account_id
 WHERE m.clinic_id = $1
@@ -159,7 +160,7 @@ ORDER BY m.id ASC`,
 	var members []Member
 	for rows.Next() {
 		var m Member
-		if err := rows.Scan(&m.MembershipID, &m.AccountID, &m.ClinicID, &m.Email, &m.Roles.Owner, &m.Roles.Operator, &m.Roles.Finance, &m.Active); err != nil {
+		if err := rows.Scan(&m.MembershipID, &m.AccountID, &m.ClinicID, &m.Email, &m.Roles.Owner, &m.Roles.Operator, &m.Roles.Finance, &m.Roles.Clinical, &m.Active); err != nil {
 			return nil, err
 		}
 		members = append(members, m)
@@ -170,7 +171,7 @@ ORDER BY m.id ASC`,
 func (s Store) ListAccountClinics(ctx context.Context, accountID int64) ([]ClinicMembership, error) {
 	rows, err := s.db.QueryContext(
 		ctx,
-		`SELECT c.id, c.name, c.timezone, c.currency, m.role_owner, m.role_operator, m.role_finance, m.active
+		`SELECT c.id, c.name, c.timezone, c.currency, m.role_owner, m.role_operator, m.role_finance, m.role_clinical, m.active
 FROM memberships m
 JOIN clinics c ON c.id = m.clinic_id
 WHERE m.account_id = $1 AND m.active AND c.active
@@ -185,7 +186,7 @@ ORDER BY m.clinic_id ASC`,
 	var clinics []ClinicMembership
 	for rows.Next() {
 		var c ClinicMembership
-		if err := rows.Scan(&c.ClinicID, &c.ClinicName, &c.Timezone, &c.Currency, &c.Roles.Owner, &c.Roles.Operator, &c.Roles.Finance, &c.Active); err != nil {
+		if err := rows.Scan(&c.ClinicID, &c.ClinicName, &c.Timezone, &c.Currency, &c.Roles.Owner, &c.Roles.Operator, &c.Roles.Finance, &c.Roles.Clinical, &c.Active); err != nil {
 			return nil, err
 		}
 		clinics = append(clinics, c)
@@ -260,8 +261,8 @@ func (s Store) UpdateMemberRoles(ctx context.Context, clinicID, memberAccountID,
 
 	_, err = tx.ExecContext(
 		ctx,
-		"UPDATE memberships SET role_owner=$3, role_operator=$4, role_finance=$5 WHERE clinic_id=$1 AND account_id=$2",
-		clinicID, memberAccountID, roles.Owner, roles.Operator, roles.Finance,
+		"UPDATE memberships SET role_owner=$3, role_operator=$4, role_finance=$5, role_clinical=$6 WHERE clinic_id=$1 AND account_id=$2",
+		clinicID, memberAccountID, roles.Owner, roles.Operator, roles.Finance, roles.Clinical,
 	)
 	if err != nil {
 		return fault.New(fault.CodeSecurityUpdateFailed, op, 503, err)

@@ -105,7 +105,7 @@ func (a *app) carePage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	actor := care.Actor{Clinic: user.ClinicID, Account: user.AccountID, Client: number(r.PathValue("id")), Session: token(r)}
-	if !a.care.Enabled(actor.Clinic, actor.Account) || actor.Client <= 0 {
+	if !a.hasClinicalAccess(user) || actor.Client <= 0 {
 		reject(w, fault.CodeResourceNotFound, "care.scope", 404)
 		return
 	}

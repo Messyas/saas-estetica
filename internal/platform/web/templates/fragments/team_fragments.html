@@ -26,6 +26,7 @@
                   {{if .Roles.Owner}}<span class="badge" data-state="info">Proprietária</span>{{end}}
                   {{if .Roles.Operator}}<span class="badge">Operação</span>{{end}}
                   {{if .Roles.Finance}}<span class="badge">Financeiro</span>{{end}}
+                  {{if .Roles.Clinical}}<span class="badge" data-state="confirmed">Clínico</span>{{end}}
                 </div>
               </td>
               <td data-label="Situação">
@@ -91,6 +92,7 @@
       <label class="checkbox-row"><input type="checkbox" name="role_owner"{{if .TeamFormRoles.Owner}} checked{{end}}> Proprietária (gestão total, equipe e financeiro)</label>
       <label class="checkbox-row"><input type="checkbox" name="role_operator"{{if .TeamFormRoles.Operator}} checked{{end}} {{if .TeamRolesError}}aria-invalid="true"{{end}}> Operação (agenda, clientes, catálogo e campanhas)</label>
       <label class="checkbox-row"><input type="checkbox" name="role_finance"{{if .TeamFormRoles.Finance}} checked{{end}}> Financeiro (vendas, pagamentos e relatórios financeiros)</label>
+      <label class="checkbox-row"><input type="checkbox" name="role_clinical"{{if .TeamFormRoles.Clinical}} checked{{end}}> Clínico (anamnese, prontuário e termos de consentimento)</label>
       {{if .TeamRolesError}}<span id="team-roles-error" class="field__error" role="alert">{{.TeamRolesError}}</span>{{end}}
     </fieldset>
     <div class="dialog__footer">
@@ -115,6 +117,7 @@
       <label class="checkbox-row"><input type="checkbox" name="role_owner" {{if .TeamTarget.Roles.Owner}}checked{{end}}> Proprietária</label>
       <label class="checkbox-row"><input type="checkbox" name="role_operator" {{if .TeamTarget.Roles.Operator}}checked{{end}} {{if .TeamRolesError}}aria-invalid="true"{{end}}> Operação</label>
       <label class="checkbox-row"><input type="checkbox" name="role_finance" {{if .TeamTarget.Roles.Finance}}checked{{end}}> Financeiro</label>
+      <label class="checkbox-row"><input type="checkbox" name="role_clinical" {{if .TeamTarget.Roles.Clinical}}checked{{end}}> Clínico</label>
       {{if .TeamRolesError}}<span id="team-edit-roles-error" class="field__error" role="alert">{{.TeamRolesError}}</span>{{end}}
     </fieldset>
     <div class="dialog__footer">

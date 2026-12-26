@@ -89,7 +89,9 @@ func (s Store) ProcessPhoto(ctx context.Context) (bool, error) {
 	}
 	var result processedPhoto
 	cause := errRejected
-	if j.attempts <= 3 && s.Enabled(j.clinic, j.author) {
+	var authorClinical bool
+	_ = s.DB.QueryRowContext(ctx, `SELECT coalesce(role_clinical,false) FROM memberships WHERE clinic_id=$1 AND account_id=$2 AND active`, j.clinic, j.author).Scan(&authorClinical)
+	if j.attempts <= 3 && (authorClinical || s.Enabled(j.clinic, j.author)) {
 		result, cause = processPhoto(j.source)
 	}
 	err = transaction(ctx, s.DB, func(tx *sql.Tx) error {

@@ -60,7 +60,7 @@ func transaction(ctx context.Context, db *sql.DB, run func(*sql.Tx) error) (resu
 
 // Serialize writes for this client, never for the entire practice.
 func (s Store) scoped(ctx context.Context, a Actor, write bool, run func(scope) error) error {
-	if !s.Enabled(a.Clinic, a.Account) {
+	if a.Clinic <= 0 || a.Account <= 0 || a.Client <= 0 {
 		return missing()
 	}
 	return transaction(ctx, s.DB, func(tx *sql.Tx) error {
@@ -69,13 +69,17 @@ func (s Store) scoped(ctx context.Context, a Actor, write bool, run func(scope) 
 		if write {
 			lock = " FOR UPDATE OF c"
 		}
-		err := tx.QueryRowContext(ctx, `SELECT c.name,k.timezone,c.active FROM clients c
+		var hasClinical bool
+		err := tx.QueryRowContext(ctx, `SELECT c.name,k.timezone,c.active,coalesce(m.role_clinical,false) FROM clients c
   JOIN clinics k ON k.id=c.clinic_id AND k.active
   JOIN memberships m ON m.clinic_id=k.id AND m.active AND m.account_id=$2
   JOIN sessions s ON s.account=m.account_id AND s.clinic_id=k.id AND s.token=$4 AND NOT s.pending AND s.expires>now()
-  WHERE c.clinic_id=$1 AND c.id=$3`+lock+" FOR SHARE OF m,s", a.Clinic, a.Account, a.Client, a.Session).Scan(&q.Name, &q.Zone, &q.Active)
+  WHERE c.clinic_id=$1 AND c.id=$3`+lock+" FOR SHARE OF m,s", a.Clinic, a.Account, a.Client, a.Session).Scan(&q.Name, &q.Zone, &q.Active, &hasClinical)
 		if err != nil {
 			return err
+		}
+		if !hasClinical && !s.Enabled(a.Clinic, a.Account) {
+			return missing()
 		}
 		return run(q)
 	})
@@ -193,7 +197,17 @@ func (s Store) Apply(ctx context.Context, a Actor, c Command) (string, error) {
 			if c.Role == "revoke" {
 				_, err = q.ExecContext(ctx, "DELETE FROM care_assignments WHERE clinic_id=$1 AND client_id=$2 AND case_id=$3 AND account_id=$4", a.Clinic, a.Client, c.Case, c.Target)
 			} else {
-				if !s.Enabled(a.Clinic, c.Target) || (c.Role != "viewer" && c.Role != "editor") {
+				if c.Role != "viewer" && c.Role != "editor" {
+					return invalid()
+				}
+				var targetClinical bool
+				if err := q.QueryRowContext(ctx, `SELECT coalesce(role_clinical,false) FROM memberships WHERE clinic_id=$1 AND account_id=$2 AND active`, a.Clinic, c.Target).Scan(&targetClinical); err != nil {
+					if errors.Is(err, sql.ErrNoRows) {
+						return invalid()
+					}
+					return err
+				}
+				if !targetClinical && !s.Enabled(a.Clinic, c.Target) {
 					return invalid()
 				}
 				var id int64

@@ -114,15 +114,16 @@ func (s Store) Sign(ctx context.Context, secret string, d Decision) (Document, e
 		var clinic, client, author int64
 		var id string
 		var checksum []byte
-		err := tx.QueryRowContext(ctx, `SELECT d.id,d.clinic_id,d.client_id,d.case_id,d.author_id,d.body,d.digest FROM care_documents d
+		var authorClinical bool
+		err := tx.QueryRowContext(ctx, `SELECT d.id,d.clinic_id,d.client_id,d.case_id,d.author_id,d.body,d.digest,coalesce(m.role_clinical,false) FROM care_documents d
    JOIN memberships m ON m.clinic_id=d.clinic_id AND m.account_id=d.author_id AND m.active
    JOIN clinics k ON k.id=d.clinic_id AND k.active
    JOIN clients c ON c.clinic_id=d.clinic_id AND c.id=d.client_id AND c.active
-   WHERE d.secret_hash=$1 AND d.decision IS NULL AND d.expires>clock_timestamp() FOR UPDATE OF d`, digest([]byte(secret))).Scan(&doc.ID, &clinic, &client, &id, &author, &doc.Body, &checksum)
+   WHERE d.secret_hash=$1 AND d.decision IS NULL AND d.expires>clock_timestamp() FOR UPDATE OF d`, digest([]byte(secret))).Scan(&doc.ID, &clinic, &client, &id, &author, &doc.Body, &checksum, &authorClinical)
 		if err != nil {
 			return err
 		}
-		if !s.Enabled(clinic, author) || !bytes.Equal(checksum, digest([]byte(doc.Body))) {
+		if (!authorClinical && !s.Enabled(clinic, author)) || !bytes.Equal(checksum, digest([]byte(doc.Body))) {
 			return missing()
 		}
 		action := "presented"

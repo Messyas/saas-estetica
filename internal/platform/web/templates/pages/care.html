@@ -39,8 +39,11 @@
 {{$base := printf "/clients/%d/care" .Client}}
 <section class="care stack" hx-disable>
   <header class="page-header">
-    <div class="page-header__titles"><small>Atendimento · Ambiente local de demonstração</small><h1><bdi>{{.Name}}</bdi></h1></div>
-    <a class="button button--quiet" href="/clients/{{.Client}}">Voltar ao cadastro</a>
+    <div class="page-header__titles"><small>Atendimento clínico e anamnese</small><h1><bdi>{{.Name}}</bdi></h1></div>
+    <div class="cluster">
+      <a class="button button--quiet button--sm" href="/care/questionnaires">Modelos de anamnese</a>
+      <a class="button button--quiet button--sm" href="/clients/{{.Client}}">Voltar ao cadastro</a>
+    </div>
   </header>
   <p class="notice">Use somente informações fictícias. Sem validade clínica ou jurídica.</p>
   {{if and (eq .Section "intake") .Active (not .ReadOnly)}}
@@ -106,6 +109,20 @@
           {{if .ReadOnly}}<span class="badge">Somente leitura</span>{{if and .Active (ne .Role "viewer")}}<a href="{{$base}}?case={{.ID}}&amp;section={{.Section}}{{if $.Appointment}}&amp;appointment={{$.Appointment}}{{end}}">Voltar à edição</a>{{end}}
           {{else}}<a class="button button--quiet button--sm" href="{{$base}}?case={{.ID}}&amp;section={{.Section}}&amp;mode=read{{if $.Appointment}}&amp;appointment={{$.Appointment}}{{end}}">Somente leitura</a>{{end}}
         </div>
+        {{if .Alerts}}
+        <section class="stack stack--sm" role="region" aria-label="Alertas clínicos">
+          <strong>Alertas clínicos e contraindicações</strong>
+          <div class="stack stack--sm">
+            {{range .Alerts}}
+              <p class="notice {{if eq .Severity "blocker"}}notice--danger{{end}}">
+                <span class="badge" data-state="{{if eq .Severity "blocker"}}no_show{{else}}waiting{{end}}">{{if eq .Severity "blocker"}}Bloqueio{{else}}Atenção{{end}}</span>
+                <strong>{{.Label}}</strong>{{if .Detail}} — {{.Detail}}{{end}}
+                <small>({{.ServiceName}} · {{.When}})</small>
+              </p>
+            {{end}}
+          </div>
+        </section>
+        {{end}}
         {{if and .Appointment (eq .Section "intake" "entries" "questions")}}
         <div class="cluster"><strong>Reserva #{{.Appointment}}</strong>
           {{if .Linked}}<span class="badge">Visita vinculada</span>

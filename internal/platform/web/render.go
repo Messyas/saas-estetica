@@ -90,6 +90,10 @@ type view struct {
 	CarePhotos                                 bool
 	Care                                       *care.Page
 	CareEnabled                                bool
+	CareQuestionnaires                         bool
+	CareQuestionnaireEdit                      *care.QuestionnaireSummary
+	QuestionnaireList                          []care.QuestionnaireSummary
+	QuestionnairePresets                       []care.Preset
 	Signing                                    care.Document
 	Mail, Verified, Recover                    bool
 	Google, MFA, Linked, Ready, Challenge      bool
@@ -249,6 +253,9 @@ func (v view) PageTitle() string {
 	if v.Care != nil {
 		return "Atendimento"
 	}
+	if v.CareQuestionnaires || v.CareQuestionnaireEdit != nil {
+		return "Modelos de anamnese"
+	}
 	switch {
 	case v.DevProposal != "":
 		return "Proposta visual"
@@ -335,7 +342,7 @@ func (v view) PageTitle() string {
 
 // ActiveSection identifies the highlighted sidebar destination.
 func (v view) ActiveSection() string {
-	if v.Care != nil {
+	if v.Care != nil || v.CareQuestionnaires || v.CareQuestionnaireEdit != nil {
 		return "clients"
 	}
 	switch {

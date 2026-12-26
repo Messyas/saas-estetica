@@ -559,7 +559,7 @@ func (a *app) buildAppointmentDetailView(r *http.Request, account identity.Accou
 	v.AppointmentDetail = true
 	v.AppointmentDialog = r.Header.Get("HX-Request") == "true"
 	v.Appointment = av
-	v.CareEnabled = a.care.Enabled(account.ClinicID, account.AccountID)
+	v.CareEnabled = a.hasClinicalAccess(account)
 	v.AppointmentEvents = evRows
 	v.AllowedTransitions = appointments.AllowedTransitions(ap.Status)
 	v.Professionals = profs

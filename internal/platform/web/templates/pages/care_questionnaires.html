@@ -1,0 +1,149 @@
+{{define "care-questionnaires"}}
+<div class="page-header">
+  <div class="page-header__titles">
+    <small><a href="/clients">← Voltar para clientes</a></small>
+    <h1>Modelos de anamnese</h1>
+    <p>Personalize as perguntas e alertas de contraindicação por procedimento. Cada publicação cria uma nova revisão sem alterar respostas antigas.</p>
+  </div>
+</div>
+{{template "feedback" .}}
+<section class="panel stack" aria-labelledby="services-q-heading">
+  <h2 id="services-q-heading">Fichas por procedimento</h2>
+  {{if .QuestionnaireList}}
+    <div class="data-table-wrap">
+      <table class="data-table">
+        <caption>Serviços ativos e revisão atual da ficha</caption>
+        <thead>
+          <tr>
+            <th scope="col">Procedimento</th>
+            <th scope="col">Modelo atual</th>
+            <th scope="col" class="data-table__num">Perguntas</th>
+            <th scope="col" class="data-table__num">Alertas</th>
+            <th scope="col" class="data-table__actions">Ação</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .QuestionnaireList}}
+            <tr>
+              <td data-label="Procedimento"><span class="data-table__primary"><bdi>{{.ServiceName}}</bdi></span></td>
+              <td data-label="Modelo atual">
+                {{if .Custom}}<span class="badge" data-state="confirmed">Personalizado · Rev. {{.Revision}}</span>{{else}}<span class="badge">Padrão geral · Rev. {{.Revision}}</span>{{end}}
+              </td>
+              <td data-label="Perguntas" class="data-table__num">{{.QuestionCount}}</td>
+              <td data-label="Alertas" class="data-table__num">{{.RedFlagCount}}</td>
+              <td data-label="Ação" class="data-table__actions">
+                <a class="button button--sm button--quiet" href="/care/questionnaires/editor?service_id={{.ServiceID}}">Personalizar</a>
+              </td>
+            </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  {{else}}
+    <div class="empty">
+      <h3>Nenhum serviço cadastrado</h3>
+      <p>Cadastre procedimentos no catálogo para vincular fichas de anamnese específicas.</p>
+    </div>
+  {{end}}
+</section>
+{{if .QuestionnaireList}}
+<section class="panel stack" aria-labelledby="presets-heading">
+  <h2 id="presets-heading">Biblioteca de fichas prontas</h2>
+  <p class="field__help">Escolha um procedimento e aplique um modelo profissional como nova revisão (você pode ajustar as perguntas depois).</p>
+  <div class="choice-cards">
+    {{range .QuestionnairePresets}}
+      <article class="panel panel--section stack stack--sm">
+        <div class="cluster">
+          <h3>{{.Name}}</h3>
+          <span class="badge">{{len .Questions}} perguntas</span>
+        </div>
+        <p class="field__help">{{.Summary}}</p>
+        <form class="form" method="post" action="/care/questionnaires/preset">
+          <input type="hidden" name="preset_key" value="{{.Key}}">
+          <label class="field">Aplicar ao procedimento
+            <select name="service_id" required>
+              {{range $.QuestionnaireList}}
+                <option value="{{.ServiceID}}">{{.ServiceName}}</option>
+              {{end}}
+            </select>
+          </label>
+          <button class="button button--sm button--primary" type="submit">Aplicar modelo</button>
+        </form>
+      </article>
+    {{end}}
+  </div>
+</section>
+{{end}}
+{{end}}
+
+{{define "care-questionnaire-editor"}}
+<div class="page-header">
+  <div class="page-header__titles">
+    <small><a href="/care/questionnaires">← Voltar para modelos</a></small>
+    <h1>Personalizar ficha · <bdi>{{.CareQuestionnaireEdit.ServiceName}}</bdi></h1>
+    <p>Revisão atual: {{.CareQuestionnaireEdit.Revision}}. Salvar publica uma nova revisão imutável (máximo de 12 perguntas).</p>
+  </div>
+</div>
+{{template "feedback" .}}
+<section class="panel stack">
+  <form class="form form--wide" method="post" action="/care/questionnaires">
+    <input type="hidden" name="service_id" value="{{.CareQuestionnaireEdit.ServiceID}}">
+    {{range $i, $q := .CareQuestionnaireEdit.Questions}}
+      <fieldset class="care-fields stack stack--sm">
+        <legend>Pergunta {{nextPosition $i}}</legend>
+        <input type="hidden" name="q_key" value="{{$q.Key}}">
+        <label class="field">Enunciado da pergunta
+          <input name="q_label" value="{{$q.Label}}" maxlength="180" required>
+        </label>
+        <div class="form-grid">
+          <label class="field">Tipo de resposta
+            <select name="q_mode">
+              <option value="yes_no" {{if eq $q.When "yes"}}selected{{end}}>Sim / Não (com detalhe se Sim)</option>
+              <option value="text" {{if ne $q.When "yes"}}selected{{end}}>Descrição textual</option>
+            </select>
+          </label>
+          <label class="field">Alerta clínico (se responder Sim)
+            <select name="q_severity">
+              <option value="" {{if eq $q.Severity ""}}selected{{end}}>Nenhum</option>
+              <option value="warning" {{if eq $q.Severity "warning"}}selected{{end}}>Atenção (amarelo)</option>
+              <option value="blocker" {{if eq $q.Severity "blocker"}}selected{{end}}>Bloqueio / Contraindicação (vermelho)</option>
+            </select>
+          </label>
+        </div>
+      </fieldset>
+    {{end}}
+    {{if lt (len .CareQuestionnaireEdit.Questions) 12}}
+      <details class="disclosure">
+        <summary>Adicionar nova pergunta</summary>
+        <fieldset class="care-fields stack stack--sm">
+          <legend>Nova pergunta</legend>
+          <input type="hidden" name="q_key" value="">
+          <label class="field">Enunciado da pergunta
+            <input name="q_label" maxlength="180" placeholder="Ex. Possui alergia a látex?">
+          </label>
+          <div class="form-grid">
+            <label class="field">Tipo de resposta
+              <select name="q_mode">
+                <option value="yes_no">Sim / Não (com detalhe se Sim)</option>
+                <option value="text">Descrição textual</option>
+              </select>
+            </label>
+            <label class="field">Alerta clínico (se responder Sim)
+              <select name="q_severity">
+                <option value="">Nenhum</option>
+                <option value="warning">Atenção (amarelo)</option>
+                <option value="blocker">Bloqueio / Contraindicação (vermelho)</option>
+              </select>
+            </label>
+          </div>
+        </fieldset>
+      </details>
+    {{end}}
+    <div class="dialog__footer">
+      <a class="button button--quiet" href="/care/questionnaires">Cancelar</a>
+      <button class="button button--primary" type="submit">Publicar nova revisão</button>
+    </div>
+  </form>
+</section>
+{{end}}
+

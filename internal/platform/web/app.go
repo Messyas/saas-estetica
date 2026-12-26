@@ -107,14 +107,20 @@ func New(db *sql.DB, log *slog.Logger, secure bool) http.Handler {
 		logger:      log,
 	}
 	m := http.NewServeMux()
-	if os.Getenv("APP_ENV") == "local" && os.Getenv("CARE_LOCAL_MEMBERS") != "" {
-		a.care = care.Store{DB: db, Members: os.Getenv("CARE_LOCAL_MEMBERS")}
-		m.HandleFunc("GET /clients/{id}/care", a.carePage)
-		m.HandleFunc("POST /clients/{id}/care", a.carePage)
-		m.HandleFunc("GET /clients/{id}/care/media/{asset}", a.carePage)
-		m.HandleFunc("GET /signing", a.signing)
-		m.HandleFunc("POST /signing", a.signing)
+	careMembers := ""
+	if os.Getenv("APP_ENV") == "local" {
+		careMembers = os.Getenv("CARE_LOCAL_MEMBERS")
 	}
+	a.care = care.Store{DB: db, Members: careMembers}
+	m.HandleFunc("GET /clients/{id}/care", a.carePage)
+	m.HandleFunc("POST /clients/{id}/care", a.carePage)
+	m.HandleFunc("GET /clients/{id}/care/media/{asset}", a.carePage)
+	m.HandleFunc("GET /signing", a.signing)
+	m.HandleFunc("POST /signing", a.signing)
+	m.HandleFunc("GET /care/questionnaires", a.careQuestionnairesPage)
+	m.HandleFunc("POST /care/questionnaires/preset", a.careQuestionnairesInstallPreset)
+	m.HandleFunc("GET /care/questionnaires/editor", a.careQuestionnairesEditor)
+	m.HandleFunc("POST /care/questionnaires", a.careQuestionnairesPublish)
 	for _, name := range []string{"ui.css", "proposals.css", "theme.js", "ui.js", "htmx.min.js", "js/dialog.js", "js/combobox.js", "js/dashboard.js", "js/command.js", "js/care.js", "js/playground.js", "js/agenda.js", "js/temporal-picker.js"} {
 		asset := name
 		content, err := files.ReadFile("assets/" + asset)
