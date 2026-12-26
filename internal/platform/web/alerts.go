@@ -350,6 +350,15 @@ func (a *app) notificationsPage(w http.ResponseWriter, r *http.Request) {
 	v.NotificationRules = rules
 	v.OutboxJobs = jobs
 	v.MessageTemplates = tpls
+	if pc, pErr := a.appointments.GetPostCareSettings(r.Context(), account.ClinicID); pErr == nil {
+		v.PostCareSettings = pc
+	}
+	if tasks, tErr := a.appointments.ListPendingPostCareTasks(r.Context(), account.ClinicID, 25); tErr == nil {
+		v.PostCareTasks = a.buildPostCareTaskViews(tasks, account.Timezone)
+	}
+	if r.URL.Query().Get("postcare_saved") == "1" {
+		v.Notice = "Configurações de pós-procedimento atualizadas."
+	}
 	render(w, http.StatusOK, v)
 }
 

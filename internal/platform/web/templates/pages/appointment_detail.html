@@ -160,6 +160,37 @@
       {{end}}
     </section>
   {{end}}
+  {{if .AppointmentPostCare}}
+    <section class="stack stack--sm" aria-labelledby="postcare-appt-heading">
+      <h3 id="postcare-appt-heading">Pós-procedimento e retorno</h3>
+      {{range .AppointmentPostCare}}
+        <div class="stack stack--sm care-item">
+          <div class="cluster">
+            <span class="badge" data-state="{{if eq .Status "sent"}}completed{{else if eq .Status "pending"}}waiting{{else}}cancelled{{end}}">{{if eq .Kind "post_care"}}Cuidados pós{{else}}Retorno{{end}} · {{if eq .Status "sent"}}Enviado{{else if eq .Status "pending"}}Pendente{{else}}Dispensado{{end}}</span>
+            <small>Previsto: {{.DueLabel}}</small>
+          </div>
+          <p class="care-text">{{.Message}}</p>
+          {{if eq .Status "pending"}}
+            <div class="cluster table-actions">
+              {{if .WhatsAppURL}}<a class="button button--sm button--quiet" href="{{.WhatsAppURL}}" target="_blank" rel="noopener noreferrer">Enviar no WhatsApp</a>{{end}}
+              <form method="post" action="/postcare/{{.ID}}/sent" hx-post="/postcare/{{.ID}}/sent" hx-target="#modal-dialog [data-dialog-body]" hx-swap="innerHTML">
+                <input type="hidden" name="from" value="appointment">
+                <input type="hidden" name="filter_view" value="{{$.AgendaView}}">
+                <input type="hidden" name="filter_date" value="{{$.AgendaDate}}">
+                <button class="button button--sm" type="submit">Marcar enviado</button>
+              </form>
+              <form method="post" action="/postcare/{{.ID}}/dismiss" hx-post="/postcare/{{.ID}}/dismiss" hx-target="#modal-dialog [data-dialog-body]" hx-swap="innerHTML">
+                <input type="hidden" name="from" value="appointment">
+                <input type="hidden" name="filter_view" value="{{$.AgendaView}}">
+                <input type="hidden" name="filter_date" value="{{$.AgendaDate}}">
+                <button class="button button--sm button--quiet" type="submit">Dispensar</button>
+              </form>
+            </div>
+          {{end}}
+        </div>
+      {{end}}
+    </section>
+  {{end}}
   {{if .AppointmentEvents}}
     <a href="/appointments/{{.Appointment.ID}}?section=history"
        hx-get="/appointments/{{.Appointment.ID}}/detail?section=history"

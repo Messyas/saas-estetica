@@ -233,6 +233,12 @@ type view struct {
 	NotificationRuleForm                       messaging.NotificationRule
 	NotificationCurrentTemplateMissing         bool
 	OutboxJobs                                 []messaging.OutboxJob
+	BookingSettings                            bool
+	BookingForm                                *BookingSettingsFormView
+	PublicBooking                              *PublicBookingView
+	PostCareSettings                           appointments.PostCareSettings
+	PostCareTasks                              []PostCareTaskView
+	AppointmentPostCare                        []PostCareTaskView
 	DashboardBalanceAsOf                       string
 	DashboardSnap                              dashboard.ClinicDashboard
 	DashboardFreshText                         string
@@ -296,6 +302,8 @@ func (v view) PageTitle() string {
 		return "Novo agendamento"
 	case v.AppointmentEdit != nil:
 		return "Editar agendamento"
+	case v.BookingSettings:
+		return "Agendamento online"
 	case v.AppointmentDetail:
 		return "Atendimento"
 	case v.SaleNew:
@@ -365,6 +373,8 @@ func (v view) ActiveSection() string {
 		return "clients"
 	case v.Billing || v.SaleNew || v.SaleDetail || v.PaymentSettings:
 		return "billing"
+	case v.BookingSettings:
+		return "agenda"
 	case v.Campaigns || v.CampaignNew || v.CampaignDetail || v.CampaignAction != "":
 		return "campaigns"
 	case v.Templates || v.TemplateNew:

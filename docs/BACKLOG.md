@@ -43,8 +43,8 @@ Módulos afetados: `internal/appointments`, `internal/payments`, `internal/messa
 
 | ID | Entrega | Critério de aceite / encaixe no monólito | Status |
 |---|---|---|---|
-| **BL-11** | **Portal público `/book/{clinic_slug}`** | Página pública responsiva para a cliente escolher serviço, profissional e horário livre real do `appointments.Store`, com opção de exigir sinal via Pix/Cartão antes de confirmar a reserva. | `[ ]` |
-| **BL-12** | **Pós-procedimento e retorno automático** | Ao finalizar atendimento (`completed`), agendar envio de cuidados pós-procedimento (via `email_outbox` / tarefa de WhatsApp manual) e lembrete de retorno clínico após X dias. | `[ ]` |
+| **BL-11** | **Portal público `/book/{clinic_slug}`** | Configuração por clínica (`/settings/booking`, modal na Agenda), cálculo real de horários livres (`AvailableSlots`), reserva pública idempotente com proteção contra conflito simultâneo e geração automática de sinal Pix/checkout quando exigido. | `[x]` |
+| **BL-12** | **Pós-procedimento e retorno automático** | Ao concluir (`completed`), agenda tarefas de cuidados pós-procedimento e retorno (`post_procedure_tasks`, `0026_public_booking_and_postcare.sql`), atualiza `clients.return_due_on` e dispara triggers atrasados no `email_outbox` (`post_procedure_care`, `return_reminder`). | `[x]` |
 
 ---
 

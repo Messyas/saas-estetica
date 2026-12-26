@@ -115,7 +115,7 @@ type NotificationRule struct {
 
 func (s Store) UpsertNotificationRule(ctx context.Context, clinicID int64, r NotificationRule) error {
 	const op = "messaging.upsert_rule"
-	if r.DailyQuota < 0 || r.LeadMinutes < 0 {
+	if r.DailyQuota < 0 || r.LeadMinutes < 0 || r.LeadMinutes > 259200 {
 		return fault.New(fault.CodeInvalidForm, op, 400, nil)
 	}
 	var tpl sql.NullInt64
@@ -553,6 +553,10 @@ func defaultAppointmentMessage(trigger string, vars TemplateVars) (string, strin
 		return "Alteração de agendamento", fmt.Sprintf("Oi, %s! Seu horário com %s foi reagendado para %s às %s.", vars.Name, vars.Professional, vars.Date, vars.Time)
 	case "appointment_cancel":
 		return "Cancelamento de agendamento", fmt.Sprintf("Oi, %s! Seu horário com %s em %s às %s foi cancelado.", vars.Name, vars.Professional, vars.Date, vars.Time)
+	case "post_procedure_care":
+		return "Cuidados pós-procedimento", fmt.Sprintf("Oi, %s! Obrigada pela visita com %s em %s. Lembre-se de seguir as orientações de cuidados pós-procedimento.", vars.Name, vars.Professional, vars.Date)
+	case "return_reminder":
+		return "Hora do seu retorno", fmt.Sprintf("Oi, %s! Já está chegando o período ideal para o seu retorno com %s. Quer agendar um horário?", vars.Name, vars.Professional)
 	default:
 		return "Atualização de agendamento", fmt.Sprintf("Oi, %s! Atualização sobre seu horário com %s em %s às %s.", vars.Name, vars.Professional, vars.Date, vars.Time)
 	}
@@ -673,6 +677,8 @@ func EnqueueAppointmentTriggerTx(ctx context.Context, tx *sql.Tx, in Appointment
 		if candidate.After(nowUTC) {
 			nextAt = candidate
 		}
+	} else if (in.TriggerKind == "post_procedure_care" || in.TriggerKind == "return_reminder") && leadMinutes > 0 {
+		nextAt = nowUTC.Add(time.Duration(leadMinutes) * time.Minute)
 	}
 
 	status := OutboxQueued

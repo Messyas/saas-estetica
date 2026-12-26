@@ -5,7 +5,15 @@
     <h1>{{if .AgendaHeading}}{{.AgendaHeading}}{{else}}Agenda de hoje{{end}}</h1>
   </div>
   {{if and (not .Demo) .AgendaDate}}
-    <div class="page-header__actions">
+    <div class="page-header__actions cluster">
+      {{if or .Roles.Owner .Roles.Operator}}
+        <a class="button button--quiet button--sm"
+           href="/settings/booking"
+           data-focus-key="agenda-booking-btn"
+           hx-get="/settings/booking"
+           hx-target="#modal-dialog [data-dialog-body]"
+           hx-swap="innerHTML">Agendamento online</a>
+      {{end}}
       {{if and (or .Roles.Owner .Roles.Operator) .Professionals .CatalogItems .AgendaClients}}
         <a class="button button--primary button--sm"
            href="/appointments/new?view={{.AgendaView}}&amp;date={{.AgendaDate}}&amp;professional_id={{.AgendaProfID}}"

@@ -242,6 +242,20 @@ VALUES($1, $2, $3, $4, $5, $6, $7)`,
 			return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
 		}
 	}
+	if toStatus == StatusCompleted {
+		for _, trig := range []string{"post_procedure_care", "return_reminder"} {
+			if err := messaging.EnqueueAppointmentTriggerTx(ctx, tx, messaging.AppointmentNotification{
+				ClinicID: clinicID, AppointmentID: id, Version: newVersion,
+				ClientID: clientID, ProfessionalID: profID,
+				StartAt: startAt, Timezone: tz, TriggerKind: trig, Now: now,
+			}); err != nil {
+				return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+			}
+		}
+		if err := schedulePostCareTx(ctx, tx, clinicID, id, clientID, profID, tz, now); err != nil {
+			return fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return fault.New(fault.CodeTransactionCommitFailed, op, 503, err)
 	}

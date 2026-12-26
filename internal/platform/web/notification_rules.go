@@ -73,7 +73,7 @@ func (a *app) notificationRuleRecord(w http.ResponseWriter, r *http.Request) {
 	}
 	v.NotificationRuleForm = draft
 	if errLead != nil || errQuota != nil || errTemplate != nil ||
-		draft.LeadMinutes < 0 || draft.LeadMinutes > 43200 || draft.DailyQuota < 0 || draft.DailyQuota > 10000 || draft.TemplateID < 0 {
+		draft.LeadMinutes < 0 || draft.LeadMinutes > 259200 || draft.DailyQuota < 0 || draft.DailyQuota > 10000 || draft.TemplateID < 0 {
 		a.renderNotificationRuleEditor(w, r, v, fault.New(fault.CodeInvalidForm, op, 400, nil))
 		return
 	}

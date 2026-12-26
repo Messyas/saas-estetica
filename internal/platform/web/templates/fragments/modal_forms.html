@@ -234,12 +234,14 @@
         <option value="appointment_cancel">Cancelamento</option>
         <option value="daily_summary">Resumo diário</option>
         <option value="campaign_email">Campanha por e-mail</option>
+        <option value="post_procedure_care">Cuidados pós-procedimento</option>
+        <option value="return_reminder">Lembrete de retorno</option>
       </select>
     </label>
     {{end}}
     <div class="form-grid">
-      <label class="field">Antecedência (minutos)
-        <input type="number" name="lead_minutes" value="{{if $rule.ID}}{{$rule.LeadMinutes}}{{else}}1440{{end}}" min="0" max="43200">
+      <label class="field">Antecedência / atraso (minutos)
+        <input type="number" name="lead_minutes" value="{{if $rule.ID}}{{$rule.LeadMinutes}}{{else}}1440{{end}}" min="0" max="259200">
       </label>
       <label class="field">Limite diário
         <input type="number" name="daily_quota" value="{{if $rule.ID}}{{$rule.DailyQuota}}{{else}}100{{end}}" min="0" max="10000">

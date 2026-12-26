@@ -1,0 +1,123 @@
+{{define "public-booking-slots"}}
+<div id="booking-slots" class="stack stack--sm">
+  {{if .PublicBooking.ErrorMsg}}
+    <p role="alert" class="notice notice--danger">{{.PublicBooking.ErrorMsg}}</p>
+  {{else if .PublicBooking.Slots}}
+    <fieldset class="choice-group">
+      <legend class="choice-group__legend">Horários disponíveis em {{dateBR .PublicBooking.SelectedDate}}</legend>
+      <div class="cluster">
+        {{range $i, $s := .PublicBooking.Slots}}
+          <label class="choice-card">
+            <input type="radio" name="start_time" value="{{$s.StartValue}}" {{if eq $i 0}}checked{{end}} required>
+            <span class="choice-card__body">
+              <span class="choice-card__title tnum">{{$s.StartValue}}</span>
+              <span class="choice-card__desc tnum">até {{$s.EndValue}}</span>
+            </span>
+          </label>
+        {{end}}
+      </div>
+    </fieldset>
+  {{else}}
+    <p class="notice" role="status">Sem horários livres nesta data. Escolha outro dia ou profissional.</p>
+  {{end}}
+</div>
+{{end}}
+
+{{define "public-booking"}}
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agendar · {{.PublicBooking.Clinic.ClinicName}}</title>
+  <link href="/assets/ui.css" rel="stylesheet">
+  <script defer src="/assets/htmx.min.js"></script>
+</head>
+<body>
+<main class="care care-tablet stack panel">
+  {{if .PublicBooking.Result}}
+    <header class="stack stack--sm">
+      <small><bdi>{{.PublicBooking.Result.ClinicName}}</bdi></small>
+      <h1>Horário reservado!</h1>
+    </header>
+    <section class="panel panel--section stack stack--sm">
+      <p><strong><bdi>{{.PublicBooking.Result.ServiceName}}</bdi></strong> com <bdi>{{.PublicBooking.Result.ProfessionalName}}</bdi></p>
+      <p>Data e horário: <strong>{{.PublicBooking.Result.StartLabel}} até {{.PublicBooking.Result.EndLabel}}</strong></p>
+      {{if .PublicBooking.Deposit}}
+        <p class="notice">Para confirmar sua reserva, conclua o pagamento do sinal de <strong>{{moneyBRL .PublicBooking.Deposit.AmountCents}}</strong>.</p>
+        {{if .PublicBooking.Deposit.PixEMV}}
+          <div><img src="{{.PublicBooking.Deposit.QRCodeURL}}" alt="QR Code Pix" width="200" height="200"></div>
+          <p class="field__help">Pix Copia e Cola: <code>{{.PublicBooking.Deposit.PixEMV}}</code></p>
+        {{else if .PublicBooking.Deposit.CheckoutURL}}
+          <p><a class="button button--primary" href="{{.PublicBooking.Deposit.CheckoutURL}}">Pagar sinal agora</a></p>
+        {{end}}
+      {{else}}
+        <p class="field__help">Aguarde a confirmação final da clínica pelo WhatsApp.</p>
+      {{end}}
+    </section>
+    <p><a class="button button--quiet" href="/book/{{.PublicBooking.Clinic.Settings.Slug}}">Fazer outro agendamento</a></p>
+  {{else}}
+    <header class="stack stack--sm">
+      <small>Agendamento online</small>
+      <h1><bdi>{{.PublicBooking.Clinic.ClinicName}}</bdi></h1>
+      {{if and .PublicBooking.Clinic.Settings.RequireDeposit (gt .PublicBooking.Clinic.Settings.DepositCents 0)}}
+        <p class="field__help">Sinal para confirmação: <strong>{{moneyBRL .PublicBooking.Clinic.Settings.DepositCents}}</strong>.</p>
+      {{end}}
+    </header>
+    {{if .PublicBooking.ErrorMsg}}<p role="alert" class="notice notice--danger">{{.PublicBooking.ErrorMsg}}</p>{{end}}
+    {{if and .PublicBooking.Clinic.Services .PublicBooking.Clinic.Professionals}}
+      <form class="form form--wide stack" method="post" action="/book/{{.PublicBooking.Clinic.Settings.Slug}}">
+        <div class="form-grid"
+             hx-get="/book/{{.PublicBooking.Clinic.Settings.Slug}}/slots"
+             hx-trigger="change"
+             hx-include="this"
+             hx-target="#booking-slots"
+             hx-swap="outerHTML">
+          <label class="field">Procedimento
+            <select name="service_id" required>
+              {{range .PublicBooking.Clinic.Services}}
+                <option value="{{.ID}}" {{if eq .ID $.PublicBooking.ServiceID}}selected{{end}}>{{.Name}} · {{moneyBRL .PriceCents}} ({{.DurationMinutes}} min)</option>
+              {{end}}
+            </select>
+          </label>
+          <label class="field">Profissional
+            <select name="professional_id" required>
+              {{range .PublicBooking.Clinic.Professionals}}
+                <option value="{{.ID}}" {{if eq .ID $.PublicBooking.ProfID}}selected{{end}}>{{.Name}}</option>
+              {{end}}
+            </select>
+          </label>
+          <label class="field">Data
+            <input type="date" name="date" value="{{.PublicBooking.SelectedDate}}" min="{{.PublicBooking.DefaultDate}}" required>
+          </label>
+        </div>
+        {{template "public-booking-slots" .}}
+        <div class="form-grid">
+          <label class="field">Seu nome
+            <input name="client_name" required minlength="2" maxlength="120" placeholder="Nome completo">
+          </label>
+          <label class="field">WhatsApp (com DDD)
+            <input name="client_phone" type="tel" required placeholder="+55 92 99999-0000">
+          </label>
+        </div>
+        <label class="field">E-mail (opcional)
+          <input name="client_email" type="email" maxlength="180" placeholder="voce@exemplo.com">
+        </label>
+        <label class="field">Observação (opcional)
+          <input name="notes" maxlength="500" placeholder="Alguma preferência para o atendimento?">
+        </label>
+        <div class="dialog__footer">
+          <button class="button button--primary" type="submit">Confirmar reserva</button>
+        </div>
+      </form>
+    {{else}}
+      <div class="empty">
+        <p>Nenhum serviço ou profissional disponível para agendamento online no momento.</p>
+      </div>
+    {{end}}
+  {{end}}
+</main>
+</body>
+</html>
+{{end}}
+

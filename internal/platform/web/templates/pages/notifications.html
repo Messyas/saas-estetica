@@ -15,6 +15,7 @@
 </div>
 {{template "feedback" .}}
 {{template "notification-rules" .}}
+{{template "postcare-panel" .}}
 {{template "system-alert-rules" .}}
 <section class="panel panel--section stack" aria-labelledby="outbox-heading">
   <h2 id="outbox-heading">Fila persistente de e-mails</h2>
@@ -109,7 +110,58 @@
 </section>
 {{end}}
 
-{{define "notification-trigger-label"}}{{if eq . "appointment_confirm"}}Confirmação de agendamento{{else if eq . "appointment_reminder"}}Lembrete de agendamento{{else if eq . "appointment_change"}}Alteração de agendamento{{else if eq . "appointment_cancel"}}Cancelamento{{else if eq . "daily_summary"}}Resumo diário{{else if eq . "campaign_email"}}Campanha por e-mail{{else}}Evento indisponível{{end}}{{end}}
+{{define "notification-trigger-label"}}{{if eq . "appointment_confirm"}}Confirmação de agendamento{{else if eq . "appointment_reminder"}}Lembrete de agendamento{{else if eq . "appointment_change"}}Alteração de agendamento{{else if eq . "appointment_cancel"}}Cancelamento{{else if eq . "daily_summary"}}Resumo diário{{else if eq . "campaign_email"}}Campanha por e-mail{{else if eq . "post_procedure_care"}}Cuidados pós-procedimento{{else if eq . "return_reminder"}}Lembrete de retorno{{else}}Evento indisponível{{end}}{{end}}
+
+{{define "postcare-panel"}}
+<section class="panel panel--section stack" aria-labelledby="postcare-heading">
+  <h2 id="postcare-heading">Pós-procedimento e retorno automático</h2>
+  <p class="field__help">Ao concluir um atendimento, o sistema agenda automaticamente orientações de cuidado e lembrete de retorno.</p>
+  <form class="form form--wide" method="post" action="/settings/postcare">
+    <div class="form-grid">
+      <label class="field">Automação
+        <select name="enabled">
+          <option value="1" {{if .PostCareSettings.Enabled}}selected{{end}}>Ativa</option>
+          <option value="0" {{if not .PostCareSettings.Enabled}}selected{{end}}>Desativada</option>
+        </select>
+      </label>
+      <label class="field">Enviar cuidados após (horas)
+        <input type="number" name="post_care_delay_hours" value="{{.PostCareSettings.PostCareDelayHours}}" min="0" max="168" required>
+      </label>
+      <label class="field">Lembrar retorno após (dias)
+        <input type="number" name="return_reminder_days" value="{{.PostCareSettings.ReturnReminderDays}}" min="0" max="365" required>
+      </label>
+    </div>
+    <label class="field">Mensagem padrão de cuidados (opcional)
+      <textarea name="post_care_message" rows="2" maxlength="1000" placeholder="Deixe em branco para usar o texto padrão da plataforma.">{{.PostCareSettings.PostCareMessage}}</textarea>
+    </label>
+    <div><button class="button button--sm button--primary" type="submit">Salvar pós-procedimento</button></div>
+  </form>
+  {{if .PostCareTasks}}
+    <div class="data-table-wrap">
+      <table class="data-table">
+        <caption>Tarefas de pós-procedimento e retorno pendentes</caption>
+        <thead><tr><th scope="col">Cliente</th><th scope="col">Tipo</th><th scope="col">Previsto</th><th scope="col" class="data-table__actions">Ações</th></tr></thead>
+        <tbody>
+          {{range .PostCareTasks}}
+            <tr>
+              <td data-label="Cliente"><strong class="data-table__primary"><bdi>{{.ClientName}}</bdi></strong></td>
+              <td data-label="Tipo">{{if eq .Kind "post_care"}}Cuidados pós{{else}}Retorno{{end}}</td>
+              <td data-label="Previsto" class="nowrap tnum">{{.DueLabel}}</td>
+              <td data-label="Ações" class="data-table__actions">
+                <div class="cluster table-actions">
+                  {{if .WhatsAppURL}}<a class="button button--sm button--quiet" href="{{.WhatsAppURL}}" target="_blank" rel="noopener noreferrer">WhatsApp</a>{{end}}
+                  <form method="post" action="/postcare/{{.ID}}/sent"><button class="button button--sm" type="submit">Enviado</button></form>
+                  <form method="post" action="/postcare/{{.ID}}/dismiss"><button class="button button--sm button--quiet" type="submit">Dispensar</button></form>
+                </div>
+              </td>
+            </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  {{end}}
+</section>
+{{end}}
 
 {{define "system-alert-rules"}}
 <section class="panel panel--section stack" aria-labelledby="system-alert-rules-heading">

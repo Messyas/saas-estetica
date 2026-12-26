@@ -1,0 +1,99 @@
+{{define "booking-settings-form"}}
+<div data-dialog-title="Agendamento online" class="stack">
+  <div class="cluster">
+    {{if and .BookingForm.Configured .BookingForm.Settings.Enabled}}
+      <span class="badge" data-state="completed">Ativo</span>
+    {{else}}
+      <span class="badge" data-state="cancelled">Desativado</span>
+    {{end}}
+    <p class="field__help">Link público para clientes escolherem serviço, profissional e horário livre.</p>
+  </div>
+  {{if .Error}}<p role="alert" class="notice notice--danger">{{.Error}}</p>{{end}}
+  {{if .Notice}}<p role="status" class="notice notice--positive">{{.Notice}}</p>{{end}}
+  {{if and .BookingForm.Configured .BookingForm.Settings.Enabled .BookingForm.PublicURL}}
+    <div class="panel panel--section stack stack--sm">
+      <small>Endereço público do seu portal</small>
+      <div class="cluster table-actions">
+        <code>{{.BookingForm.PublicURL}}</code>
+        <button type="button" class="button button--sm button--primary" data-copy-text="{{.BookingForm.PublicURL}}" data-copy-label="Link de agendamento copiado.">Copiar link</button>
+        <a class="button button--sm button--quiet" href="{{.BookingForm.PublicURL}}" target="_blank" rel="noopener noreferrer">Abrir</a>
+      </div>
+    </div>
+  {{end}}
+  <form class="form form--wide" method="post" action="/settings/booking"
+        hx-post="/settings/booking"
+        hx-target="#modal-dialog [data-dialog-body]"
+        hx-swap="innerHTML">
+    <div class="form-grid">
+      <label class="field">Endereço (slug)
+        <input name="slug" value="{{.BookingForm.Settings.Slug}}" placeholder="estudio-aurora" required minlength="3" maxlength="48" pattern="[a-z0-9][a-z0-9-]{2,47}">
+        <span class="field__help">Letras minúsculas, números e hífen.</span>
+      </label>
+      <label class="field">Portal público
+        <select name="enabled">
+          <option value="1" {{if .BookingForm.Settings.Enabled}}selected{{end}}>Ativo</option>
+          <option value="0" {{if not .BookingForm.Settings.Enabled}}selected{{end}}>Desativado</option>
+        </select>
+      </label>
+    </div>
+    <div class="form-grid">
+      <label class="field">Início do expediente
+        <input type="time" name="work_start" value="{{.BookingForm.StartValue}}" required>
+      </label>
+      <label class="field">Fim do expediente
+        <input type="time" name="work_end" value="{{.BookingForm.EndValue}}" required>
+      </label>
+      <label class="field">Intervalo entre vagas
+        <select name="slot_step_min">
+          <option value="15" {{if eq .BookingForm.Settings.SlotStepMin 15}}selected{{end}}>15 min</option>
+          <option value="20" {{if eq .BookingForm.Settings.SlotStepMin 20}}selected{{end}}>20 min</option>
+          <option value="30" {{if eq .BookingForm.Settings.SlotStepMin 30}}selected{{end}}>30 min</option>
+          <option value="45" {{if eq .BookingForm.Settings.SlotStepMin 45}}selected{{end}}>45 min</option>
+          <option value="60" {{if eq .BookingForm.Settings.SlotStepMin 60}}selected{{end}}>60 min</option>
+        </select>
+      </label>
+    </div>
+    <fieldset class="checkbox-group">
+      <legend>Dias de atendimento</legend>
+      <div class="cluster">
+        <label class="checkbox-row"><input type="checkbox" name="weekdays" value="1" {{if index .BookingForm.Weekdays 1}}checked{{end}}> Seg</label>
+        <label class="checkbox-row"><input type="checkbox" name="weekdays" value="2" {{if index .BookingForm.Weekdays 2}}checked{{end}}> Ter</label>
+        <label class="checkbox-row"><input type="checkbox" name="weekdays" value="3" {{if index .BookingForm.Weekdays 3}}checked{{end}}> Qua</label>
+        <label class="checkbox-row"><input type="checkbox" name="weekdays" value="4" {{if index .BookingForm.Weekdays 4}}checked{{end}}> Qui</label>
+        <label class="checkbox-row"><input type="checkbox" name="weekdays" value="5" {{if index .BookingForm.Weekdays 5}}checked{{end}}> Sex</label>
+        <label class="checkbox-row"><input type="checkbox" name="weekdays" value="6" {{if index .BookingForm.Weekdays 6}}checked{{end}}> Sáb</label>
+        <label class="checkbox-row"><input type="checkbox" name="weekdays" value="7" {{if index .BookingForm.Weekdays 7}}checked{{end}}> Dom</label>
+      </div>
+    </fieldset>
+    <div class="form-grid">
+      <label class="field">Exigir sinal online
+        <select name="require_deposit">
+          <option value="0" {{if not .BookingForm.Settings.RequireDeposit}}selected{{end}}>Não exigir sinal</option>
+          <option value="1" {{if .BookingForm.Settings.RequireDeposit}}selected{{end}}>Exigir sinal Pix / Cartão</option>
+        </select>
+      </label>
+      <label class="field">Valor do sinal (R$)
+        <input name="deposit_amount" value="{{.BookingForm.DepositValue}}" placeholder="50,00">
+        {{if not .BookingForm.OnlinePayReady}}<span class="field__help">Configure um provedor em Pagamentos online para gerar a cobrança automaticamente.</span>{{end}}
+      </label>
+    </div>
+    <div class="dialog__footer">
+      {{if .Standalone}}<a class="button button--quiet" href="/appointments">Voltar</a>{{else}}<button type="button" class="button button--quiet" data-dialog-close>Fechar</button>{{end}}
+      <button class="button button--primary" type="submit">Salvar configuração</button>
+    </div>
+  </form>
+</div>
+{{end}}
+
+{{define "booking-settings"}}
+<div class="page-header">
+  <div class="page-header__titles">
+    <small><a href="/appointments">← Voltar para agenda</a></small>
+    <h1>Agendamento online</h1>
+  </div>
+</div>
+<section class="panel stack">
+  {{template "booking-settings-form" .}}
+</section>
+{{end}}
+

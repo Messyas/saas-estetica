@@ -569,6 +569,9 @@ func (a *app) buildAppointmentDetailView(r *http.Request, account identity.Accou
 	if err := a.enrichAppointmentDeposit(r, account, ap.ID, ap.ClientID, ap.ClientName, &v); err != nil {
 		return view{}, err
 	}
+	if tasks, tErr := a.appointments.ListPostCareTasksByAppointment(r.Context(), account.ClinicID, ap.ID); tErr == nil {
+		v.AppointmentPostCare = a.buildPostCareTaskViews(tasks, account.Timezone)
+	}
 	return v, nil
 }
 
