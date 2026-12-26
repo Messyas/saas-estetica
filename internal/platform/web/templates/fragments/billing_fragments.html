@@ -156,6 +156,7 @@
 {{define "sale-create-form"}}
 <div data-dialog-title="Registrar venda" class="stack">
   {{if .Error}}<p role="alert" class="notice notice--danger">{{.Error}}</p>{{end}}
+  {{if gt .PaidDepositCents 0}}<p role="status" class="notice notice--positive">Sinal online já pago neste agendamento: <strong>{{moneyBRL .PaidDepositCents}}</strong> (pré-preenchido como abatimento no desconto).</p>{{end}}
   <form class="form form--wide sale-form" method="post" action="/sales"
         hx-post="/sales"
         hx-target="#billing-workspace"

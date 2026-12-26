@@ -75,12 +75,51 @@ function bindGallery() {
         }
         pair.replaceChildren();
         if (selected.length === 2) {
+          const sideWrap = document.createElement('div');
+          sideWrap.className = 'care-pair';
+          const srcs = [];
           for (const item of selected) {
             const copy = item.closest('figure').cloneNode(true);
             copy.querySelector('label').remove();
-            copy.querySelector('img').src = copy.querySelector('a').href;
-            pair.append(copy);
+            const fullSrc = copy.querySelector('a').href;
+            copy.querySelector('img').src = fullSrc;
+            srcs.push(fullSrc);
+            sideWrap.append(copy);
           }
+          const sliderWrap = document.createElement('div');
+          sliderWrap.hidden = true;
+          const stage = document.createElement('div');
+          stage.className = 'care-slider';
+          stage.style.setProperty('--split', '50%');
+          const imgBottom = document.createElement('img');
+          imgBottom.src = srcs[1];
+          imgBottom.alt = 'Imagem de comparação posterior';
+          const imgTop = document.createElement('img');
+          imgTop.src = srcs[0];
+          imgTop.alt = 'Imagem de comparação anterior';
+          imgTop.className = 'care-slider__top';
+          stage.append(imgBottom, imgTop);
+          const range = document.createElement('input');
+          range.type = 'range';
+          range.min = '0';
+          range.max = '100';
+          range.value = '50';
+          range.className = 'care-slider__range';
+          range.setAttribute('aria-label', 'Posição do divisor antes e depois');
+          range.addEventListener('input', () => stage.style.setProperty('--split', range.value + '%'));
+          sliderWrap.append(stage, range);
+
+          const toggle = document.createElement('button');
+          toggle.type = 'button';
+          toggle.className = 'button button--sm button--quiet';
+          toggle.textContent = 'Modo deslizante (antes/depois)';
+          toggle.addEventListener('click', () => {
+            const showSlider = sliderWrap.hidden;
+            sliderWrap.hidden = !showSlider;
+            sideWrap.hidden = showSlider;
+            toggle.textContent = showSlider ? 'Modo lado a lado' : 'Modo deslizante (antes/depois)';
+          });
+          pair.append(toggle, sideWrap, sliderWrap);
           pair.scrollIntoView({block: 'nearest'});
         }
       });
@@ -197,4 +236,106 @@ if (completion) {
   form.addEventListener('change', refreshCompletion);
   refreshCompletion();
   completion.hidden = false;
+}
+
+const mapForm = document.querySelector('[data-bodymap]');
+if (mapForm) {
+  const kindSelect = mapForm.querySelector('[data-bodymap-kind]');
+  const svgs = [...mapForm.querySelectorAll('[data-svg-template]')];
+  const listEl = mapForm.querySelector('[data-bodymap-list]');
+  const hiddenInput = mapForm.elements.markers_json;
+  const saveBtn = mapForm.querySelector('[data-bodymap-save]');
+  let markers = [];
+
+  function activeSVG() {
+    return svgs.find(s => s.dataset.svgTemplate === kindSelect.value) || svgs[0];
+  }
+
+  function sync() {
+    for (const s of svgs) {
+      const show = s.dataset.svgTemplate === kindSelect.value;
+      s.hidden = !show;
+      const g = s.querySelector('[data-bodymap-pins]');
+      g.replaceChildren();
+      if (show) {
+        const vb = s.viewBox.baseVal;
+        markers.forEach((m, i) => {
+          const ns = 'http://www.w3.org/2000/svg';
+          const pin = document.createElementNS(ns, 'g');
+          pin.setAttribute('class', 'care-bodymap-pin');
+          const cx = (m.x / 100) * vb.width;
+          const cy = (m.y / 100) * vb.height;
+          const circle = document.createElementNS(ns, 'circle');
+          circle.setAttribute('cx', cx.toFixed(1));
+          circle.setAttribute('cy', cy.toFixed(1));
+          circle.setAttribute('r', '9');
+          const text = document.createElementNS(ns, 'text');
+          text.setAttribute('x', cx.toFixed(1));
+          text.setAttribute('y', cy.toFixed(1));
+          text.textContent = String(i + 1);
+          pin.append(circle, text);
+          g.append(pin);
+        });
+      }
+    }
+    listEl.replaceChildren();
+    markers.forEach((m, i) => {
+      const row = document.createElement('div');
+      row.className = 'form-grid care-item';
+      const labelField = document.createElement('label');
+      labelField.className = 'field';
+      labelField.textContent = 'Ponto #' + (i + 1) + ' — Rótulo';
+      const labelIn = document.createElement('input');
+      labelIn.required = true;
+      labelIn.maxLength = 80;
+      labelIn.value = m.label;
+      labelIn.placeholder = 'Ex. Toxina 4U glabela';
+      labelIn.addEventListener('input', () => { m.label = labelIn.value; serialize(); });
+      labelField.append(labelIn);
+
+      const noteField = document.createElement('label');
+      noteField.className = 'field';
+      noteField.textContent = 'Observação (opcional)';
+      const noteIn = document.createElement('input');
+      noteIn.maxLength = 200;
+      noteIn.value = m.note || '';
+      noteIn.addEventListener('input', () => { m.note = noteIn.value; serialize(); });
+      noteField.append(noteIn);
+
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'button button--sm button--quiet';
+      remove.textContent = 'Remover ponto';
+      remove.addEventListener('click', () => {
+        markers.splice(i, 1);
+        sync();
+      });
+      row.append(labelField, noteField, remove);
+      listEl.append(row);
+    });
+    serialize();
+  }
+
+  function serialize() {
+    hiddenInput.value = JSON.stringify(markers);
+    saveBtn.disabled = markers.length === 0 || markers.some(m => !m.label.trim());
+  }
+
+  kindSelect.addEventListener('change', () => {
+    markers = [];
+    sync();
+  });
+
+  for (const s of svgs) {
+    s.addEventListener('click', event => {
+      if (markers.length >= 30) return;
+      const rect = s.getBoundingClientRect();
+      const x = Math.max(0, Math.min(100, ((event.clientX - rect.left) / rect.width) * 100));
+      const y = Math.max(0, Math.min(100, ((event.clientY - rect.top) / rect.height) * 100));
+      markers.push({ x: Number(x.toFixed(1)), y: Number(y.toFixed(1)), label: 'Ponto ' + (markers.length + 1), note: '' });
+      sync();
+      activeSVG();
+    });
+  }
+  sync();
 }

@@ -2,9 +2,11 @@ package web
 
 import (
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -106,6 +108,61 @@ func (a *app) careInviteCancel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, "/clients/"+strconv.FormatInt(clientID, 10)+"/care", http.StatusSeeOther)
+}
+
+func (a *app) careInvitePDF(w http.ResponseWriter, r *http.Request) {
+	user, ok := a.requireClinical(w, r)
+	if !ok {
+		return
+	}
+	clientID := number(r.PathValue("id"))
+	inviteID := strings.TrimSpace(r.PathValue("invite_id"))
+	if clientID <= 0 || inviteID == "" {
+		reject(w, fault.CodeResourceNotFound, "care.invite_pdf", http.StatusNotFound)
+		return
+	}
+	pdfBytes, filename, err := a.care.ExportInvitePDF(r.Context(), user.ClinicID, user.AccountID, clientID, inviteID)
+	if err != nil {
+		careFailure(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/pdf")
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
+	w.Header().Set("Cache-Control", "private, no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(pdfBytes)
+}
+
+func (a *app) careBodyMapSave(w http.ResponseWriter, r *http.Request) {
+	user, ok := a.requireClinical(w, r)
+	if !ok {
+		return
+	}
+	clientID := number(r.PathValue("id"))
+	if clientID <= 0 {
+		reject(w, fault.CodeResourceNotFound, "care.bodymap", http.StatusNotFound)
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 32<<10)
+	if err := r.ParseForm(); err != nil {
+		reject(w, fault.CodeInvalidForm, "care.bodymap", http.StatusBadRequest)
+		return
+	}
+	caseID := strings.TrimSpace(r.PostForm.Get("case_id"))
+	kind := strings.TrimSpace(r.PostForm.Get("template_kind"))
+	notes := strings.TrimSpace(r.PostForm.Get("notes"))
+	var markers []care.BodyMarker
+	if err := json.Unmarshal([]byte(r.PostForm.Get("markers_json")), &markers); err != nil {
+		careFailure(w, careInvalid())
+		return
+	}
+	actor := care.Actor{Clinic: user.ClinicID, Account: user.AccountID, Client: clientID, Session: token(r)}
+	if _, err := a.care.SaveBodyMap(r.Context(), actor, caseID, kind, markers, notes); err != nil {
+		careFailure(w, err)
+		return
+	}
+	http.Redirect(w, r, "/clients/"+strconv.FormatInt(clientID, 10)+"/care?case="+url.QueryEscape(caseID)+"&section=bodymap", http.StatusSeeOther)
 }
 
 func (a *app) populateCareExtras(r *http.Request, clinicID, accountID, clientID int64, v *view) {

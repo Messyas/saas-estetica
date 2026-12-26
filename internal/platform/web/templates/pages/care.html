@@ -109,6 +109,8 @@
                         <form method="post" action="{{$base}}/invites/{{.ID}}/cancel">
                           <button class="button button--sm button--quiet" type="submit">Cancelar</button>
                         </form>
+                      {{else if eq .Status "submitted"}}
+                        <a class="button button--sm button--quiet" href="{{$base}}/invites/{{.ID}}/pdf">Baixar PDF</a>
                       {{end}}
                     </td>
                   </tr>
@@ -184,6 +186,9 @@
           {{if .ReadOnly}}<span class="badge">Somente leitura</span>{{if and .Active (ne .Role "viewer")}}<a href="{{$base}}?case={{.ID}}&amp;section={{.Section}}{{if $.Appointment}}&amp;appointment={{$.Appointment}}{{end}}">Voltar à edição</a>{{end}}
           {{else}}<a class="button button--quiet button--sm" href="{{$base}}?case={{.ID}}&amp;section={{.Section}}&amp;mode=read{{if $.Appointment}}&amp;appointment={{$.Appointment}}{{end}}">Somente leitura</a>{{end}}
         </div>
+        {{if .NeedsRevalidation}}
+          <p class="notice" role="status"><strong>Revalidação recomendada:</strong> última anamnese em {{.LastAssessmentLabel}} (mais de 6 meses). Envie um novo link pré-consulta ou responda um novo questionário para atualizar o histórico.</p>
+        {{end}}
         {{if .Alerts}}
         <section class="stack stack--sm" role="region" aria-label="Alertas clínicos">
           <strong>Alertas clínicos e contraindicações</strong>
@@ -213,6 +218,7 @@
           <a class="segmented__item" href="{{$base}}?case={{.ID}}&amp;section=questions{{if $.ReadOnly}}&amp;mode=read{{end}}{{if $.Appointment}}&amp;appointment={{$.Appointment}}{{end}}" {{if eq .Section "questions"}}aria-current="page"{{end}}>Questionários</a>
           <a class="segmented__item" href="{{$base}}?case={{.ID}}&amp;section=entries{{if $.ReadOnly}}&amp;mode=read{{end}}{{if $.Appointment}}&amp;appointment={{$.Appointment}}{{end}}" {{if eq .Section "entries"}}aria-current="page"{{end}}>Prontuário</a>
           {{if ne .Role "viewer"}}<a class="segmented__item" href="{{$base}}?case={{.ID}}&amp;gallery=1{{if $.ReadOnly}}&amp;mode=read{{end}}{{if $.Appointment}}&amp;appointment={{$.Appointment}}{{end}}" {{if eq .Section "gallery"}}aria-current="page"{{end}}>Antes e depois</a>{{end}}
+          <a class="segmented__item" href="{{$base}}?case={{.ID}}&amp;section=bodymap{{if $.ReadOnly}}&amp;mode=read{{end}}{{if $.Appointment}}&amp;appointment={{$.Appointment}}{{end}}" {{if eq .Section "bodymap"}}aria-current="page"{{end}}>Mapa corporal/facial</a>
           {{if eq .Role "owner"}}
             <a class="segmented__item" href="{{$base}}?case={{.ID}}&amp;section=documents{{if $.ReadOnly}}&amp;mode=read{{end}}{{if $.Appointment}}&amp;appointment={{$.Appointment}}{{end}}" {{if eq .Section "documents"}}aria-current="page"{{end}}>Documentos</a>
             <a class="segmented__item" href="{{$base}}?case={{.ID}}&amp;section=team{{if $.ReadOnly}}&amp;mode=read{{end}}{{if $.Appointment}}&amp;appointment={{$.Appointment}}{{end}}" {{if eq .Section "team"}}aria-current="page"{{end}}>Equipe do caso</a>
@@ -321,6 +327,7 @@
       {{else if eq .Section "questions"}}{{template "care-questions" .}}
       {{if .Older}}<a href="{{$base}}?case={{.ID}}&amp;section=questions&amp;older={{.Older}}{{if $.ReadOnly}}&amp;mode=read{{end}}{{if $.Appointment}}&amp;appointment={{$.Appointment}}{{end}}">Respostas anteriores</a>{{end}}
       {{else if eq .Section "gallery"}}{{template "care-media" .}}
+      {{else if eq .Section "bodymap"}}{{template "care-bodymap" .}}
       {{else if eq .Section "team"}}{{template "care-team" .}}
       {{else if eq .Section "documents"}}{{template "care-documents" .}}{{end}}
     </div>

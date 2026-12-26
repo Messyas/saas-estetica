@@ -614,6 +614,23 @@ func (s Store) ListChargesByAppointment(ctx context.Context, clinicID, appointme
 	return out, rows.Err()
 }
 
+// SumPaidDepositsByAppointment returns the total verified deposit cents paid for an appointment.
+func (s Store) SumPaidDepositsByAppointment(ctx context.Context, clinicID, appointmentID int64) (int64, error) {
+	const op = "payments.sum_paid_deposits"
+	if clinicID <= 0 || appointmentID <= 0 {
+		return 0, nil
+	}
+	var sum int64
+	if err := s.db.QueryRowContext(
+		ctx,
+		`SELECT COALESCE(SUM(amount_cents), 0) FROM payment_charges WHERE clinic_id=$1 AND appointment_id=$2 AND status='paid'`,
+		clinicID, appointmentID,
+	).Scan(&sum); err != nil {
+		return 0, fault.New(fault.CodeDatabaseQueryFailed, op, 503, err)
+	}
+	return sum, nil
+}
+
 // GetChargePublicStatus returns minimal non-PII status info for the checkout return page.
 func (s Store) GetChargePublicStatus(ctx context.Context, chargeID int64) (PublicChargeStatus, error) {
 	const op = "payments.public_status"
@@ -963,4 +980,3 @@ func (s Store) ReconcilePendingBatch(ctx context.Context, batchLimit int, minAge
 	}
 	return processed, nil
 }
-

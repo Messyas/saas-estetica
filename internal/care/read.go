@@ -33,17 +33,20 @@ type InviteBanner struct {
 	WhatsAppURL string
 }
 type Page struct {
-	Draft         Draft
-	DraftConflict bool
-	DraftInvalid  bool
-	Submitted     []Intake
-	Survey        *Survey
-	Responses     []Survey
-	Alerts        []AlertFlag
-	RemoteInvites []RemoteInvite
-	Services      []QuestionnaireSummary
-	InviteBanner  *InviteBanner
-	Review        *PlanReview
+	Draft               Draft
+	DraftConflict       bool
+	DraftInvalid        bool
+	Submitted           []Intake
+	Survey              *Survey
+	Responses           []Survey
+	Alerts              []AlertFlag
+	RemoteInvites       []RemoteInvite
+	Services            []QuestionnaireSummary
+	InviteBanner        *InviteBanner
+	BodyMaps            []BodyMapRecord
+	NeedsRevalidation   bool
+	LastAssessmentLabel string
+	Review              *PlanReview
 	Access
 	Progress
 	Client, Appointment int64
@@ -77,7 +80,7 @@ func rowsOf[T any](rows *sql.Rows, scan func(*T) error) ([]T, error) {
 }
 func (s Store) Read(ctx context.Context, a Actor, id, section string, after time.Time, last string, before, visit int64, readOnly bool) (Page, error) {
 	switch section {
-	case "questions", "intake", "entries", "documents", "gallery", "team":
+	case "questions", "intake", "entries", "documents", "gallery", "team", "bodymap":
 	default:
 		return Page{}, invalid()
 	}
@@ -147,6 +150,9 @@ func (s Store) Read(ctx context.Context, a Actor, id, section string, after time
 					}
 				}
 				p.Alerts = append(blockers, warnings...)
+				if err := q.checkRevalidation(&p); err != nil {
+					return err
+				}
 			}
 			p.ReadOnly = readOnly || p.Role == "viewer" || !p.Active
 			if (section == "documents" || section == "team") && p.Role != "owner" || section == "gallery" && p.Role == "viewer" {
@@ -180,6 +186,8 @@ func (s Store) Read(ctx context.Context, a Actor, id, section string, after time
 				err = q.documents(&p)
 			case "gallery":
 				err = q.gallery(&p, time.Time{}, "")
+			case "bodymap":
+				p.BodyMaps, err = q.loadBodyMaps(id)
 			case "team":
 				rows, err = q.QueryContext(ctx, `SELECT m.account_id,u.email,coalesce(a.access,'') FROM memberships m JOIN accounts u ON u.id=m.account_id
      LEFT JOIN care_assignments a ON a.clinic_id=m.clinic_id AND a.client_id=$2 AND a.case_id=$3 AND a.account_id=m.account_id
@@ -208,6 +216,28 @@ func (s Store) Read(ctx context.Context, a Actor, id, section string, after time
 	})
 	return p, err
 }
+func (q scope) checkRevalidation(p *Page) error {
+	var latest sql.NullTime
+	if err := q.QueryRowContext(q.ctx, `SELECT GREATEST(
+ (SELECT max(created_at) FROM care_answers WHERE clinic_id=$1 AND client_id=$2 AND case_id=$3),
+ (SELECT max(submitted_at) FROM care_intake_invites WHERE clinic_id=$1 AND client_id=$2 AND status='submitted')
+)`, q.Clinic, q.Client, p.ID).Scan(&latest); err != nil {
+		return err
+	}
+	if !latest.Valid {
+		return nil
+	}
+	if time.Since(latest.Time) > 180*24*time.Hour {
+		p.NeedsRevalidation = true
+		loc, err := time.LoadLocation(q.Zone)
+		if err != nil {
+			loc = time.UTC
+		}
+		p.LastAssessmentLabel = latest.Time.In(loc).Format("02/01/2006")
+	}
+	return nil
+}
+
 func (q scope) entries(p *Page, before int64) error {
 	rows, err := q.QueryContext(q.ctx, `SELECT e.id,coalesce(e.parent_id,0),u.email,to_char(e.created_at AT TIME ZONE $4,'DD/MM/YYYY HH24:MI'),e.kind,e.content FROM care_entries e JOIN accounts u ON u.id=e.author_id WHERE e.clinic_id=$1 AND e.client_id=$2 AND e.case_id=$3 AND ($5::bigint=0 OR e.id<$5) ORDER BY e.id DESC LIMIT 26`, q.Clinic, q.Client, p.ID, q.Zone, before)
 	if err != nil {

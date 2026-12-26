@@ -19,9 +19,9 @@ Módulo principal afetado: `internal/care` (sem vazar dados clínicos para `clie
 | **BL-02** | **Biblioteca de fichas prontas + Editor visual** | Modelos iniciais de mercado (Facial, Corporal, Depilação a Laser, Injetáveis/HOF, Sobrancelha/Cílios, Pós-operatório) e interface `/care/questionnaires` para criar/editar revisões imutáveis em `care_questionnaires` (sem migração SQL). | `[x]` |
 | **BL-03** | **Motor de Red Flags / Contraindicações** | Perguntas marcadas com `severity` (`warning`/`blocker`) e `alert_values`. Exibe selos fixos no topo do atendimento autorizado — nunca em listas comerciais ou campanhas. | `[x]` |
 | **BL-04** | **Link remoto pré-consulta (`/intake/{token}`)** | Link opaco de uso único (`0023_remote_intake_invites.sql`) para a cliente preencher anamnese e assinar no celular sem expor histórico ou PII. Grava evidência SHA-256 canônica imutável (UTC, IP, User-Agent, assinatura) e destaca red flags dentro de `/clients/{id}/care`. | `[x]` |
-| **BL-05** | **Mapeamento Facial e Corporal interativo** | SVG leve (frente/verso/rosto) em JS vanilla carregado apenas nas rotas clínicas (`care.js`), salvando marcações (pontos, regiões, medidas, técnica) como JSON estruturado vinculado à evolução (`care_body_maps`). | `[ ]` |
-| **BL-06** | **Exportação de PDF assinado** | Gerar PDF em Go puro (`maroto` v2 ou `gpdf`, após revisão de licença/dependências) sob demanda contendo ficha, respostas versionadas, plano e evidência da assinatura para entregar cópia à titular (LGPD / `CARE-09`). | `[ ]` |
-| **BL-07** | **Revalidação periódica + Comparador Antes/Depois** | Avisar quando a anamnese tiver mais de X meses (ex.: 6 meses) oferecendo confirmação em 1 clique que gera nova revisão sem sobrescrever a antiga. Evoluir comparador fotográfico com slider acessível (`R02.7`). | `[ ]` |
+| **BL-05** | **Mapeamento Facial e Corporal interativo** | SVG leve (rosto/frente/verso) em `care.js` com marcadores numerados, rótulo e observação salvos append-only em `care_body_maps` (`0024_care_body_maps.sql`). | `[x]` |
+| **BL-06** | **Exportação de PDF assinado** | PDF A4 em Go puro (`github.com/go-pdf/fpdf`, MIT) contendo ficha, red flags, termo, imagem PNG da assinatura e SHA-256 canônico em `GET /clients/{id}/care/invites/{invite_id}/pdf` (auditado). | `[x]` |
+| **BL-07** | **Revalidação periódica + Comparador Antes/Depois** | Aviso automático após 180 dias desde a última anamnese/questionário e comparador fotográfico com modo deslizante acessível (`<input type="range">`). | `[x]` |
 
 ---
 
@@ -32,7 +32,7 @@ Módulos afetados: `internal/payments`, `internal/platform/paygateway`, `interna
 | ID | Entrega | Critério de aceite / encaixe no monólito | Status |
 |---|---|---|---|
 | **BL-08** | **Pix estático direto na tela (sem PSP)** | Cadastrar chave Pix da clínica e gerar QR Code + Copia e Cola EMV (`fonini/go-pix` + `skip2/go-qrcode`, licença MIT) para quem ainda não usa InfinitePay/PSP, mantendo baixa manual. | `[ ]` |
-| **BL-09** | **Abatimento automático de sinal na venda** | Ao registrar venda vinculada a um agendamento que possui sinal pago em `payment_charges`, oferecer abater o valor do sinal automaticamente no saldo/parcelas com rastreabilidade em `payments`. | `[ ]` |
+| **BL-09** | **Abatimento automático de sinal na venda** | Ao abrir `/sales/new?appointment_id=...`, soma sinais pagos via `payments.SumPaidDepositsByAppointment` e pré-preenche o abatimento com aviso claro no formulário de venda. | `[x]` |
 | **BL-10** | **Segundo adaptador PSP opcional** | Implementar adaptador Asaas ou Efí Bank atrás da mesma interface `payments.Gateway` em `internal/platform/paygateway/`, com zero mudança em `internal/billing`. | `[ ]` |
 
 ---

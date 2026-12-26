@@ -1,3 +1,78 @@
+{{define "care-bodymap"}}
+<section class="panel stack" aria-labelledby="bodymap-heading">
+  <div class="cluster">
+    <h2 id="bodymap-heading">Mapa facial e corporal</h2>
+  </div>
+  {{if not .ReadOnly}}
+  <form class="form form--wide stack" method="post" action="/clients/{{.Client}}/care/bodymap" data-bodymap>
+    <input type="hidden" name="case_id" value="{{.ID}}">
+    <input type="hidden" name="markers_json" value="[]">
+    <div class="form-grid">
+      <label class="field">Modelo anatômico
+        <select name="template_kind" data-bodymap-kind>
+          <option value="face">Rosto (frontal)</option>
+          <option value="body_front">Corpo (frente)</option>
+          <option value="body_back">Corpo (verso)</option>
+        </select>
+      </label>
+      <label class="field">Observação geral (opcional)
+        <input name="notes" maxlength="1000" placeholder="Ex. Aplicação ponto a ponto, medidas ou sensibilidade">
+      </label>
+    </div>
+    <p class="field__help">Clique na ilustração para adicionar um ponto numerado. Depois descreva o rótulo (ex.: Toxina 4U glabela) e salve.</p>
+    <div class="care-bodymap-stage" data-bodymap-stage>
+      <svg viewBox="0 0 200 240" class="care-bodymap-svg" role="img" aria-label="Mapa facial frontal" data-svg-template="face">
+        <ellipse cx="100" cy="112" rx="58" ry="82" fill="none" stroke="currentColor" stroke-width="2"/>
+        <ellipse cx="40" cy="115" rx="7" ry="18" fill="none" stroke="currentColor" stroke-width="1.5"/>
+        <ellipse cx="160" cy="115" rx="7" ry="18" fill="none" stroke="currentColor" stroke-width="1.5"/>
+        <path d="M68 88 Q80 80 92 88 M108 88 Q120 80 132 88" fill="none" stroke="currentColor" stroke-width="1.8"/>
+        <ellipse cx="80" cy="100" rx="9" ry="5" fill="none" stroke="currentColor" stroke-width="1.5"/>
+        <ellipse cx="120" cy="100" rx="9" ry="5" fill="none" stroke="currentColor" stroke-width="1.5"/>
+        <path d="M100 100 L96 130 Q100 135 104 130" fill="none" stroke="currentColor" stroke-width="1.5"/>
+        <path d="M80 152 Q100 164 120 152 Q100 157 80 152" fill="none" stroke="currentColor" stroke-width="1.5"/>
+        <path d="M74 190 L74 228 M126 190 L126 228" fill="none" stroke="currentColor" stroke-width="1.5"/>
+        <g data-bodymap-pins></g>
+      </svg>
+      <svg viewBox="0 0 200 260" class="care-bodymap-svg" role="img" aria-label="Mapa corporal frente" data-svg-template="body_front" hidden>
+        <circle cx="100" cy="30" r="18" fill="none" stroke="currentColor" stroke-width="2"/>
+        <path d="M88 48 L64 62 L52 130 L64 132 L76 80 L76 142 L68 242 L88 242 L98 162 L102 162 L112 242 L132 242 L124 142 L124 80 L136 132 L148 130 L136 62 L112 48 Z" fill="none" stroke="currentColor" stroke-width="2"/>
+        <line x1="78" y1="108" x2="122" y2="108" stroke="currentColor" stroke-width="1" stroke-dasharray="3 3"/>
+        <circle cx="100" cy="126" r="2" fill="currentColor"/>
+        <g data-bodymap-pins></g>
+      </svg>
+      <svg viewBox="0 0 200 260" class="care-bodymap-svg" role="img" aria-label="Mapa corporal verso" data-svg-template="body_back" hidden>
+        <circle cx="100" cy="30" r="18" fill="none" stroke="currentColor" stroke-width="2"/>
+        <path d="M88 48 L64 62 L52 130 L64 132 L76 80 L76 142 L68 242 L88 242 L98 162 L102 162 L112 242 L132 242 L124 142 L124 80 L136 132 L148 130 L136 62 L112 48 Z" fill="none" stroke="currentColor" stroke-width="2"/>
+        <line x1="100" y1="54" x2="100" y2="145" stroke="currentColor" stroke-width="1" stroke-dasharray="3 3"/>
+        <path d="M78 136 Q100 150 122 136" fill="none" stroke="currentColor" stroke-width="1"/>
+        <g data-bodymap-pins></g>
+      </svg>
+    </div>
+    <div class="stack stack--sm" data-bodymap-list></div>
+    <div class="cluster">
+      <button type="submit" class="button button--primary" data-bodymap-save disabled>Salvar mapa</button>
+    </div>
+  </form>
+  {{end}}
+  <div class="stack">
+    <h3>Mapas registrados</h3>
+    {{range .BodyMaps}}
+      <article class="care-item stack stack--sm">
+        <small>{{.When}} · {{.Author}} · {{if eq .TemplateKind "face"}}Rosto{{else if eq .TemplateKind "body_front"}}Corpo (frente){{else}}Corpo (verso){{end}}</small>
+        {{if .Notes}}<p class="care-text">{{.Notes}}</p>{{end}}
+        <ul>
+          {{range $i, $m := .Markers}}
+            <li><strong>#{{nextPosition $i}} {{$m.Label}}</strong> ({{printf "%.0f" $m.X}}%, {{printf "%.0f" $m.Y}}%){{if $m.Note}} — {{$m.Note}}{{end}}</li>
+          {{end}}
+        </ul>
+      </article>
+    {{else}}
+      <p class="field__help">Nenhum mapa registrado neste caso ainda.</p>
+    {{end}}
+  </div>
+</section>
+{{end}}
+
 {{define "care-media"}}
 <details id="care-gallery" class="panel" open><summary>Antes e depois · Galeria privada</summary>
   <div class="stack">

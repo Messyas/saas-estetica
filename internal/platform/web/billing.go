@@ -217,10 +217,26 @@ func (a *app) saleNewPage(w http.ResponseWriter, r *http.Request) {
 	v.ClientPicker = cliList
 	v.ClientSearch = r.PostForm.Get("client_search")
 	v.SaleIdempotencyKey = saleKey
+	var apptID int64
+	if raw := strings.TrimSpace(q.Get("appointment_id")); raw != "" {
+		if id, err := strconv.ParseInt(raw, 10, 64); err == nil && id > 0 {
+			apptID = id
+		}
+	}
+	discount := "0,00"
+	var paidDeposit int64
+	if apptID > 0 {
+		if dep, derr := a.payments.SumPaidDepositsByAppointment(r.Context(), account.ClinicID, apptID); derr == nil && dep > 0 {
+			paidDeposit = dep
+			discount = strings.TrimSpace(strings.TrimPrefix(catalog.FormatMoneyBRL(dep), "R$"))
+		}
+	}
+	v.PaidDepositCents = paidDeposit
 	v.SaleForm = SaleFormView{
 		ProfessionalID: profID,
+		AppointmentID:  apptID,
 		Quantity:       1,
-		Discount:       "0,00",
+		Discount:       discount,
 		DiscountKind:   "amount",
 		PaymentTiming:  "paid_now",
 		PaymentMethod:  "pix",

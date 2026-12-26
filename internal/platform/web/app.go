@@ -116,6 +116,8 @@ func New(db *sql.DB, log *slog.Logger, secure bool) http.Handler {
 	m.HandleFunc("POST /clients/{id}/care", a.carePage)
 	m.HandleFunc("POST /clients/{id}/care/invites", a.careInviteCreate)
 	m.HandleFunc("POST /clients/{id}/care/invites/{invite_id}/cancel", a.careInviteCancel)
+	m.HandleFunc("GET /clients/{id}/care/invites/{invite_id}/pdf", a.careInvitePDF)
+	m.HandleFunc("POST /clients/{id}/care/bodymap", a.careBodyMapSave)
 	m.HandleFunc("GET /clients/{id}/care/media/{asset}", a.carePage)
 	m.HandleFunc("GET /intake/{token}", a.publicIntakePage)
 	m.HandleFunc("POST /intake/{token}", a.publicIntakePage)

@@ -194,6 +194,7 @@ type view struct {
 	SaleFilter                                 billing.Filter
 	Sale                                       billing.SaleDetail
 	SaleForm                                   SaleFormView
+	PaidDepositCents                           int64
 	SaleIdempotencyKey                         string
 	AdjustIdempotencyKey                       string
 	PaymentIdempotencyKeys                     map[int64]string

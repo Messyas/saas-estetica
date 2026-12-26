@@ -105,6 +105,9 @@
       {{range .DepositCharges}}
         <div class="cluster table-actions">
           <span class="badge" data-state="{{chargeStatusState .Status}}">{{chargeStatusLabel .Status}} · {{moneyBRL .AmountCents}}{{if and (eq .Status "paid") .CaptureMethod}} · {{paymentMethodLabel .CaptureMethod}}{{end}}</span>
+          {{if eq .Status "paid"}}
+            <a class="button button--sm button--quiet" href="/sales/new?appointment_id={{$.Appointment.ID}}" hx-get="/sales/new?appointment_id={{$.Appointment.ID}}" hx-target="#modal-dialog [data-dialog-body]" hx-swap="innerHTML">Registrar venda (abater sinal)</a>
+          {{end}}
           {{if eq .Status "pending"}}
             {{if .CheckoutURL}}<a class="button button--sm button--quiet" href="{{.CheckoutURL}}" target="_blank" rel="noopener noreferrer">Abrir link</a><button type="button" class="button button--sm button--quiet" data-copy-text="{{.CheckoutURL}}" data-copy-label="Link de sinal copiado.">Copiar link</button>{{end}}
             {{if .WhatsAppURL}}<a class="button button--sm button--quiet" href="{{.WhatsAppURL}}" target="_blank" rel="noopener noreferrer">Enviar no WhatsApp</a>{{end}}
