@@ -339,8 +339,12 @@ func (a *app) carePage(w http.ResponseWriter, r *http.Request) {
 	p.ReadOnly = p.ReadOnly || f.Get("mode") == "read"
 	v := a.baseClinicView(user)
 	v.Care = &p
+	v.CareEnabled = true
+	a.populateCareExtras(r, user.ClinicID, user.AccountID, actor.Client, &v)
 	render(w, 200, v)
 }
+
+func zeroTime() time.Time { return time.Time{} }
 func (a *app) signCookie(w http.ResponseWriter, value string, age int) {
 	http.SetCookie(w, &http.Cookie{Name: "care_sign", Path: "/signing", HttpOnly: true, Secure: a.secure, SameSite: http.SameSiteStrictMode, Value: value, MaxAge: age})
 }

@@ -1,0 +1,70 @@
+{{define "public-intake"}}
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ficha de anamnese{{if .PublicIntake.Invite}} · {{.PublicIntake.Invite.ClinicName}}{{else if .PublicIntake.Result}} · {{.PublicIntake.Result.ClinicName}}{{end}}</title>
+  <link href="/assets/ui.css" rel="stylesheet">
+  <script type="module" src="/assets/js/care.js"></script>
+</head>
+<body>
+<main class="care care-tablet stack panel">
+  {{if .PublicIntake.Result}}
+    <h1>Ficha enviada com sucesso</h1>
+    <p>Obrigada! Suas respostas para <strong><bdi>{{.PublicIntake.Result.ServiceName}}</bdi></strong> foram registradas com segurança em <strong><bdi>{{.PublicIntake.Result.ClinicName}}</bdi></strong>.</p>
+    <p class="field__help">Código de evidência: <code>{{.PublicIntake.Result.EvidenceShort}}</code></p>
+    <p>Você já pode fechar esta página.</p>
+  {{else}}
+    <header class="stack stack--sm">
+      <small><bdi>{{.PublicIntake.Invite.ClinicName}}</bdi> · Válido até {{.PublicIntake.Invite.ExpiresLabel}}</small>
+      <h1>Anamnese pré-consulta · <bdi>{{.PublicIntake.Invite.ServiceName}}</bdi></h1>
+      <p class="field__help">Preencha com calma antes do seu atendimento. Este link é de uso único e não exibe informações anteriores.</p>
+    </header>
+    {{if .PublicIntake.ErrorMsg}}<p role="alert" class="notice notice--danger">{{.PublicIntake.ErrorMsg}}</p>{{end}}
+    <form method="post" action="/intake/{{.PublicIntake.Token}}" autocomplete="off" class="form form--wide stack" data-signing>
+      <div hidden data-completion class="stack stack--sm">
+        <progress value="0" max="{{len .PublicIntake.Invite.Survey.Questions}}" aria-label="Progresso da anamnese"></progress>
+        <small role="status"></small>
+      </div>
+      {{range .PublicIntake.Invite.Survey.Questions}}
+        <div class="care-fields stack stack--sm" data-question="{{.When}}">
+          <label class="field">{{.Label}}
+            <select name="answer_{{.Key}}" required>
+              <option value="">Selecione uma opção</option>
+              {{range .Options}}<option value="{{.Value}}">{{.Label}}</option>{{end}}
+            </select>
+          </label>
+          <div data-detail>
+            <label class="field">Detalhes (obrigatório se responder "{{.Trigger}}")
+              <textarea name="detail_{{.Key}}" rows="2" maxlength="500" placeholder="Descreva brevemente"></textarea>
+            </label>
+          </div>
+        </div>
+      {{end}}
+      {{if .PublicIntake.Invite.TermBody}}
+        <section class="panel panel--section stack stack--sm">
+          <h2>Termo de consentimento</h2>
+          <p class="care-text">{{.PublicIntake.Invite.TermBody}}</p>
+        </section>
+      {{end}}
+      <label class="field">Nome completo para confirmação
+        <input name="signer" required maxlength="120" placeholder="Seu nome">
+      </label>
+      <div class="stack stack--sm">
+        <p class="field__help">Assine com o dedo ou mouse na área abaixo.</p>
+        <canvas class="care-signature" width="600" height="200" aria-label="Área para assinatura"></canvas>
+        <input type="hidden" name="ink">
+        <noscript><p role="alert" class="notice notice--danger">Ative o JavaScript para concluir a assinatura digital.</p></noscript>
+        <button hidden type="button" class="button button--quiet button--sm" data-clear>Limpar assinatura</button>
+      </div>
+      <div class="dialog__footer">
+        <button disabled class="button button--primary" type="submit" name="decision" value="accepted">Confirmar e enviar ficha</button>
+      </div>
+    </form>
+  {{end}}
+</main>
+</body>
+</html>
+{{end}}
+

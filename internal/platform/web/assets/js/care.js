@@ -159,7 +159,7 @@ if (form) {
   form.addEventListener('submit', event => {
     if (event.submitter?.value === 'accepted') form.elements.ink.value = canvas.toDataURL('image/png');
   });
-  setTimeout(() => location.replace('/signing'), 600000);
+  if (location.pathname === '/signing') setTimeout(() => location.replace('/signing'), 600000);
 }
 
 window.addEventListener('pagehide', () => {

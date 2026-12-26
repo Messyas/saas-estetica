@@ -27,6 +27,11 @@ type Asset struct {
 }
 type Document struct{ ID, Body, Status, Signer, When string }
 type PlanReview struct{ Plan, Sessions, Frequency, NextVisit string }
+type InviteBanner struct {
+	ServiceName string
+	URL         string
+	WhatsAppURL string
+}
 type Page struct {
 	Draft         Draft
 	DraftConflict bool
@@ -35,6 +40,9 @@ type Page struct {
 	Survey        *Survey
 	Responses     []Survey
 	Alerts        []AlertFlag
+	RemoteInvites []RemoteInvite
+	Services      []QuestionnaireSummary
+	InviteBanner  *InviteBanner
 	Review        *PlanReview
 	Access
 	Progress
@@ -117,9 +125,28 @@ func (s Store) Read(ctx context.Context, a Actor, id, section string, after time
 				}
 			}
 			if section == "intake" || section == "entries" {
-				if p.Alerts, err = q.loadCaseAlerts(p.ID); err != nil {
+				caseAlerts, err := q.loadCaseAlerts(p.ID)
+				if err != nil {
 					return err
 				}
+				invAlerts, err := q.loadRemoteInviteAlerts()
+				if err != nil {
+					return err
+				}
+				seen := map[string]bool{}
+				var blockers, warnings []AlertFlag
+				for _, fl := range append(caseAlerts, invAlerts...) {
+					if seen[fl.Key] {
+						continue
+					}
+					seen[fl.Key] = true
+					if fl.Severity == SeverityBlocker {
+						blockers = append(blockers, fl)
+					} else {
+						warnings = append(warnings, fl)
+					}
+				}
+				p.Alerts = append(blockers, warnings...)
 			}
 			p.ReadOnly = readOnly || p.Role == "viewer" || !p.Active
 			if (section == "documents" || section == "team") && p.Role != "owner" || section == "gallery" && p.Role == "viewer" {

@@ -45,6 +45,81 @@
       <a class="button button--quiet button--sm" href="/clients/{{.Client}}">Voltar ao cadastro</a>
     </div>
   </header>
+  {{if .InviteBanner}}
+    <section class="panel stack stack--sm" role="status">
+      <strong>Link pré-consulta gerado para {{.InviteBanner.ServiceName}}</strong>
+      <p class="field__help">Envie agora — por segurança o link completo não é exibido novamente.</p>
+      <div class="cluster table-actions">
+        <a class="button button--sm button--quiet" href="{{.InviteBanner.URL}}" target="_blank" rel="noopener noreferrer">Abrir link</a>
+        <button type="button" class="button button--sm button--primary" data-copy-text="{{.InviteBanner.URL}}" data-copy-label="Link de anamnese copiado.">Copiar link</button>
+        {{if .InviteBanner.WhatsAppURL}}<a class="button button--sm button--quiet" href="{{.InviteBanner.WhatsAppURL}}" target="_blank" rel="noopener noreferrer">Enviar no WhatsApp</a>{{end}}
+      </div>
+    </section>
+  {{end}}
+  {{if and .Active (not .ReadOnly)}}
+    <details class="panel">
+      <summary>Anamnese remota (link pré-consulta)</summary>
+      <div class="stack">
+        {{if .Services}}
+          <form class="form form--wide" method="post" action="{{$base}}/invites">
+            <input type="hidden" name="case_id" value="{{.ID}}">
+            <input type="hidden" name="appointment" value="{{.Appointment}}">
+            <div class="form-grid">
+              <label class="field">Procedimento
+                <select name="service_id" required>
+                  {{range .Services}}
+                    <option value="{{.ServiceID}}">{{.ServiceName}} (Rev. {{.Revision}})</option>
+                  {{end}}
+                </select>
+              </label>
+            </div>
+            <label class="field">Termo de consentimento (opcional)
+              <textarea name="term_body" rows="3" maxlength="4000" placeholder="Ex. Declaro estar ciente das recomendações e contraindicações do procedimento."></textarea>
+            </label>
+            <div class="cluster">
+              <button class="button button--primary button--sm" type="submit">Gerar link de uso único</button>
+            </div>
+          </form>
+        {{else}}
+          <p class="field__help">Cadastre um serviço no catálogo para gerar links de anamnese remota.</p>
+        {{end}}
+        {{if .RemoteInvites}}
+          <div class="data-table-wrap">
+            <table class="data-table">
+              <caption>Links pré-consulta recentes</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Procedimento</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Assinatura / Evidência</th>
+                  <th scope="col" class="data-table__actions">Ação</th>
+                </tr>
+              </thead>
+              <tbody>
+                {{range .RemoteInvites}}
+                  <tr>
+                    <td data-label="Procedimento"><bdi>{{.ServiceName}}</bdi></td>
+                    <td data-label="Status">
+                      <span class="badge" data-state="{{if eq .Status "submitted"}}completed{{else if eq .Status "pending"}}waiting{{else}}cancelled{{end}}">{{if eq .Status "submitted"}}Respondida{{else if eq .Status "pending"}}Aguardando{{else if eq .Status "expired"}}Expirada{{else}}Cancelada{{end}}</span>
+                      {{if gt .RedFlagCount 0}}<span class="badge" data-state="no_show">{{.RedFlagCount}} alerta(s)</span>{{end}}
+                    </td>
+                    <td data-label="Assinatura / Evidência">{{if eq .Status "submitted"}}<bdi>{{.SignerName}}</bdi> · {{.SubmittedLabel}}{{if .EvidenceShort}} · <code>{{.EvidenceShort}}</code>{{end}}{{else}}Expira {{.ExpiresLabel}}{{end}}</td>
+                    <td data-label="Ação" class="data-table__actions">
+                      {{if eq .Status "pending"}}
+                        <form method="post" action="{{$base}}/invites/{{.ID}}/cancel">
+                          <button class="button button--sm button--quiet" type="submit">Cancelar</button>
+                        </form>
+                      {{end}}
+                    </td>
+                  </tr>
+                {{end}}
+              </tbody>
+            </table>
+          </div>
+        {{end}}
+      </div>
+    </details>
+  {{end}}
   <p class="notice">Use somente informações fictícias. Sem validade clínica ou jurídica.</p>
   {{if and (eq .Section "intake") .Active (not .ReadOnly)}}
     {{if .DraftConflict}}

@@ -94,6 +94,8 @@ type view struct {
 	CareQuestionnaireEdit                      *care.QuestionnaireSummary
 	QuestionnaireList                          []care.QuestionnaireSummary
 	QuestionnairePresets                       []care.Preset
+	CreatedInvite                              *CreatedInviteView
+	PublicIntake                               *PublicIntakeView
 	Signing                                    care.Document
 	Mail, Verified, Recover                    bool
 	Google, MFA, Linked, Ready, Challenge      bool
